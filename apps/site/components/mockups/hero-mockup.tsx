@@ -37,7 +37,8 @@ const DURATIONS = [1300, 1000, 1200, 1700, 1500, 1100, 1500, 0];
  */
 export function HeroMockup() {
   const ref = React.useRef<HTMLDivElement>(null);
-  const step = useSequence(ref, DURATIONS);
+  // The terminal has to be in view, not just the window's top: it tells the story.
+  const step = useSequence(ref, DURATIONS, 0.6);
   const layout = useMotionTransition(spring.smooth);
 
   const status = SESSION.slice(0, step + 1).reduce<StatusCategory>(
@@ -47,7 +48,7 @@ export function HeroMockup() {
   const rows = issues.map((issue) => (issue.n === AGENT_ISSUE ? { ...issue, status } : issue));
 
   return (
-    <div ref={ref}>
+    <div>
       <Mockup
         label={`An agent told to work on ${KEY} reads the issue and the space’s context doc. In ${brandName}, the issue moves from Todo to In Progress and then to In Review.`}
       >
@@ -80,8 +81,9 @@ export function HeroMockup() {
             </LayoutGroup>
           </AppWindow>
           <AgentSession
+            ref={ref}
             step={step}
-            className="relative z-10 mx-3 -mt-15 lg:absolute lg:-right-6 lg:bottom-0 lg:mx-0 lg:mt-0 lg:w-[25rem] xl:-right-10"
+            className="relative z-10 mx-3 -mt-15 lg:absolute lg:top-36 lg:-right-6 lg:mx-0 lg:mt-0 lg:w-[25rem] xl:-right-10"
           />
         </div>
       </Mockup>
@@ -90,12 +92,21 @@ export function HeroMockup() {
 }
 
 /** The terminal: dark in both themes, like most people's. */
-function AgentSession({ step, className }: { step: number; className?: string }) {
+function AgentSession({
+  ref,
+  step,
+  className,
+}: {
+  ref: React.Ref<HTMLDivElement>;
+  step: number;
+  className?: string;
+}) {
   const appear = useMotionTransition(tween.panelEnter);
   return (
     <div
+      ref={ref}
       className={cn(
-        "dark bg-popover text-foreground shadow-overlay overflow-hidden rounded-xl font-mono text-xs leading-5",
+        "dark bg-popover text-foreground shadow-overlay border-border-strong overflow-hidden rounded-xl border font-mono text-xs leading-5",
         className,
       )}
     >

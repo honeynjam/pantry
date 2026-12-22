@@ -32,7 +32,7 @@ export const nav = [
 
 export const hero = {
   title: "The issue tracker you share with your agents",
-  lede: "Give Claude Code or Cursor an issue key. It reads the brief, moves the issue along and writes up what it did for the whole team.",
+  lede: "For one to three people who build with AI. Give Claude Code or Cursor an issue key: it reads the brief, moves the issue along and writes up what it did.",
   primary: "Deploy your own",
   primaryShort: "Deploy",
   secondary: "View on GitHub",
@@ -72,6 +72,9 @@ export const agents = {
   },
 };
 
+/** The docs' placeholders, so the two read the same. */
+const mcpUrl = "https://<your-app>/api/mcp";
+
 export const connect = {
   title: "Connect the agent you already use",
   lede: "Claude Code and Cursor use a token. Claude and ChatGPT open a window where you sign in. Each connection can be switched off without touching the others.",
@@ -83,24 +86,30 @@ export const connect = {
     {
       id: "claude",
       label: "Claude Code",
-      code: `claude mcp add --transport http pantry \\\n  https://pantry.example.com/api/mcp \\\n  --header "Authorization: Bearer ${brand.tokenPrefix}••••••••"`,
+      where: "Terminal",
+      code: `claude mcp add --transport http pantry \\\n  ${mcpUrl} \\\n  --header "Authorization: Bearer <token>"`,
+      then: `Put in your own address and token, then say “work on ${issueKey(1)}”.`,
     },
     {
       id: "cursor",
       label: "Cursor",
-      code: `{\n  "mcpServers": {\n    "pantry": {\n      "url": "https://pantry.example.com/api/mcp",\n      "headers": {\n        "Authorization": "Bearer \${env:PANTRY_TOKEN}"\n      }\n    }\n  }\n}`,
+      where: "~/.cursor/mcp.json",
+      code: `{\n  "mcpServers": {\n    "pantry": {\n      "url": "${mcpUrl}",\n      "headers": {\n        "Authorization": "Bearer \${env:PANTRY_TOKEN}"\n      }\n    }\n  }\n}`,
+      then: `Set PANTRY_TOKEN to your token where Cursor starts, then say “work on ${issueKey(1)}”.`,
     },
     {
       id: "connector",
       label: "Claude and ChatGPT",
-      code: `# Add a custom connector with this URL,\n# then sign in and press Allow\nhttps://pantry.example.com/api/mcp`,
+      where: "Connector URL",
+      code: mcpUrl,
+      then: `Add a custom connector with this URL, sign in and press Allow. Then say “work on ${issueKey(1)}”.`,
     },
   ],
 };
 
 export const spaces = {
   title: "A space for every product and client",
-  lede: "Each space has its own issue key, issues and brief. Work in a list or on a board, and see every change as it happens.",
+  lede: "Each space has its own issue key, issues and context doc. Work in a list or on a board, and see every change as it happens.",
 };
 
 export const keyboard = {

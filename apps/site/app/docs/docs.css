@@ -35,6 +35,10 @@
     line-height: 1.7;
     text-wrap: pretty;
   }
+  /* About 75 characters a line; code and tables keep the full column. */
+  .docs-prose :is(p, ul, ol) {
+    max-width: 36rem;
+  }
   .docs-prose > * + *,
   .docs-prose section > * + * {
     margin-top: 1rem;
@@ -223,6 +227,10 @@
     border-collapse: collapse;
     font-size: 0.8125rem;
     line-height: 1.55;
+  }
+  /* Two columns fit a phone without scrolling sideways. */
+  .docs-table table:not(:has(th:nth-child(3))) {
+    min-width: 0;
   }
   .docs-table :is(th, td) {
     border-bottom: 1px solid var(--border-subtle);

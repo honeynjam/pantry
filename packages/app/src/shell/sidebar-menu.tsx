@@ -292,9 +292,10 @@ function RenameProject({ project, onDone }: { project: Project | null; onDone: (
     }
   }
 
+  const field = useRef<HTMLInputElement>(null);
   return (
     <Dialog open={project !== null} onOpenChange={(open) => !open && onDone()}>
-      <DialogContent showCloseButton={false} className="sm:max-w-sm">
+      <DialogContent showCloseButton={false} initialFocus={field} className="sm:max-w-sm">
         <form onSubmit={save} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>Rename project</DialogTitle>
@@ -305,11 +306,11 @@ function RenameProject({ project, onDone }: { project: Project | null; onDone: (
           <Input
             // Keyed so the field starts from the project's name each time it opens.
             key={project?._id}
+            ref={field}
             name="name"
             defaultValue={project?.name}
             aria-label="Project name"
             maxLength={60}
-            autoFocus
             onFocus={(event) => event.currentTarget.select()}
           />
           <DialogFooter>

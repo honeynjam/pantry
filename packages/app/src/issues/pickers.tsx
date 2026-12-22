@@ -49,8 +49,11 @@ const triggerBase = cn(
 export function pickerTrigger(variant: PickerVariant, className?: string) {
   return cn(
     triggerBase,
-    variant === "icon" && "size-6 justify-center",
-    variant === "full" && "h-8 w-full min-w-0 justify-start gap-2 px-2.5 text-sm text-foreground",
+    variant === "icon" &&
+      // A finger gets the whole row's height around the 24px glyph.
+      "size-6 justify-center pointer-coarse:after:absolute pointer-coarse:after:-inset-x-1.5 pointer-coarse:after:-inset-y-2",
+    variant === "full" &&
+      "h-control w-full min-w-0 justify-start gap-2 px-2.5 text-sm text-foreground",
     variant === "chip" &&
       "h-control-sm gap-1.5 rounded-[11px] border border-border bg-surface px-2.5 text-xs font-medium text-foreground",
     className,
@@ -357,7 +360,7 @@ export function AssigneePicker({
         {current ? (
           <PersonAvatar
             person={{ name: current.displayName, avatarUrl: current.avatarUrl }}
-            size="xs"
+            size="sm"
           />
         ) : variant === "icon" ? (
           <span

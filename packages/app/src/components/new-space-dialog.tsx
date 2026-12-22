@@ -16,7 +16,7 @@ import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { randomPantryAvatar } from "@pantry/ui/lib/pantry-avatars";
 import { useMutation } from "convex/react";
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { routes, useNavigation } from "../navigation";
 import { describeError, FormError } from "../screens/form-error";
 import { KIND_LABEL, vocabulary, type Kind, type Mode } from "../lib/vocabulary";
@@ -58,6 +58,7 @@ export function NewSpaceDialog({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const shownKey = key ?? suggestKey(name);
+  const nameField = useRef<HTMLInputElement>(null);
 
   function reset() {
     setName("");
@@ -92,7 +93,7 @@ export function NewSpaceDialog({
         if (!next) reset();
       }}
     >
-      <DialogContent>
+      <DialogContent initialFocus={nameField}>
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           <DialogHeader>
             <DialogTitle>New {noun}</DialogTitle>
@@ -112,12 +113,12 @@ export function NewSpaceDialog({
                   className="-my-1 -ml-1"
                 />
                 <Input
+                  ref={nameField}
                   id="new-space-name"
                   value={name}
                   onChange={(event) => setName(event.target.value)}
                   placeholder={kind === "client" ? "e.g. Acme Ltd" : "e.g. Pantry"}
                   required
-                  autoFocus
                   autoComplete="off"
                 />
               </div>

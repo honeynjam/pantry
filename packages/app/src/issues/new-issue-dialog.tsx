@@ -14,12 +14,13 @@ import { Keycap } from "@pantry/ui/components/keycap";
 import type { Priority } from "@pantry/ui/lib/issue-meta";
 import { useMutation } from "convex/react";
 import { ChevronRightIcon } from "lucide-react";
-import { useRef, useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../components/markdown-editor";
 import { SpaceAvatar } from "../components/space-avatar";
 import { routes, useNavigation } from "../navigation";
 import { useShortcutScope } from "../use-shortcuts";
+import { useAutoHeight } from "../lib/auto-height";
 import { describeError, FormError } from "../screens/form-error";
 import type { WorkspaceData } from "../shell/app-shell";
 import {
@@ -56,11 +57,18 @@ export function NewIssueDialog({
   defaults?: NewIssueDefaults;
 }) {
   useShortcutScope("overlay", open);
+  const title = useRef<HTMLTextAreaElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="gap-0 p-0 sm:max-w-2xl" showCloseButton={false}>
+      <DialogContent
+        className="gap-0 p-0 sm:max-w-2xl"
+        showCloseButton={false}
+        // Not autoFocus: it runs before the dialog notes where focus was, so closing lost it.
+        initialFocus={title}
+      >
         {open && (
           <NewIssueForm
+            titleRef={title}
             data={data}
             space={space}
             defaults={defaults}
@@ -77,11 +85,13 @@ function defaultStatus(data: WorkspaceData) {
 }
 
 function NewIssueForm({
+  titleRef,
   data,
   space,
   defaults,
   onDone,
 }: {
+  titleRef: RefObject<HTMLTextAreaElement | null>;
   data: WorkspaceData;
   space: Doc<"spaces">;
   defaults: NewIssueDefaults;
@@ -91,6 +101,7 @@ function NewIssueForm({
   const { navigate } = useNavigation();
   const description = useRef<MarkdownEditorHandle>(null);
   const [title, setTitle] = useState("");
+  useAutoHeight(titleRef, title);
   const [statusId, setStatusId] = useState<Id<"statuses">>(
     defaults.statusId ?? defaultStatus(data),
   );
@@ -173,9 +184,12 @@ function NewIssueForm({
       <DialogDescription className="sr-only">
         Title, description and properties. Press Command or Control and Enter to create.
       </DialogDescription>
-      <input
+      <textarea
+        ref={titleRef}
+        rows={1}
         value={title}
-        onChange={(event) => setTitle(event.target.value)}
+        // One line that wraps: a long title stays readable while you type it.
+        onChange={(event) => setTitle(event.target.value.replace(/\n/g, " "))}
         onKeyDown={(event) => {
           if (event.key === "Enter" && !event.metaKey && !event.ctrlKey) {
             event.preventDefault();
@@ -184,9 +198,8 @@ function NewIssueForm({
         }}
         placeholder="Issue title"
         aria-label="Issue title"
-        autoFocus
         maxLength={200}
-        className="text-foreground placeholder:text-faint-foreground mx-5 mt-3 bg-transparent text-xl font-medium tracking-[-0.015em] outline-none"
+        className="text-foreground placeholder:text-faint-foreground mx-5 mt-3 resize-none overflow-hidden bg-transparent text-xl font-medium tracking-[-0.015em] outline-none"
       />
       <MarkdownEditor
         ref={description}
@@ -235,7 +248,7 @@ function NewIssueForm({
         </div>
       )}
       <div className="border-border-subtle flex items-center justify-end gap-2 border-t px-5 py-3.5">
-        <span className="text-muted-foreground mr-auto flex items-center gap-1.5 text-xs">
+        <span className="text-muted-foreground mr-auto flex items-center gap-1.5 text-xs pointer-coarse:invisible">
           <Keycap keys="mod+enter" /> to create
         </span>
         <Button type="button" variant="ghost" onClick={onDone}>

@@ -39,7 +39,7 @@ export function LabelsSettings({ data }: { data: WorkspaceData }) {
   return (
     <SettingsPanel
       title="Labels"
-      description="Shared by every project. Agents add and remove labels by name over MCP; they never create new ones."
+      description="Shared by every project. Agents can create labels over MCP and add or remove them on issues. Only people delete them."
     >
       <NewLabel labels={data.labels} />
       <SettingsGroup title="Labels" hint={<span className="tabular">{data.labels.length}</span>}>

@@ -267,6 +267,7 @@ function ProjectsSettings({ space, projects }: { space: Doc<"spaces">; projects:
             {projects.map((project, index) => (
               <SettingsRow key={project._id}>
                 <ColorPicker
+                  shape="square"
                   label={`Colour of ${project.name}`}
                   value={project.color ?? "gray"}
                   onChange={(next) =>
@@ -319,7 +320,12 @@ function ProjectsSettings({ space, projects }: { space: Doc<"spaces">; projects:
           </SettingsList>
         )}
         <form onSubmit={add} className="flex items-center gap-2">
-          <ColorPicker label="Colour of the new project" value={shownColor} onChange={setColor} />
+          <ColorPicker
+            shape="square"
+            label="Colour of the new project"
+            value={shownColor}
+            onChange={setColor}
+          />
           <Input
             value={name}
             onChange={(event) => setName(event.target.value)}

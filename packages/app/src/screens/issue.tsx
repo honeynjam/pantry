@@ -31,7 +31,7 @@ import {
   Trash2Icon,
   XIcon,
 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
@@ -57,6 +57,7 @@ import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { lastListLocation } from "../shell/locations";
+import { useAutoHeight } from "../lib/auto-height";
 import { copyText } from "../lib/clipboard";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import { usePaletteActions } from "../palette/palette-actions";
@@ -86,6 +87,8 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
   const { Link } = useNavigation();
   const spaceKey = issueKey.split("-")[0]?.toUpperCase() ?? "";
   const space = data.spaces.find((row) => row.key === spaceKey);
+  // The same subscription as the page's, so it costs nothing extra.
+  const title = useQuery(api.issues.get, { key: issueKey })?.issue.title;
   return (
     <>
       {space && (
@@ -102,6 +105,8 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
       )}
       <h1 className="flex text-sm tracking-normal">
         <IssueKey value={issueKey.toUpperCase()} className="text-foreground text-sm" />
+        {/* The title itself is a field in the page: headings say it too. */}
+        {title && <span className="sr-only">: {title}</span>}
       </h1>
     </>
   );
@@ -278,12 +283,7 @@ function TitleField({ issue, actions }: { issue: Doc<"issues">; actions: IssueAc
   const ref = useRef<HTMLTextAreaElement>(null);
   const shown = focused ? draft : issue.title;
 
-  useEffect(() => {
-    const element = ref.current;
-    if (!element) return;
-    element.style.height = "0px";
-    element.style.height = `${element.scrollHeight}px`;
-  }, [shown]);
+  useAutoHeight(ref, shown);
 
   function commit() {
     setFocused(false);
@@ -366,8 +366,8 @@ function SubIssueList({
 
 function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <div className="flex min-h-8 items-start gap-2">
-      <span className="text-muted-foreground flex h-8 w-20 shrink-0 items-center text-sm">
+    <div className="min-h-control flex items-start gap-2">
+      <span className="text-muted-foreground h-control flex w-20 shrink-0 items-center text-sm">
         {label}
       </span>
       <div className="flex min-w-0 flex-1 items-center">{children}</div>
@@ -455,7 +455,7 @@ function PropertiesPanel({
           />
         </PropertyRow>
         <PropertyRow label="Space">
-          <span className="text-foreground flex h-8 min-w-0 items-center gap-2 px-2.5 text-sm">
+          <span className="text-foreground h-control flex min-w-0 items-center gap-2 px-2.5 text-sm">
             <FolderIcon className="text-muted-foreground size-3.5" aria-hidden />
             <span className="truncate">{space?.name ?? "—"}</span>
           </span>
@@ -498,6 +498,7 @@ function ParentPicker({
 }) {
   const { Link } = useNavigation();
   const [open, setOpen] = useState(false);
+  const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
   const candidates = useQuery(
     api.issues.listBySpace,
@@ -506,7 +507,7 @@ function ParentPicker({
 
   if (subIssueCount > 0) {
     return (
-      <span className="text-muted-foreground flex h-8 items-center px-2.5 text-sm">
+      <span className="text-muted-foreground h-control flex items-center px-2.5 text-sm">
         Has sub-issues
       </span>
     );
@@ -530,7 +531,7 @@ function ParentPicker({
       >
         <PopoverTrigger
           className={cn(
-            "hover:bg-accent aria-expanded:bg-accent flex h-8 min-w-0 flex-1 cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-sm transition-colors duration-(--duration-instant)",
+            "hover:bg-accent aria-expanded:bg-accent h-control flex min-w-0 flex-1 cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-sm transition-colors duration-(--duration-instant)",
           )}
           aria-label="Parent issue. Change parent"
         >
@@ -544,13 +545,13 @@ function ParentPicker({
             <span className="text-muted-foreground">None</span>
           )}
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 gap-1 p-1">
+        <PopoverContent align="start" initialFocus={search} className="w-80 gap-1 p-1">
           <input
+            ref={search}
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Find a parent by key or title…"
             aria-label="Find a parent issue"
-            autoFocus
             className="text-foreground placeholder:text-muted-foreground h-9 bg-transparent px-3 text-sm outline-none"
           />
           <div className="border-border-subtle flex max-h-64 flex-col overflow-y-auto border-t pt-1">

@@ -179,9 +179,9 @@ function useColumns(
   return { hidden, choose };
 }
 
-function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
+function Board({ issues, all, lookups, space, newIssue, groupBy }: BoardProps) {
   const actions = useIssueActions();
-  const family = useIssueFamily(issues);
+  const family = useIssueFamily(all);
   const reduceMotion = usePrefersReducedMotion();
   const statuses = lookups.data.statuses;
   const [activeId, setActiveId] = useState<Id<"issues"> | null>(null);
@@ -476,7 +476,8 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
         {groupBy === "project" ? (
           <div
             ref={container}
-            className="px-page min-h-0 flex-1 overflow-auto overscroll-x-contain pb-6"
+            data-any-selected={selected.size > 0 || undefined}
+            className="px-page min-h-0 flex-1 overflow-auto overscroll-x-contain pb-6 data-any-selected:pb-20"
           >
             {/* Status headers once, above every lane. */}
             <div className="bg-page sticky top-0 z-20 flex w-max items-start gap-4 pb-1">
@@ -556,6 +557,7 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
         ) : (
           <div
             ref={container}
+            data-any-selected={selected.size > 0 || undefined}
             className="px-page flex min-h-0 flex-1 gap-4 overflow-x-auto overscroll-x-contain pb-6"
           >
             {shown.map((status) => (
@@ -728,7 +730,8 @@ function Column({
         ref={setNodeRef}
         className={cn(
           "no-scrollbar bg-lane flex flex-1 flex-col gap-2 rounded-[22px] p-2.5 transition-colors duration-(--duration-fast)",
-          header ? "min-h-24 overflow-y-auto" : "min-h-14",
+          // Room for the selection bar, so it never covers the last card.
+          header ? "min-h-24 overflow-y-auto [[data-any-selected]_&]:pb-14" : "min-h-14",
           isOver && "bg-[color-mix(in_oklab,var(--accent)_7%,var(--lane))]",
         )}
       >

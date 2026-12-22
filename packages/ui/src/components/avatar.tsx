@@ -40,8 +40,8 @@ function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props)
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "flex size-full items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--avatar-tone,var(--foreground))_15%,var(--background))] font-medium text-(--avatar-tone,var(--text-secondary)) uppercase",
-        "text-[0.625rem] group-data-[size=lg]/avatar:text-xs group-data-[size=sm]/avatar:text-[0.5625rem] group-data-[size=xs]/avatar:text-[0.5rem]",
+        "flex size-full items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--avatar-tone,var(--foreground))_15%,var(--background))] font-medium text-[color-mix(in_oklab,var(--avatar-tone,var(--text-secondary))_78%,var(--foreground))] uppercase",
+        "text-[0.625rem] group-data-[size=lg]/avatar:text-xs group-data-[size=sm]/avatar:text-[0.5625rem] group-data-[size=xs]/avatar:text-[0.5625rem]",
         className,
       )}
       {...props}
@@ -67,7 +67,7 @@ function AvatarGroup({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="avatar-group"
       className={cn(
-        "group/avatar-group *:data-[slot=avatar]:ring-background flex -space-x-1 *:data-[slot=avatar]:ring-2",
+        "group/avatar-group *:data-[slot=avatar]:ring-background flex -space-x-0.5 *:data-[slot=avatar]:ring-[1.5px]",
         className,
       )}
       {...props}
@@ -80,8 +80,8 @@ function AvatarGroupCount({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="avatar-group-count"
       className={cn(
-        "bg-surface-muted text-muted-foreground tabular ring-background relative flex size-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-medium ring-2",
-        "group-has-data-[size=lg]/avatar-group:size-8 group-has-data-[size=sm]/avatar-group:size-5 group-has-data-[size=xs]/avatar-group:size-4 group-has-data-[size=xs]/avatar-group:text-[0.5rem]",
+        "bg-surface-muted text-muted-foreground tabular ring-background relative flex size-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-medium ring-[1.5px]",
+        "group-has-data-[size=lg]/avatar-group:size-8 group-has-data-[size=sm]/avatar-group:size-5 group-has-data-[size=xs]/avatar-group:size-4 group-has-data-[size=xs]/avatar-group:text-[0.5625rem]",
         className,
       )}
       {...props}

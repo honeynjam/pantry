@@ -85,7 +85,7 @@ export function DocsShell({
             <Link
               href="/"
               aria-label={`${brandName} home`}
-              className="mr-auto px-1 text-base lg:hidden"
+              className="mr-auto flex h-full items-center px-1 text-base lg:hidden"
             >
               <PantryLogo />
             </Link>
@@ -113,7 +113,7 @@ export function DocsShell({
                   <span className="text-muted-foreground tabular">{formatStars(stars)}</span>
                 )}
               </Button>
-              <DeployButton size="sm" className="ml-1 max-sm:hidden" />
+              <DeployButton size="sm" variant="outline" className="ml-1 max-sm:hidden" />
             </div>
           </header>
           {children}

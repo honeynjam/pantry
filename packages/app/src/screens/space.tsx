@@ -117,7 +117,7 @@ export function SpaceIssues({
     });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <IssueToolbar
         count={issueCount(issues, visible)}
         search={<TitleFilter value={filters.q} onChange={setTitle} />}
@@ -130,7 +130,8 @@ export function SpaceIssues({
             className="aria-pressed:text-link"
           >
             <HistoryIcon />
-            <span className="max-xl:sr-only">
+            {/* While filtering, the facets need the room: the row stays on one line. */}
+            <span className={filtering ? "max-[104rem]:sr-only" : "max-xl:sr-only"}>
               {includeDone ? "Hide older done" : "Show older done"}
             </span>
           </Button>
@@ -164,10 +165,11 @@ export function SpaceIssues({
       ) : visible.length === 0 && filtering ? (
         <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
       ) : view === "board" && renderBoard ? (
-        renderBoard({ issues: visible, lookups, space, newIssue, groupBy })
+        renderBoard({ issues: visible, all: issues, lookups, space, newIssue, groupBy })
       ) : (
         <IssueList
           issues={visible}
+          all={issues}
           lookups={lookups}
           newIssue={newIssue}
           groupBy={groupBy}
@@ -234,6 +236,8 @@ export function NoMatches({ onClear }: { onClear: () => void }) {
 
 export type BoardProps = {
   issues: ListIssue[];
+  /** Every loaded issue, filtered out or not: sub-issue progress counts these. */
+  all: ListIssue[];
   lookups: Lookups;
   space: Doc<"spaces">;
   newIssue: (defaults?: NewIssueDefaults) => void;
@@ -289,8 +293,8 @@ export function groupIssues(
 }
 
 /**
- * Parent keys and sub-issue lists, from the issues already loaded. The sub-issue lists keep their
- * identity while their issues don't change, so memoised parent rows and cards can skip.
+ * Parent keys and sub-issue lists, from the issues already loaded (all of them, not just the ones the
+ * filters show, or "1/3" would turn into "1/1"). The sub-issue lists keep their identity while their issues don't change, so memoised parent rows and cards can skip.
  */
 export function useIssueFamily(issues: ListIssue[]) {
   const family = useMemo(() => {
@@ -310,6 +314,7 @@ export function useIssueFamily(issues: ListIssue[]) {
 
 export function IssueList({
   issues,
+  all,
   lookups,
   newIssue,
   groupBy = "status",
@@ -317,6 +322,8 @@ export function IssueList({
   order = "manual",
 }: {
   issues: ListIssue[];
+  /** The space's issues before filtering. Without them (My issues) rows show no sub-issue progress. */
+  all?: ListIssue[];
   lookups: Lookups;
   newIssue: (defaults?: NewIssueDefaults) => void;
   groupBy?: GroupBy;
@@ -325,7 +332,7 @@ export function IssueList({
   order?: ListOrder;
 }) {
   const actions = useIssueActions();
-  const family = useIssueFamily(issues);
+  const family = useIssueFamily(all ?? issues);
   const container = useRef<HTMLDivElement>(null);
   const groups = useMemo(
     () => groupIssues(issues, groupBy, lookups.data.statuses, projects),
@@ -378,7 +385,7 @@ export function IssueList({
             layoutScroll
             data-any-selected={selected.size > 0 || undefined}
             // The rows' own 12px padding puts their content on the page's gutter.
-            className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10"
+            className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:pb-20"
           >
             {groups.map((group) => (
               <section
@@ -399,7 +406,7 @@ export function IssueList({
                     lookups={lookups}
                     actions={actions}
                     parentKey={issue.parentId ? family.byId.get(issue.parentId)?.key : undefined}
-                    subIssues={family.children.get(issue._id)}
+                    subIssues={all && family.children.get(issue._id)}
                     isCursor={cursor === issue._id}
                     isSelected={selected.has(issue._id)}
                     onCursor={setCursor}

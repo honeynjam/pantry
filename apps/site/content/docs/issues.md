@@ -78,8 +78,10 @@ your browser's own menu.
 ## Editing fast
 
 Changes show at once and sync in the background, and everyone else sees them without a reload. In lists and on
-the board, select issues with `X` and change status, assignee, priority, labels, project or due date for all of
-them at once. See [Keyboard shortcuts](/docs/keyboard-shortcuts).
+the board, select issues with `X` or their checkboxes and change status, assignee, priority, labels, project or due
+date for all of them at once. While something is selected, a bar at the bottom says how many and has buttons for the
+status, assignee, labels and priority; `Esc` clears the selection. See
+[Keyboard shortcuts](/docs/keyboard-shortcuts).
 
 Descriptions and comments use a Markdown editor that keeps your agents' Markdown as written: tables, HTML, task
 lists and links survive a round trip, and blocks you don't edit are saved exactly as they were.

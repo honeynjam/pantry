@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyFilters,
   EMPTY_FILTERS,
+  activeFilters,
   hasFilters,
   parseFilters,
   parseGroup,
@@ -80,6 +81,7 @@ describe("URL filters", () => {
   it("knows when any filter is on, and toggles values", () => {
     expect(hasFilters(EMPTY_FILTERS)).toBe(false);
     expect(hasFilters({ ...EMPTY_FILTERS, q: "  " })).toBe(false);
+    expect(activeFilters({ ...EMPTY_FILTERS, priority: [1, 2], q: "csv" })).toBe(2);
     const on = toggleValue(EMPTY_FILTERS, "priority", 1);
     expect(on.priority).toEqual([1]);
     expect(toggleValue(on, "priority", 1).priority).toEqual([]);

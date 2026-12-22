@@ -13,19 +13,22 @@ const NAMES: Record<string, string> = Object.fromEntries(
 
 /**
  * A colour dot that opens the curated palette (label and status colours). `value` is a palette name
- * or a stored hex; `extra` adds swatches such as a status category's default colour.
+ * or a stored hex; `extra` adds swatches such as a status category's default colour. Projects show as
+ * rounded squares everywhere, so theirs is `shape="square"`.
  */
 function ColorPicker({
   value,
   onChange,
   label,
   extra = [],
+  shape = "round",
   className,
 }: {
   value: string;
   onChange: (color: string) => void;
   label: string;
   extra?: { value: string; name: string }[];
+  shape?: "round" | "square";
   className?: string;
 }) {
   const [open, setOpen] = React.useState(false);
@@ -44,7 +47,7 @@ function ColorPicker({
         )}
       >
         <span
-          className="size-2.5 rounded-full"
+          className={cn("size-2.5", shape === "square" ? "rounded-[3px]" : "rounded-full")}
           style={{ background: resolveLabelColor(value) }}
           aria-hidden
         />
@@ -71,7 +74,10 @@ function ColorPicker({
                 )}
               >
                 <span
-                  className="flex size-4.5 items-center justify-center rounded-full"
+                  className={cn(
+                    "flex size-4.5 items-center justify-center",
+                    shape === "square" ? "rounded-[5px]" : "rounded-full",
+                  )}
                   style={{ background: resolveLabelColor(swatch.value) }}
                 >
                   {selected && (

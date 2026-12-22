@@ -9,7 +9,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@pantry/ui/components/dialog";
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 
 /** A yes/no question before something that can't be undone. */
 export function ConfirmDialog({
@@ -30,9 +30,10 @@ export function ConfirmDialog({
   onConfirm: () => Promise<void> | void;
 }) {
   const [pending, setPending] = useState(false);
+  const confirm = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent showCloseButton={false} role="alertdialog">
+      <DialogContent showCloseButton={false} role="alertdialog" initialFocus={confirm}>
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>{description}</DialogDescription>
@@ -42,9 +43,9 @@ export function ConfirmDialog({
             Cancel
           </Button>
           <Button
+            ref={confirm}
             variant={destructive ? "destructive" : "default"}
             disabled={pending}
-            autoFocus
             onClick={async () => {
               setPending(true);
               try {

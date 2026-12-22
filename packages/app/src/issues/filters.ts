@@ -102,16 +102,19 @@ export function serializeFilters(filters: Filters, search = ""): string {
   return query ? `?${query}` : "";
 }
 
-export function hasFilters(filters: Filters): boolean {
-  return (
-    filters.status.length +
-      filters.assignee.length +
-      filters.label.length +
-      filters.priority.length +
-      filters.project.length >
-      0 || filters.q.trim() !== ""
-  );
+/** How many of the facets and the title text are in use. */
+export function activeFilters(filters: Filters): number {
+  const facets = [
+    filters.status,
+    filters.assignee,
+    filters.label,
+    filters.priority,
+    filters.project,
+  ].filter((values) => values.length > 0);
+  return facets.length + (filters.q.trim() ? 1 : 0);
 }
+
+export const hasFilters = (filters: Filters): boolean => activeFilters(filters) > 0;
 
 export function toggleValue<F extends FilterFacet>(
   filters: Filters,

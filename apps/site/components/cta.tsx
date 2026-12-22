@@ -6,20 +6,23 @@ import { hero, links } from "@/lib/content";
 import { ConvexLogo, GitHubLogo, VercelLogo } from "./logos";
 
 /** The app's buttons, with a taller one for the landing page (the important marks beat the size variant's height). */
-const tall = "h-11! min-h-11! px-5";
+const tall = "h-11! min-h-11! px-5 text-lg";
 
+/** The page's one blue button. In a header it's `outline`, so the page keeps its own. */
 export function DeployButton({
   size = "lg",
+  variant = "default",
   className,
 }: {
   size?: "sm" | "lg";
+  variant?: "default" | "outline";
   className?: string;
 }) {
   return (
     <a
       href={links.deploy}
       className={cn(
-        buttonVariants({ size: size === "lg" ? "lg" : "default" }),
+        buttonVariants({ variant, size: size === "lg" ? "lg" : "default" }),
         size === "lg" && tall,
         "cursor-pointer gap-2",
         className,
@@ -53,7 +56,7 @@ function DemoLink() {
   return (
     <a
       href={links.demo}
-      className="text-link inline-flex h-11 items-center gap-1.5 px-2 underline-offset-4 hover:underline"
+      className="text-link inline-flex h-11 items-center gap-1.5 px-2 text-lg underline-offset-4 hover:underline"
     >
       {hero.demo}
       <ArrowRight className="size-4" />

@@ -61,7 +61,7 @@ function Tool({ doc }: { doc: ToolDoc }) {
                 <span className="text-muted-foreground font-mono text-xs wrap-anywhere">
                   {param.type}
                 </span>
-                {param.required && <Badge variant="warning">Required</Badge>}
+                {param.required && <Badge variant="outline">Required</Badge>}
               </dt>
               <dd className="text-text-secondary mt-1 text-sm leading-relaxed">
                 {withCode(param.description)}

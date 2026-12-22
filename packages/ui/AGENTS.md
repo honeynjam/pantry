@@ -25,7 +25,8 @@ The root AGENTS.md still applies; these rules are on top of it.
   eases) or their CSS mirrors in globals.css (`--duration-*`, `--ease-*`).
 - Animate transform and opacity; one continuous movement per state change; springs for anything the user can
   reverse; exits faster than entrances; presses scale to pressScale, except elements that anchor a menu or popover.
-  No scroll reveals or decorative loops.
+  No scroll reveals or decorative loops. One exception: a product's drawn avatar blinks now and then
+  (src/components/pantry-avatar.tsx); it stops under reduced motion.
 - Every animation has a reduced-motion branch that keeps the end state and feedback and drops the travel:
   useMotionTransition / usePrefersReducedMotion in JS, a prefers-reduced-motion block in CSS.
 

@@ -44,6 +44,7 @@ function CommandDialog({
   children,
   className,
   showCloseButton = false,
+  initialFocus,
   finalFocus,
   ...props
 }: Omit<React.ComponentProps<typeof Dialog>, "children"> & {
@@ -51,6 +52,8 @@ function CommandDialog({
   description?: string;
   className?: string;
   showCloseButton?: boolean;
+  /** What gets focus on open (Base UI's `initialFocus`). Not `autoFocus`: that runs first, and focus can't return. */
+  initialFocus?: React.ComponentProps<typeof DialogContent>["initialFocus"];
   /** Where focus goes on close (Base UI's `finalFocus`); default: back where it was. */
   finalFocus?: React.ComponentProps<typeof DialogContent>["finalFocus"];
   children: React.ReactNode;
@@ -68,6 +71,7 @@ function CommandDialog({
           className,
         )}
         showCloseButton={showCloseButton}
+        initialFocus={initialFocus}
         finalFocus={finalFocus}
       >
         {children}
@@ -251,7 +255,10 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) 
   return (
     <span
       data-slot="command-shortcut"
-      className={cn("text-2xs text-muted-foreground ml-auto flex items-center gap-0.5", className)}
+      className={cn(
+        "text-2xs text-muted-foreground ml-auto flex items-center gap-0.5 pointer-coarse:invisible",
+        className,
+      )}
       {...props}
     />
   );

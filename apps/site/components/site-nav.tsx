@@ -47,7 +47,7 @@ export function SiteNav({ stars }: { stars: number | null }) {
               <span className="text-muted-foreground tabular">{formatStars(stars)}</span>
             )}
           </Button>
-          <DeployButton size="sm" className="ml-1 max-sm:hidden" />
+          <DeployButton size="sm" variant="outline" className="ml-1 max-sm:hidden" />
           <Button
             variant="ghost"
             size="icon"

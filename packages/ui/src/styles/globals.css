@@ -66,7 +66,7 @@
   --popover-foreground: var(--foreground);
   --primary: var(--accent);
   --primary-foreground: var(--accent-foreground);
-  --primary-hover: var(--accent-strong);
+  --primary-hover: color-mix(in oklab, var(--accent) 91%, black);
   --primary-text: var(--link-accent); /* links */
   --primary-subtle: var(--accent-soft);
   --secondary: var(--surface-muted);
@@ -117,6 +117,18 @@
   }
 }
 
+/* Touch: taller controls and menu rows, so a finger finds them. */
+@media (pointer: coarse) {
+  :root,
+  .light,
+  .dark {
+    --control-height: 2.5rem; /* 40px */
+    --control-height-small: 2.25rem; /* 36px */
+    --control-height-large: 2.75rem; /* 44px */
+    --menu-item-height: 2.5rem; /* 40px */
+  }
+}
+
 /* ---------------------------------------------------------------------------------------------
  * Light
  * ------------------------------------------------------------------------------------------- */
@@ -162,6 +174,9 @@
   --label-indigo: oklch(0.58 0.17 275);
   --label-violet: oklch(0.62 0.18 300);
   --label-pink: oklch(0.67 0.18 350);
+
+  /* Arc's blue, a step deeper: 12px links and counts keep 5:1 on every surface. */
+  --link-accent: oklch(0.52 0.2 259);
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -196,6 +211,10 @@
   --status-canceled: oklch(0.56 0.01 270);
 
   --priority-urgent: oklch(0.68 0.18 38);
+
+  --link-accent: oklch(0.72 0.17 257); /* Arc's, again: the light value above would win otherwise */
+  /* Arc's fill, a step deeper: white text on it reads at 4.5:1. */
+  --accent: oklch(0.57 0.19 258);
 }
 
 /* ---------------------------------------------------------------------------------------------

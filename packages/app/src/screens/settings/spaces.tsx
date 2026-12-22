@@ -26,7 +26,7 @@ export function SpacesSettings({ data }: { data: WorkspaceData }) {
       title={words.many}
       description={`Each ${words.one} has its own key, issues, context doc and projects. Open one to rename it, edit its context doc, manage its projects or archive it.`}
       actions={
-        <Button onClick={() => setCreating(true)} data-icon="inline-start">
+        <Button variant="outline" onClick={() => setCreating(true)} data-icon="inline-start">
           <PlusIcon />
           {words.newLabel}
         </Button>

@@ -31,7 +31,7 @@ import { useNavigation } from "../navigation";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import {
   EMPTY_FILTERS,
-  hasFilters,
+  activeFilters,
   parseFilters,
   serializeFilters,
   toggleValue,
@@ -110,7 +110,7 @@ export function TitleFilter({
   return (
     <label
       className={cn(
-        "border-border bg-surface text-muted-foreground h-control hover:border-border-strong focus-within:border-brand! flex w-52 min-w-0 items-center gap-2 rounded-[13px] border pr-1.5 pl-2.5 text-sm transition-[border-color] duration-(--duration-fast)",
+        "border-border bg-surface text-muted-foreground h-control hover:border-border-strong focus-within:border-brand! flex w-44 min-w-0 items-center gap-2 rounded-[13px] border pr-1.5 pl-2.5 text-sm transition-[border-color] duration-(--duration-fast) max-md:flex-1 min-[104rem]:w-52",
         className,
       )}
     >
@@ -144,7 +144,7 @@ export function TitleFilter({
           <XIcon className="size-3.5" />
         </button>
       ) : (
-        <Kbd aria-hidden className="mr-0.5">
+        <Kbd aria-hidden className="mr-0.5 pointer-coarse:hidden">
           /
         </Kbd>
       )}
@@ -363,9 +363,10 @@ export function FilterBar({
         </Facet>
       )}
 
-      {hasFilters(filters) && (
+      {/* One filter in use has its own clear button; this one clears several at once. */}
+      {activeFilters(filters) > 1 && (
         <Button variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
-          Clear
+          Clear all
         </Button>
       )}
     </div>
@@ -419,7 +420,15 @@ function Facet({
           }
         >
           {icon}
-          <span className="truncate">{on ? `${label}: ${text}` : label}</span>
+          <span className="truncate">
+            {/* The icon says which facet it is; the name joins it where there's room. */}
+            {on && (
+              <span className={cn(!text.endsWith("selected") && "max-[104rem]:hidden")}>
+                {label}:{" "}
+              </span>
+            )}
+            {on ? text : label}
+          </span>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuGroup>

@@ -227,7 +227,7 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"spa
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "text-muted-foreground ml-auto flex items-center gap-0.5 pl-4 text-xs",
+        "text-muted-foreground ml-auto flex items-center gap-0.5 pl-4 text-xs pointer-coarse:invisible",
         className,
       )}
       {...props}

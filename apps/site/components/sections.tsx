@@ -31,13 +31,13 @@ import { Container, Section, SectionHeader } from "./section";
 
 export function Hero() {
   return (
-    <section className="overflow-x-clip pt-14 pb-14 sm:pt-20 sm:pb-20">
+    <section className="overflow-x-clip pt-10 pb-14 sm:pt-12 sm:pb-20">
       <Container>
         <h1 className="font-display text-display max-w-3xl">{hero.title}</h1>
         <p className="text-lede text-text-secondary mt-5 max-w-[38rem] text-pretty">{hero.lede}</p>
         <CtaRow className="mt-8" />
         <RunsOn className="mt-5" />
-        <div className="mt-12 sm:mt-16">
+        <div className="mt-10">
           <HeroMockup />
         </div>
         <div className="mt-14 flex flex-col gap-5 sm:mt-20">

@@ -19,7 +19,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: arc.primary,
+        // Hover goes a step darker in dark mode too (Arc's goes lighter), so the white label keeps its contrast.
+        default: `${arc.primary} [--btn-step:black]`,
         secondary: arc.secondary,
         outline: arc.secondary,
         ghost: `${arc.ghost} aria-expanded:bg-accent aria-expanded:text-foreground`,

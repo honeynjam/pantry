@@ -28,12 +28,14 @@ import type { IssueActions } from "./actions";
 import type { Lookups, ListIssue } from "./lookups";
 import { issueDrag } from "./drag-state";
 import { assignToMe, useQuickEdit, type QuickEditKind } from "./quick-edit";
+import { SelectionBar } from "./selection-bar";
 
 /**
  * Keyboard selection for list, board and My issues (spec §4): `J`/`K` move a cursor through the
  * issues in on-screen order, `X` adds the cursor's issue to a multi-selection, `Enter` opens it,
  * `Esc` clears. `S`/`A`/`I`/`L`/`P`/`D` act on the selection, or on the cursor's issue when
- * nothing is selected.
+ * nothing is selected. A bar under the list says how many are selected and offers the same edits by
+ * pointer.
  */
 export type Selection = {
   cursor: Id<"issues"> | null;
@@ -133,6 +135,14 @@ export function useIssueSelection({
     [],
   );
 
+  /** Esc or the bar's X. Focus leaves the bar with it, back to the list. */
+  const clear = () => {
+    const back = cursor ?? ordered.find((issue) => selected.has(issue._id))?._id;
+    setSelected(new Set());
+    if (back && document.activeElement?.closest("[data-selection-bar]"))
+      focusTarget(container.current, back)?.focus({ preventScroll: true });
+  };
+
   const edit = (kind: QuickEditKind) => {
     const list = targets();
     if (list.length === 0) {
@@ -170,7 +180,7 @@ export function useIssueSelection({
   });
   useShortcut("escape", "list", () => {
     if (issueDrag.active) return false;
-    if (selected.size > 0) setSelected(new Set());
+    if (selected.size > 0) clear();
     else if (cursor) setCursorState(null);
     else return false;
   });
@@ -216,7 +226,7 @@ export function useIssueSelection({
               description,
               icon: <XIcon />,
               shortcut: "escape",
-              run: () => setSelected(new Set()),
+              run: clear,
             } satisfies PaletteAction,
           ]
         : []),
@@ -227,7 +237,15 @@ export function useIssueSelection({
     () => ({ cursor, selected, setCursor: setCursorState, toggle }),
     [cursor, selected, toggle],
   );
-  return { value, element: quickEdit.element };
+  return {
+    value,
+    element: (
+      <>
+        <SelectionBar count={selected.size} onEdit={edit} onClear={clear} />
+        {quickEdit.element}
+      </>
+    ),
+  };
 }
 
 /**

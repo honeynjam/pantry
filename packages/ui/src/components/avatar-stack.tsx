@@ -42,7 +42,8 @@ function PersonAvatar({
       <AvatarFallback
         style={{ "--avatar-tone": `var(--tone-${personTone(person.name)})` } as React.CSSProperties}
       >
-        {initials(person.name)}
+        {/* Two letters don't fit 16px at a readable size. */}
+        {size === "xs" ? initials(person.name)[0] : initials(person.name)}
       </AvatarFallback>
     </Avatar>
   );

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { CircleUser, FileText, Search, SquarePen } from "lucide-react";
+import { CircleUser, FileText, Plus, Search } from "lucide-react";
 import { Badge } from "@pantry/ui/components/badge";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { IssueKey } from "@pantry/ui/components/issue-key";
@@ -119,7 +119,11 @@ function Event({
     <div className="text-muted-foreground flex items-center gap-2">
       <PersonAvatar person={person} size="xs" />
       <span className="truncate">
-        <span className="text-foreground font-medium">{person.name}</span> {children}
+        <span className="text-foreground font-medium">
+          {person.name.split(" ")[0]}
+          <span className="max-sm:hidden"> {person.name.split(" ").slice(1).join(" ")}</span>
+        </span>{" "}
+        {children}
       </span>
       {agent && <Badge variant="outline">via MCP</Badge>}
       <span className="ml-auto shrink-0 max-sm:hidden">{time}</span>
@@ -160,52 +164,69 @@ export function BoardPicture() {
   );
 }
 
+const QUERY = "issue";
+
 export function PalettePicture() {
   return (
-    <Mockup label="The command palette: typing “issue” finds the New issue action, My issues and two issues by title.">
+    <Mockup label="The command palette: typing “issue” finds three issues by title, My issues and the New issue action.">
       <div className="bg-surface-muted flex items-center justify-center rounded-2xl px-5 py-10 sm:px-10 sm:py-16">
         <div className="bg-popover shadow-overlay w-full max-w-md overflow-hidden rounded-xl text-sm">
           <div className="border-border-subtle flex h-12 items-center gap-2.5 border-b px-4">
             <Search className="text-muted-foreground size-4" />
-            <span>issue</span>
+            <span>{QUERY}</span>
             <span className="bg-brand -ml-2 h-4 w-px" />
           </div>
           <div className="p-1.5">
-            <PaletteGroup label="Actions" />
-            <PaletteRow active icon={<SquarePen className="size-4" />}>
-              New issue
-              <Kbd className="ml-auto">C</Kbd>
-            </PaletteRow>
-            <PaletteGroup label="Navigation" />
-            <PaletteRow icon={<CircleUser className="size-4" />}>
-              Go to My issues
-              <span className="ml-auto flex gap-0.5">
-                <Kbd>G</Kbd>
-                <Kbd>I</Kbd>
-              </span>
-            </PaletteRow>
             <PaletteGroup label="Issues" />
-            {[31, 45].map((n) => {
+            {[31, 36, 45].map((n, index) => {
               const issue = issues.find((row) => row.n === n)!;
               return (
-                <PaletteRow key={n} icon={<StatusGlyph category={issue.status} />}>
-                  <span className="truncate">{issue.title}</span>
-                  <IssueKey value={issueKey(n)} className="ml-auto" />
+                <PaletteRow
+                  key={n}
+                  active={index === 0}
+                  icon={<StatusGlyph category={issue.status} />}
+                >
+                  <IssueKey value={issueKey(n)} className="w-12 shrink-0" />
+                  <Match text={issue.title} />
                 </PaletteRow>
               );
             })}
+            <PaletteGroup label="Navigation" />
+            <PaletteRow icon={<CircleUser className="size-4" />}>
+              <Match text="Go to My issues" />
+              <span className="text-2xs text-muted-foreground ml-auto flex items-center gap-1">
+                <Kbd>G</Kbd> then <Kbd>I</Kbd>
+              </span>
+            </PaletteRow>
+            <PaletteGroup label="Actions" />
+            <PaletteRow icon={<Plus className="size-4" />}>
+              <Match text="New issue" />
+              <Kbd className="ml-auto">C</Kbd>
+            </PaletteRow>
           </div>
           <div className="border-border-subtle text-muted-foreground flex h-10 items-center gap-3 border-t px-4 text-xs">
             <span className="flex items-center gap-1.5">
               <Kbd>↵</Kbd> to open
             </span>
             <span className="flex items-center gap-1.5">
-              <Kbd>Esc</Kbd> to close
+              <Kbd>Esc</Kbd> to clear
             </span>
           </div>
         </div>
       </div>
     </Mockup>
+  );
+}
+
+/** A result's text with the typed letters picked out, as the app does. */
+function Match({ text }: { text: string }) {
+  const at = text.toLowerCase().indexOf(QUERY);
+  return (
+    <span className="truncate">
+      {text.slice(0, at)}
+      <span className="text-foreground font-medium">{text.slice(at, at + QUERY.length)}</span>
+      {text.slice(at + QUERY.length)}
+    </span>
   );
 }
 

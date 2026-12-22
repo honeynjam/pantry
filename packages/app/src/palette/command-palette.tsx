@@ -38,7 +38,7 @@ import {
   TagIcon,
   UsersIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { SpaceAvatar } from "../components/space-avatar";
 import { KIND_LABEL, kindOf, modeOf, vocabulary } from "../lib/vocabulary";
 import { statusColor } from "../issues/lookups";
@@ -76,12 +76,14 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   useShortcutScope("overlay", open);
   useShortcut("palette", "overlay", () => onOpenChange(false), open);
 
   return (
     <CommandDialog
       open={open}
+      initialFocus={input}
       onOpenChange={(next, details) => {
         // Esc clears the query first, then closes.
         if (!next && details.reason === "escape-key" && query) {
@@ -93,7 +95,14 @@ export function CommandPalette({
         onOpenChange(next);
       }}
     >
-      {open && <PaletteBody query={query} setQuery={setQuery} close={() => onOpenChange(false)} />}
+      {open && (
+        <PaletteBody
+          inputRef={input}
+          query={query}
+          setQuery={setQuery}
+          close={() => onOpenChange(false)}
+        />
+      )}
     </CommandDialog>
   );
 }
@@ -118,10 +127,12 @@ function useIssueSearch(query: string): IssueHit[] {
 }
 
 function PaletteBody({
+  inputRef,
   query,
   setQuery,
   close,
 }: {
+  inputRef: RefObject<HTMLInputElement | null>;
   query: string;
   setQuery: (query: string) => void;
   close: () => void;
@@ -379,8 +390,8 @@ function PaletteBody({
           setValue(""); // the first result is active as soon as results show
         }}
         placeholder="Search issues, projects and actions…"
+        ref={inputRef}
         aria-label="Search issues, projects and actions"
-        autoFocus
       />
       <CommandList>
         <CommandEmpty>
@@ -402,7 +413,7 @@ function PaletteBody({
           </CommandGroup>
         ))}
       </CommandList>
-      <div className="border-border-subtle text-muted-foreground flex h-10 items-center gap-4 border-t px-4 text-xs">
+      <div className="border-border-subtle text-muted-foreground flex h-10 items-center gap-4 border-t px-4 text-xs pointer-coarse:hidden">
         <span className="flex items-center gap-1.5">
           <Keycap keys="up" />
           <Keycap keys="down" /> to move

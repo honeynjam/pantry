@@ -19,9 +19,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The docs have search and dark mode:** press `/` or `⌘K` to find a page, a section or an MCP tool. An outline follows
   what you're reading, and any page copies as Markdown to hand to an agent.
 - **Issues are easier to read on a phone:** the description, properties and activity are one page that scrolls together.
-- **Select several issues from the menu:** right-click an issue in a list or on the board and choose **Select**.
+- **Editing several issues is easier:** a bar at the bottom says how many are selected and changes their status,
+  assignee, labels or priority. Right-click an issue and choose **Select** to start one without the keyboard.
+- **Easier on a touch screen:** buttons, menus and the icons in a list are bigger to tap.
 - **A few design files aren't MIT:** two stylesheets and part of the sidebar come from Arc Pro. You can run and change
   them as part of Pantry, but not reuse them on their own. See [NOTICE.md](NOTICE.md).
+
+### Fixed
+
+- **Closing the new issue dialog or the command palette puts you back where you were** in the list, so `J`, `K` and the
+  other keys carry on from the same issue.
+- **Sub-issue progress stays right while you filter.** A filter that hid some sub-issues made "1/3" read "1/1".
 
 ### Security
 

@@ -54,7 +54,7 @@ function MyIssues({ data }: { data: WorkspaceData }) {
     commands.newIssue({ ...defaults, assigneeId: data.me._id });
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="relative flex min-h-0 flex-1 flex-col">
       <IssueToolbar
         count={issueCount(issues, visible)}
         search={<TitleFilter value={filters.q} onChange={setTitle} />}

@@ -17,7 +17,7 @@ import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { PRIORITIES, PRIORITY_LABEL, resolveLabelColor } from "@pantry/ui/lib/issue-meta";
 import { cn } from "@pantry/ui/lib/utils";
 import { CalendarIcon, CalendarX2Icon, CheckIcon, MinusIcon, UserRoundIcon } from "lucide-react";
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
 import { addDays, formatDay, today } from "../lib/format";
 import { highlightRuns, rank } from "../palette/rank";
@@ -278,6 +278,7 @@ function QuickEditDialog({
 }) {
   const open = kind !== null && targets.length > 0;
   const [query, setQuery] = useState("");
+  const input = useRef<HTMLInputElement>(null);
   useShortcutScope("overlay", open);
   const close = () => {
     setQuery("");
@@ -294,6 +295,7 @@ function QuickEditDialog({
           : plural(targets.length, "issue")
       }
       className="sm:max-w-md"
+      initialFocus={input}
       finalFocus={returnFocus ? () => returnFocus() ?? true : undefined}
       onOpenChange={(next, details) => {
         if (!next && details.reason === "escape-key" && query) {
@@ -306,6 +308,7 @@ function QuickEditDialog({
     >
       {open && kind && (
         <QuickEditBody
+          inputRef={input}
           kind={kind}
           targets={targets}
           lookups={lookups}
@@ -320,6 +323,7 @@ function QuickEditDialog({
 }
 
 function QuickEditBody({
+  inputRef,
   kind,
   targets,
   lookups,
@@ -328,6 +332,7 @@ function QuickEditBody({
   setQuery,
   close,
 }: {
+  inputRef: RefObject<HTMLInputElement | null>;
   kind: QuickEditKind;
   targets: ReadonlyArray<ListIssue>;
   lookups: Lookups;
@@ -367,8 +372,8 @@ function QuickEditBody({
         value={query}
         onValueChange={(next) => (setQuery(next), setValue(""))}
         placeholder={PLACEHOLDERS[kind]}
+        ref={inputRef}
         aria-label={TITLES[kind]}
-        autoFocus
       />
       <CommandList>
         <CommandEmpty>
