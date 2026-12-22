@@ -3,19 +3,18 @@
 import * as React from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Menu, Moon, Search, Sun } from "lucide-react";
+import { Menu, Search } from "lucide-react";
 import { Button } from "@pantry/ui/components/button";
 import { Kbd } from "@pantry/ui/components/kbd";
 import { Sheet, SheetContent, SheetTitle } from "@pantry/ui/components/sheet";
-import { ThemeProvider, useTheme } from "@pantry/ui/lib/theme";
 import { cn } from "@pantry/ui/lib/utils";
 import { brandName, links } from "@/lib/content";
 import { docHref } from "@/lib/docs/nav";
-import { DOCS_THEME_KEY } from "@/lib/docs/theme";
 import { formatStars } from "@/lib/format";
 import { DeployButton } from "../cta";
 import { GitHubLogo } from "../logos";
 import { PantryLogo } from "../pantry-logo";
+import { ThemeToggle } from "../theme";
 import { CopyCode } from "./copy-code";
 import { DocsNav } from "./docs-nav";
 import { DocsSearch } from "./docs-search";
@@ -59,8 +58,7 @@ export function DocsShell({
   }, []);
 
   return (
-    <ThemeProvider storageKey={DOCS_THEME_KEY}>
-      <LeaveLight />
+    <>
       <CopyCode />
       <a
         href="#content"
@@ -136,7 +134,7 @@ export function DocsShell({
         </SheetContent>
       </Sheet>
       <DocsSearch open={searchOpen} onOpenChange={setSearchOpen} />
-    </ThemeProvider>
+    </>
   );
 }
 
@@ -206,32 +204,4 @@ function Tabs() {
       ))}
     </nav>
   );
-}
-
-function ThemeToggle() {
-  const { resolvedTheme, setTheme } = useTheme();
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      aria-label="Dark theme"
-      aria-pressed={resolvedTheme === "dark"}
-      onClick={() => setTheme(resolvedTheme === "dark" ? "light" : "dark")}
-    >
-      <Sun className="dark:hidden" />
-      <Moon className="hidden dark:block" />
-    </Button>
-  );
-}
-
-/** The landing page sets its own bands on a light root, so hand the root back when leaving the docs. */
-function LeaveLight() {
-  React.useEffect(
-    () => () => {
-      document.documentElement.classList.remove("dark");
-      document.documentElement.style.colorScheme = "";
-    },
-    [],
-  );
-  return null;
 }

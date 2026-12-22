@@ -13,10 +13,6 @@ import { brandName } from "@/lib/content";
 const FRIENDS = PANTRY_SHAPE_NAMES.filter((shape) => shape !== BRAND_AVATAR.shape);
 const SWAP_MS = 420;
 
-export function PantryMark({ className }: { className?: string }) {
-  return <PantryAvatar {...BRAND_AVATAR} className={cn("size-[1.35em]", className)} />;
-}
-
 /**
  * Logo + wordmark. With `playful`, hovering (or focusing) it makes the jar's pantry friends take
  * turns in its place; it settles back to the jar when you leave. Reduced motion: they swap with a
@@ -57,7 +53,7 @@ export function PantryLogo({
       onFocus={start}
       onBlur={stop}
       className={cn(
-        "font-display inline-flex items-center gap-2 font-semibold tracking-[-0.02em]",
+        "font-display inline-flex items-center gap-2 font-medium tracking-[-0.02em]",
         className,
       )}
     >
@@ -80,20 +76,6 @@ export function PantryLogo({
         </AnimatePresence>
       </span>
       {brandName}
-    </span>
-  );
-}
-
-/** The Mac app icon: the jar on a dark squircle. */
-export function PantryAppIcon({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "flex shrink-0 items-center justify-center rounded-[24%] bg-[linear-gradient(180deg,oklch(0.3_0_0),oklch(0.16_0_0))] shadow-[inset_0_0_0_1px_oklch(1_0_0/0.12)]",
-        className,
-      )}
-    >
-      <PantryAvatar {...BRAND_AVATAR} className="size-[70%]" />
     </span>
   );
 }

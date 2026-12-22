@@ -69,7 +69,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
       data-slot="tabs-trigger"
       className={cn(
         "relative inline-flex h-full flex-1 cursor-default items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-medium whitespace-nowrap select-none",
-        "text-text-secondary hover:text-foreground data-active:text-link transition-colors duration-(--duration-fast)",
+        "text-text-secondary not-data-active:hover:text-foreground data-active:text-link transition-colors duration-(--duration-fast)",
         "group-data-[variant=line]/tabs-list:px-0.5",
         "group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start",
         "disabled:text-faint-foreground disabled:pointer-events-none aria-disabled:pointer-events-none",

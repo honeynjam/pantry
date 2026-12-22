@@ -1,55 +1,58 @@
 import * as React from "react";
-import { Avatar, AvatarFallback } from "@pantry/ui/components/avatar";
+import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
+import { IssueKey } from "@pantry/ui/components/issue-key";
 import { LabelChip } from "@pantry/ui/components/label-chip";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
+import { ProjectChip } from "@pantry/ui/components/project-chip";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import type { Priority, StatusCategory } from "@pantry/ui/lib/issue-meta";
 import { cn } from "@pantry/ui/lib/utils";
 import { issueKey } from "@/lib/content";
 
-export type MockPerson = { name: string; initials: string };
 export const people = {
-  ana: { name: "Ana Ruiz", initials: "AR" },
-  tom: { name: "Tom Lee", initials: "TL" },
-} satisfies Record<string, MockPerson>;
+  ana: { name: "Ana Ruiz" },
+  leo: { name: "Leo Park" },
+};
 
+type Tag = { name: string; color: string };
 export type MockIssue = {
   n: number;
   title: string;
   status: StatusCategory;
   priority: Priority;
-  assignee?: MockPerson;
-  label?: { name: string; color: string };
+  assignee?: { name: string };
+  label?: Tag;
+  project?: Tag;
 };
 
 const feature = { name: "Feature", color: "blue" };
 const bug = { name: "Bug", color: "red" };
-const design = { name: "Design", color: "pink" };
-const mcpLabel = { name: "MCP", color: "teal" };
+const design = { name: "Design", color: "violet" };
+const launch = { name: "Launch", color: "violet" };
+const palette = { name: "Search", color: "teal" };
 
-/** The issue the agent works on in every mockup. */
+/** The issue the agent works on in every picture. */
 export const AGENT_ISSUE = 42;
 
 export const issues: MockIssue[] = [
-  { n: 48, title: "Export a project as markdown", status: "backlog", priority: 4, label: feature },
-  { n: 47, title: "Remember list filters per project", status: "backlog", priority: 0 },
   {
     n: AGENT_ISSUE,
-    title: "Command palette: rank exact key matches first",
+    title: "Rank exact key matches first",
     status: "unstarted",
     priority: 2,
     assignee: people.ana,
     label: feature,
+    project: palette,
   },
   {
     n: 44,
     title: "Board columns scroll on small screens",
     status: "unstarted",
     priority: 3,
-    assignee: people.tom,
+    assignee: people.leo,
     label: bug,
   },
-  { n: 45, title: "Show due dates in My issues", status: "unstarted", priority: 4 },
+  { n: 45, title: "Show due dates in My issues", status: "unstarted", priority: 4, label: feature },
   {
     n: 40,
     title: "Invite links expire after seven days",
@@ -57,26 +60,45 @@ export const issues: MockIssue[] = [
     priority: 1,
     assignee: people.ana,
     label: bug,
+    project: launch,
   },
   {
     n: 39,
-    title: "Sidebar fold remembers its state",
+    title: "Sidebar remembers when it’s folded",
     status: "started",
     priority: 3,
-    assignee: people.tom,
+    assignee: people.leo,
     label: design,
   },
   {
     n: 36,
-    title: "Activity log shows who moved what",
+    title: "Show who moved an issue",
     status: "review",
     priority: 2,
     assignee: people.ana,
-    label: mcpLabel,
+    label: feature,
+    project: launch,
+  },
+  {
+    n: 31,
+    title: "Import issues from a CSV",
+    status: "done",
+    priority: 2,
+    assignee: people.leo,
+    label: feature,
+    project: launch,
+  },
+  {
+    n: 28,
+    title: "Dark theme for the docs",
+    status: "done",
+    priority: 4,
+    assignee: people.ana,
+    label: design,
   },
 ];
 
-export const STATUS_ORDER: StatusCategory[] = ["backlog", "unstarted", "started", "review"];
+export const STATUS_ORDER: StatusCategory[] = ["unstarted", "started", "review", "done"];
 export const STATUS_NAME: Record<StatusCategory, string> = {
   backlog: "Backlog",
   unstarted: "Todo",
@@ -86,66 +108,65 @@ export const STATUS_NAME: Record<StatusCategory, string> = {
   canceled: "Canceled",
 };
 
-export function MockAvatar({
-  person,
-  size = "sm",
-}: {
-  person?: MockPerson;
-  size?: "xs" | "sm" | "default";
-}) {
+export function Assignee({ person }: { person?: { name: string } }) {
   if (!person) {
-    return <span className="border-gray-8 size-5 shrink-0 rounded-full border border-dashed" />;
+    return (
+      <span className="border-border-strong size-5 shrink-0 rounded-full border border-dashed" />
+    );
   }
-  return (
-    <Avatar size={size}>
-      <AvatarFallback>{person.initials}</AvatarFallback>
-    </Avatar>
-  );
+  return <PersonAvatar person={person} size="sm" />;
 }
 
-/** "via MCP": the neutral tag the app puts on anything an agent did. */
-export function ViaMcp({ className }: { className?: string }) {
-  return (
-    <span
-      className={cn(
-        "border-border bg-gray-3 text-2xs text-muted-foreground inline-flex h-4.5 items-center rounded-sm border px-1 font-mono",
-        className,
-      )}
-    >
-      via MCP
-    </span>
-  );
-}
-
-/** One list row, matching the app's 32px rows. */
+/** One list row, matching the app's. */
 export function IssueRow({ issue, selected }: { issue: MockIssue; selected?: boolean }) {
   return (
     <div
       className={cn(
-        "h-row border-border flex items-center gap-3 border-b pr-3 pl-4 text-sm transition-colors duration-300",
+        "h-row flex items-center gap-2.5 rounded-[12px] px-3 text-sm transition-colors duration-(--duration-standard)",
         selected && "bg-selected",
       )}
     >
       <PriorityGlyph priority={issue.priority} />
-      <span className="text-muted-foreground tabular w-12 shrink-0 font-mono text-xs">
-        {issueKey(issue.n)}
-      </span>
+      <IssueKey value={issueKey(issue.n)} className="w-12" />
       <StatusGlyph category={issue.status} />
       <span className="text-foreground min-w-0 flex-1 truncate">{issue.title}</span>
-      {issue.label && (
-        <LabelChip name={issue.label.name} color={issue.label.color} className="max-sm:hidden" />
-      )}
-      <MockAvatar person={issue.assignee} />
+      {issue.project && <ProjectChip {...issue.project} className="max-md:hidden" />}
+      {issue.label && <LabelChip {...issue.label} className="max-sm:hidden" />}
+      <Assignee person={issue.assignee} />
     </div>
   );
 }
 
 export function GroupHeader({ status, count }: { status: StatusCategory; count: number }) {
   return (
-    <div className="h-row border-border bg-gray-2 flex items-center gap-2 border-b px-4 text-sm">
+    <div className="bg-surface-muted mb-1 flex h-9 items-center gap-2 rounded-[12px] px-3 text-sm">
       <StatusGlyph category={status} />
       <span className="text-foreground font-medium">{STATUS_NAME[status]}</span>
       <span className="text-muted-foreground tabular">{count}</span>
+    </div>
+  );
+}
+
+/** One board card, matching the app's. */
+export function IssueCard({ issue }: { issue: MockIssue }) {
+  return (
+    <div className="border-border bg-tile rounded-[12px] border px-3.5 pt-2.5 pb-3 text-sm">
+      <div className="flex h-6 items-center gap-1.5">
+        <IssueKey value={issueKey(issue.n)} />
+        {issue.project && (
+          <span className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs before:content-['·']">
+            <ProjectChip {...issue.project} className="text-muted-foreground" />
+          </span>
+        )}
+        <span className="ml-auto flex">
+          <Assignee person={issue.assignee} />
+        </span>
+      </div>
+      <p className="text-foreground mt-1 leading-5 font-medium">{issue.title}</p>
+      <div className="mt-2 flex items-center gap-2">
+        <PriorityGlyph priority={issue.priority} />
+        {issue.label && <LabelChip {...issue.label} />}
+      </div>
     </div>
   );
 }

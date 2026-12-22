@@ -1,19 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
-import { brandName, hero } from "@/lib/content";
-import { docsThemeScript } from "@/lib/docs/theme";
+import { SiteTheme } from "@/components/theme";
+import { brandName, description } from "@/lib/content";
 import { siteUrl } from "@/lib/site-url";
+import { siteThemeScript } from "@/lib/theme";
 import "./globals.css";
 
-const title = `${brandName}: the issue tracker for small teams and their agents`;
+const title = `${brandName}: the issue tracker you share with your agents`;
 
 export const metadata: Metadata = {
   metadataBase: siteUrl,
   title,
-  description: hero.lede,
+  description,
   alternates: { canonical: "/" },
-  openGraph: { type: "website", siteName: brandName, title, description: hero.lede, url: "/" },
-  twitter: { card: "summary_large_image", title, description: hero.lede },
+  openGraph: { type: "website", siteName: brandName, title, description, url: "/" },
+  twitter: { card: "summary_large_image", title, description },
 };
 
 export const viewport: Viewport = {
@@ -24,17 +25,16 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-/**
- * The landing page sets a theme per section (light or dark bands) on a light root. The docs follow the
- * reader's system or choice, which the inline script applies before the first paint.
- */
+/** The inline script sets the reader's theme before the first paint, so <html> can differ from the server's. */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
       <head>
-        <script dangerouslySetInnerHTML={{ __html: docsThemeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: siteThemeScript }} />
       </head>
-      <body className="text-body">{children}</body>
+      <body className="text-body">
+        <SiteTheme>{children}</SiteTheme>
+      </body>
     </html>
   );
 }
