@@ -8,6 +8,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.40] - 2026-12-23
+
+Pantry-Review: manual
+
+**Review this update before merging.** Every screen looks different, so expect merge conflicts if you changed colours or
+styles. It also adds a few design files that aren't MIT: [NOTICE.md](NOTICE.md) says which, and what you can do with
+them.
+
 ### Changed
 
 - **A new look, built on [Arc UI](https://uiarc.dev).** Every screen is redrawn, in light and dark: a calmer sidebar that
@@ -254,7 +262,8 @@ work on its issues over MCP. The Mac app is not in this release yet.
 - **`GET /api/instance`**, a quick health check: your instance's name, Convex URLs, server version, the oldest Mac
   app it supports, and whether the auth secret is still missing.
 
-[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.34...HEAD
+[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.40...HEAD
+[0.1.40]: https://github.com/honeynjam/pantry/compare/v0.1.34...v0.1.40
 [0.1.34]: https://github.com/honeynjam/pantry/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/honeynjam/pantry/compare/v0.1.32...v0.1.33
 [0.1.32]: https://github.com/honeynjam/pantry/compare/v0.1.31...v0.1.32
