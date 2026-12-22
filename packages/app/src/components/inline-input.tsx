@@ -50,7 +50,7 @@ export function InlineInput({
       }}
       className={cn(
         "hover:border-input border-transparent bg-transparent shadow-none dark:bg-transparent",
-        "focus-visible:bg-background dark:focus-visible:bg-gray-2",
+        "focus-visible:bg-surface dark:focus-visible:bg-surface",
         className,
       )}
       {...props}

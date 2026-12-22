@@ -351,7 +351,7 @@ function QuickEditBody({
 
   return (
     <Command shouldFilter={false} value={active} onValueChange={setValue} loop>
-      <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 px-3.5 pt-3 text-xs">
+      <div className="text-muted-foreground flex min-w-0 items-center gap-1.5 px-4 pt-3.5 text-xs">
         <span className="text-foreground font-medium">{TITLES[kind]}</span>
         <span aria-hidden>·</span>
         {targets.length === 1 ? (
@@ -411,7 +411,7 @@ function QuickEditBody({
           </CommandItem>
         ))}
       </CommandList>
-      <div className="border-border text-muted-foreground flex h-9 items-center gap-3 border-t px-3.5 text-xs">
+      <div className="border-border-subtle text-muted-foreground flex h-10 items-center gap-4 border-t px-4 text-xs">
         <span className="flex items-center gap-1.5">
           <Keycap keys="enter" /> {multi ? "to toggle" : "to apply"}
         </span>

@@ -7,7 +7,7 @@ import { other } from "./other";
 import { shortcut } from "./shortcut";
 import type { Adapter } from "./source";
 
-/** Every import source, in the order Settings → Import and Export lists them. */
+/** Every import source, in the order Settings → Import and export lists them. */
 export const SOURCES: Adapter[] = [linear, asana, shortcut, jira, other];
 
 export function adapterFor(id: SourceId): Adapter {

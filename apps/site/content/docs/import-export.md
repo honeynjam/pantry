@@ -1,5 +1,5 @@
 Bring your issues in from Linear, Asana, Shortcut, Jira or any other CSV, or download everything in your
-workspace. Both live in **Settings → Import and Export**.
+workspace. Both live in **Settings → Import and export**.
 
 ## Import
 
@@ -7,7 +7,7 @@ Only the workspace owner can import, because an import creates spaces, projects 
 source works the same way:
 
 1. Export your issues as CSV from the other tool (the steps for each are below).
-2. In Pantry, open **Settings → Import and Export**, choose the source and pick the file (or files). It's read in
+2. In Pantry, open **Settings → Import and export**, choose the source and pick the file (or files). It's read in
    your browser; nothing is written yet. If the file is another tool's export, Pantry says so and offers to switch.
 3. Review what will happen, change anything you want, then press **Import**.
 

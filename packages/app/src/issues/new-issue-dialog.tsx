@@ -153,10 +153,10 @@ function NewIssueForm({
       }}
       className="flex flex-col"
     >
-      <div className="text-muted-foreground flex items-center gap-1.5 px-4 pt-3.5 text-xs">
-        <SpaceAvatar space={space} size="xs" />
+      <div className="text-text-secondary flex items-center gap-1.5 px-5 pt-4.5 text-sm">
+        <SpaceAvatar space={space} size="sm" />
         <span className="text-foreground">{space.name}</span>
-        <ChevronRightIcon className="size-3" aria-hidden />
+        <ChevronRightIcon className="text-muted-foreground size-3.5" aria-hidden />
         {defaults.parent ? (
           <span className="flex min-w-0 items-center gap-1.5">
             <span>Sub-issue of</span>
@@ -186,7 +186,7 @@ function NewIssueForm({
         aria-label="Issue title"
         autoFocus
         maxLength={200}
-        className="text-foreground placeholder:text-faint-foreground mx-4 mt-2 bg-transparent text-lg font-medium outline-none"
+        className="text-foreground placeholder:text-faint-foreground mx-5 mt-3 bg-transparent text-xl font-medium tracking-[-0.015em] outline-none"
       />
       <MarkdownEditor
         ref={description}
@@ -194,11 +194,11 @@ function NewIssueForm({
         placeholder="Add a description… (markdown)"
         aria-label="Issue description"
         className="max-h-[45vh] overflow-y-auto"
-        contentClassName="min-h-24 px-4 py-2"
+        contentClassName="min-h-28 px-5 py-2"
         // Same height while the editor loads (only if C comes before the shell has preloaded it).
-        fallback={<div className="min-h-24" aria-busy="true" />}
+        fallback={<div className="min-h-28" aria-busy="true" />}
       />
-      <div className="flex flex-wrap items-center gap-1.5 px-4 pt-1 pb-3">
+      <div className="flex flex-wrap items-center gap-1.5 px-5 pt-1 pb-4">
         <StatusPicker
           statuses={data.statuses}
           value={statusId}
@@ -230,11 +230,11 @@ function NewIssueForm({
         )}
       </div>
       {error && (
-        <div className="px-4 pb-3">
+        <div className="px-5 pb-4">
           <FormError message={error} />
         </div>
       )}
-      <div className="border-border flex items-center justify-end gap-2 border-t px-4 py-2.5">
+      <div className="border-border-subtle flex items-center justify-end gap-2 border-t px-5 py-3.5">
         <span className="text-muted-foreground mr-auto flex items-center gap-1.5 text-xs">
           <Keycap keys="mod+enter" /> to create
         </span>

@@ -1,20 +1,20 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import { Button } from "@pantry/ui/components/button";
 import { useQuery } from "convex/react";
-import { CircleUserRoundIcon, PlusIcon } from "lucide-react";
+import { CircleUserRoundIcon } from "lucide-react";
 import { useMemo } from "react";
+import { EmptyState } from "../components/empty-state";
 import { EntryGate } from "../entry";
-import { FilterBar, useIssueFilters } from "../issues/filter-bar";
+import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import { applyFilters, EMPTY_FILTERS, hasFilters } from "../issues/filters";
 import { useLookups } from "../issues/lookups";
 import { useStable } from "../lib/stable";
 import type { NewIssueDefaults } from "../issues/new-issue-dialog";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import { AppShell, PageTitle, type WorkspaceData } from "../shell/app-shell";
 import { NotMemberScreen } from "./not-member";
-import { IssueList, issueCount, NoMatches } from "./space";
+import { IssueList, IssueToolbar, issueCount, NoMatches } from "./space";
 
 /** My issues (spec §4): open issues assigned to me (Todo, In Progress, In Review) across projects. */
 export function MyIssuesPage() {
@@ -24,7 +24,7 @@ export function MyIssuesPage() {
         state.kind === "not-member" ? (
           <NotMemberScreen />
         ) : (
-          <AppShell title={() => <span className="text-foreground font-medium">My issues</span>}>
+          <AppShell title={() => <PageTitle>My issues</PageTitle>}>
             {(data) => <MyIssues data={data} />}
           </AppShell>
         )
@@ -55,31 +55,23 @@ function MyIssues({ data }: { data: WorkspaceData }) {
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5">
+      <IssueToolbar
+        count={issueCount(issues, visible)}
+        search={<TitleFilter value={filters.q} onChange={setTitle} />}
+      >
         <FilterBar
           filters={filters}
           setFilters={setFilters}
-          setTitle={setTitle}
           lookups={lookups}
           facets={["status", "label", "priority"]}
         />
-        <span className="text-muted-foreground tabular ml-auto text-xs" aria-live="polite">
-          {issueCount(issues, visible)}
-        </span>
-        <Button size="sm" onClick={() => newIssue()} data-icon="inline-start">
-          <PlusIcon />
-          New issue
-        </Button>
-      </div>
+      </IssueToolbar>
       {issues === undefined || visible === undefined ? null : issues.length === 0 ? (
-        <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-          <CircleUserRoundIcon className="text-muted-foreground size-5" aria-hidden />
-          <p className="text-foreground text-sm font-medium">Nothing assigned to you</p>
-          <p className="text-muted-foreground max-w-sm text-sm">
-            Open issues assigned to you show up here, across projects. Press I on an issue to take
-            it.
-          </p>
-        </div>
+        <EmptyState
+          icon={<CircleUserRoundIcon />}
+          title="Nothing assigned to you"
+          description="Open issues assigned to you show up here, across projects. Press I on an issue to take it."
+        />
       ) : visible.length === 0 && hasFilters(filters) ? (
         <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
       ) : (

@@ -8,20 +8,12 @@ import { Button } from "@pantry/ui/components/button";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
 import { useQuery } from "convex/react";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
-  DropdownMenuLabel,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-} from "@pantry/ui/components/dropdown-menu";
-import { ChevronDownIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
+import { SegmentedControl } from "@pantry/ui/components/segmented-control";
+import { HistoryIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { EntryGate } from "../entry";
 import { useIssueActions } from "../issues/actions";
-import { FilterBar, useIssueFilters } from "../issues/filter-bar";
+import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import {
   applyFilters,
   EMPTY_FILTERS,
@@ -44,13 +36,14 @@ import { RowPickers } from "../issues/pickers";
 import { useIssueSelection } from "../issues/selection";
 import { statusColor, useLookups, type Lookups, type ListIssue } from "../issues/lookups";
 import type { NewIssueDefaults } from "../issues/new-issue-dialog";
+import { EmptyState } from "../components/empty-state";
 import { useStable } from "../lib/stable";
 import { useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { NotMemberScreen } from "./not-member";
-import { SpaceNotFound, SpaceTitle } from "./space-chrome";
+import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 
 /** A space's issues as a list grouped by status or project (spec §4), live over Convex. */
 export function SpacePage({ spaceKey }: { spaceKey: string }) {
@@ -60,7 +53,10 @@ export function SpacePage({ spaceKey }: { spaceKey: string }) {
         state.kind === "not-member" ? (
           <NotMemberScreen />
         ) : (
-          <AppShell title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} view="list" />}>
+          <AppShell
+            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
+            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="list" />}
+          >
             {(data) => {
               const space = data.spaces.find((row) => row.key === spaceKey);
               if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
@@ -122,39 +118,46 @@ export function SpaceIssues({
 
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div className="border-border flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b px-3 py-1.5">
+      <IssueToolbar
+        count={issueCount(issues, visible)}
+        search={<TitleFilter value={filters.q} onChange={setTitle} />}
+        end={
+          <Button
+            variant="ghost"
+            aria-pressed={includeDone}
+            onClick={() => setIncludeDone((value) => !value)}
+            title="Done and canceled issues older than 14 days are hidden by default"
+            className="aria-pressed:text-link"
+          >
+            <HistoryIcon />
+            <span className="max-xl:sr-only">
+              {includeDone ? "Hide older done" : "Show older done"}
+            </span>
+          </Button>
+        }
+      >
+        <SegmentedControl
+          aria-label="Group by"
+          value={groupBy}
+          onValueChange={(next) =>
+            navigate(pathname + serializeGroup(next, search), { replace: true })
+          }
+          options={[
+            { value: "status", label: "By status" },
+            { value: "project", label: "By project" },
+          ]}
+          className="shrink-0"
+        />
         <FilterBar
           filters={filters}
           setFilters={setFilters}
-          setTitle={setTitle}
           lookups={lookups}
           facets={
             projects.length > 0 ? ["status", "assignee", "label", "priority", "project"] : undefined
           }
           projects={projects}
         />
-        <span className="text-muted-foreground tabular ml-auto text-xs" aria-live="polite">
-          {issueCount(issues, visible)}
-        </span>
-        <GroupMenu
-          value={groupBy}
-          onChange={(next) => navigate(pathname + serializeGroup(next, search), { replace: true })}
-        />
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground"
-          aria-pressed={includeDone}
-          onClick={() => setIncludeDone((value) => !value)}
-          title="Done and canceled issues older than 14 days are hidden by default"
-        >
-          {includeDone ? "Hide older done" : "Show older done"}
-        </Button>
-        <Button size="sm" onClick={() => newIssue()} data-icon="inline-start">
-          <PlusIcon />
-          New issue
-        </Button>
-      </div>
+      </IssueToolbar>
       {issues === undefined || visible === undefined ? null : issues.length === 0 &&
         !includeDone ? (
         <EmptySpace space={space} onCreate={() => newIssue()} />
@@ -175,38 +178,35 @@ export function SpaceIssues({
   );
 }
 
-/** "Group: Status / Project" for list and board. */
-function GroupMenu({ value, onChange }: { value: GroupBy; onChange: (group: GroupBy) => void }) {
+/**
+ * The row under the header: grouping and filters on the left; the count, extra controls and the title filter
+ * on the right.
+ */
+export function IssueToolbar({
+  count,
+  search,
+  end,
+  children,
+}: {
+  count: string;
+  search: React.ReactNode;
+  end?: React.ReactNode;
+  children: React.ReactNode;
+}) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <Button
-            size="sm"
-            variant="ghost"
-            className="text-muted-foreground"
-            data-icon="inline-end"
-          />
-        }
-        aria-label={`Group by ${value}. Change grouping`}
-      >
-        Group: {value === "project" ? "Project" : "Status"}
-        <ChevronDownIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-44">
-        <DropdownMenuGroup>
-          <DropdownMenuLabel>Group by</DropdownMenuLabel>
-          <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as GroupBy)}>
-            <DropdownMenuRadioItem value="status" closeOnClick>
-              Status
-            </DropdownMenuRadioItem>
-            <DropdownMenuRadioItem value="project" closeOnClick>
-              Project
-            </DropdownMenuRadioItem>
-          </DropdownMenuRadioGroup>
-        </DropdownMenuGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <div className="px-page flex shrink-0 flex-wrap items-center gap-2 pt-1 pb-3">
+      {children}
+      <div className="flex min-w-0 items-center gap-2 max-md:w-full md:ml-auto">
+        <span
+          className="text-muted-foreground tabular mr-1 text-xs whitespace-nowrap max-md:order-last max-md:mr-0 max-md:ml-auto"
+          aria-live="polite"
+        >
+          {count}
+        </span>
+        {end}
+        {search}
+      </div>
+    </div>
   );
 }
 
@@ -224,13 +224,11 @@ export function issueCount(
 
 export function NoMatches({ onClear }: { onClear: () => void }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-      <SearchXIcon className="text-muted-foreground size-5" aria-hidden />
-      <p className="text-foreground text-sm font-medium">No issues match these filters</p>
-      <Button className="mt-1" variant="secondary" onClick={onClear}>
+    <EmptyState icon={<SearchXIcon />} title="No issues match these filters">
+      <Button variant="secondary" onClick={onClear}>
         Clear filters
       </Button>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -373,7 +371,8 @@ export function IssueList({
             ref={container}
             layoutScroll
             data-any-selected={selected.size > 0 || undefined}
-            className="group/list min-h-0 flex-1 overflow-y-auto"
+            // The rows' own 12px padding puts their content on the page's gutter.
+            className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10"
           >
             {groups.map((group) => (
               <section
@@ -384,7 +383,7 @@ export function IssueList({
                     : (group.project?.name ?? "No project")
                 }
                 data-drop-group={group.id}
-                className="relative"
+                className="relative pb-3"
               >
                 <GroupHeader group={group} newIssue={newIssue} />
                 {group.issues.map((issue) => (
@@ -423,60 +422,66 @@ function GroupHeader({
   const name = group.kind === "status" ? group.status.name : (group.project?.name ?? "No project");
   const drop = useGroupDrop(group.id);
   return (
-    <div
-      data-drop-header
-      className={cn(
-        "border-border bg-gray-2 sticky top-0 z-20 flex h-8 items-center gap-2 border-b px-3 transition-colors duration-(--duration-instant)",
-        drop.over && "bg-gray-4",
-      )}
-    >
-      {group.kind === "status" ? (
-        <StatusGlyph category={group.status.category} color={statusColor(group.status)} />
-      ) : group.project ? (
-        <span
-          className="size-2.5 rounded-[3px]"
-          style={{ background: projectColor(group.project) }}
-          aria-hidden
-        />
-      ) : (
-        <LayersIcon className="text-muted-foreground size-3.5" aria-hidden />
-      )}
-      <h2 className="text-foreground font-sans text-sm font-medium tracking-normal">{name}</h2>
-      <span className="text-muted-foreground tabular font-mono text-xs">{group.issues.length}</span>
-      {drop.hint && <span className="text-muted-foreground text-xs">{drop.hint}</span>}
-      <Button
-        variant="ghost"
-        size="icon-xs"
-        className="ml-auto"
-        aria-label={`New issue in ${name}`}
-        onClick={() =>
-          newIssue(
-            group.kind === "status"
-              ? { statusId: group.status._id }
-              : group.project
-                ? { projectId: group.project._id }
-                : {},
-          )
-        }
+    // The page colour behind the header hides rows as they scroll under its round corners.
+    <div className="bg-page sticky top-0 z-20 pb-1">
+      <div
+        data-drop-header
+        className={cn(
+          "bg-surface-muted flex h-9 items-center gap-2 rounded-[12px] pr-1.5 pl-3 transition-colors duration-(--duration-instant)",
+          drop.over && "bg-selected",
+        )}
       >
-        <PlusIcon />
-      </Button>
+        {group.kind === "status" ? (
+          <StatusGlyph
+            category={group.status.category}
+            color={statusColor(group.status)}
+            className="mx-px"
+          />
+        ) : group.project ? (
+          <span
+            className="mx-0.5 size-2.5 rounded-[3px]"
+            style={{ background: projectColor(group.project) }}
+            aria-hidden
+          />
+        ) : (
+          <LayersIcon className="text-muted-foreground size-3.5" aria-hidden />
+        )}
+        <h2 className="text-foreground text-sm tracking-normal">{name}</h2>
+        <span className="text-muted-foreground tabular text-sm">{group.issues.length}</span>
+        {drop.hint && <span className="text-link text-xs">{drop.hint}</span>}
+        <Button
+          variant="ghost"
+          size="icon-xs"
+          className="ml-auto size-6 min-h-6"
+          aria-label={`New issue in ${name}`}
+          onClick={() =>
+            newIssue(
+              group.kind === "status"
+                ? { statusId: group.status._id }
+                : group.project
+                  ? { projectId: group.project._id }
+                  : {},
+            )
+          }
+        >
+          <PlusIcon className="size-4" />
+        </Button>
+      </div>
     </div>
   );
 }
 
 function EmptySpace({ space, onCreate }: { space: Doc<"spaces">; onCreate: () => void }) {
   return (
-    <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-      <InboxIcon className="text-muted-foreground size-5" aria-hidden />
-      <p className="text-foreground text-sm font-medium">No issues in {space.name} yet</p>
-      <p className="text-muted-foreground max-w-sm text-sm">
-        Issues you create here, or that your agents create over MCP, show up grouped by status.
-      </p>
-      <Button className="mt-2" onClick={onCreate} data-icon="inline-start">
+    <EmptyState
+      icon={<InboxIcon />}
+      title={`No issues in ${space.name} yet`}
+      description="Issues you create here, or that your agents create over MCP, show up grouped by status."
+    >
+      <Button variant="secondary" onClick={onCreate}>
         <PlusIcon />
         New issue
       </Button>
-    </div>
+    </EmptyState>
   );
 }

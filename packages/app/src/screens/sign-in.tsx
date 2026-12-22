@@ -7,7 +7,7 @@ import { useState, type FormEvent } from "react";
 import { EntryGate } from "../entry";
 import { routes, useNavigation } from "../navigation";
 import { useAuthClient } from "../providers";
-import { AuthLayout } from "./auth-layout";
+import { AuthLayout, QUIET_LINK } from "./auth-layout";
 import { AcceptInvite, withInvite } from "./accept-invite";
 import { describeError, FormError } from "./form-error";
 import { SlowHint } from "./slow-hint";
@@ -76,10 +76,7 @@ export function SignInForm({
         showFooter && (
           <>
             Have an invite?{" "}
-            <Link
-              href={withInvite(routes.signUp, inviteToken)}
-              className="text-foreground decoration-gray-8 underline underline-offset-4 hover:decoration-current"
-            >
+            <Link href={withInvite(routes.signUp, inviteToken)} className={QUIET_LINK}>
               Create your account
             </Link>
           </>

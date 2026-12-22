@@ -13,9 +13,9 @@ function InputGroup({ className, ...props }: React.ComponentProps<"div">) {
       role="group"
       className={cn(
         [
-          "group/input-group h-control border-input bg-background dark:bg-gray-2 relative flex w-full min-w-0 items-center rounded-md border transition-[border-color,box-shadow] duration-(--duration-instant) outline-none",
-          "hover:border-border-strong",
-          "has-[[data-slot=input-group-control]:focus-visible]:border-ring has-[[data-slot=input-group-control]:focus-visible]:shadow-[0_0_0_3px_color-mix(in_oklch,var(--ring)_22%,transparent)]",
+          "group/input-group h-control border-input bg-surface relative flex w-full min-w-0 items-center rounded-[13px] border transition-[border-color] duration-(--duration-fast) outline-none",
+          "hover:border-[color-mix(in_oklab,var(--text-muted)_70%,var(--border-strong))]",
+          "has-[[data-slot=input-group-control]:focus]:border-brand!",
           "has-[[data-slot][aria-invalid=true]]:border-destructive",
           "has-[>[data-align=block-end]]:h-auto has-[>[data-align=block-end]]:flex-col has-[>[data-align=block-start]]:h-auto has-[>[data-align=block-start]]:flex-col has-[>textarea]:h-auto",
           "has-[>[data-align=block-end]]:[&>input]:pt-3 has-[>[data-align=block-start]]:[&>input]:pb-3 has-[>[data-align=inline-end]]:[&>input]:pr-1.5 has-[>[data-align=inline-start]]:[&>input]:pl-1.5",
@@ -32,8 +32,8 @@ const inputGroupAddonVariants = cva(
   {
     variants: {
       align: {
-        "inline-start": "order-first pl-2 has-[>button]:ml-[-0.275rem] has-[>kbd]:ml-[-0.275rem]",
-        "inline-end": "order-last pr-2 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]",
+        "inline-start": "order-first pl-3 has-[>button]:ml-[-0.275rem] has-[>kbd]:ml-[-0.275rem]",
+        "inline-end": "order-last pr-3 has-[>button]:mr-[-0.275rem] has-[>kbd]:mr-[-0.275rem]",
         "block-start":
           "order-first w-full justify-start px-2 pt-2 group-has-[>input]/input-group:pt-2 [.border-b]:pb-2",
         "block-end":

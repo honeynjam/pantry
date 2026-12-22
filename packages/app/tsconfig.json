@@ -1,4 +1,5 @@
 {
   "extends": "@pantry/tsconfig/react-library.json",
-  "include": ["src", "*.ts"]
+  // The ui package's components import CSS modules (packages/ui/src/arc); this types them.
+  "include": ["src", "*.ts", "../ui/src/arc/css-modules.d.ts"]
 }

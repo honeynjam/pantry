@@ -192,25 +192,20 @@ export function SpacesStep({
 
       {existing.length > 0 && (
         <section aria-labelledby="onboarding-existing" className="flex flex-col gap-2">
-          <h2
-            id="onboarding-existing"
-            className="text-muted-foreground font-sans text-xs font-medium tracking-normal"
-          >
+          <h2 id="onboarding-existing" className="text-text-secondary text-sm tracking-normal">
             Already here
           </h2>
-          <ul className="divide-border border-border flex flex-col divide-y rounded-lg border">
+          <ul className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
             {existing.map((space) => (
-              <li key={space._id} className="h-row flex items-center gap-3 px-3 text-sm">
+              <li key={space._id} className="h-row flex items-center gap-3 px-4 text-sm">
                 <SpaceAvatar space={space} size="sm" />
-                <span className="text-foreground min-w-0 flex-1 truncate font-medium">
-                  {space.name}
-                </span>
+                <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
                 {(words.asksKind || kindOf(space) !== words.defaultKind) && (
                   <span className="text-muted-foreground text-xs">
                     {KIND_LABEL[kindOf(space)].one}
                   </span>
                 )}
-                <span className="text-muted-foreground font-mono text-xs">{space.key}</span>
+                <span className="text-muted-foreground tabular text-xs">{space.key}</span>
               </li>
             ))}
           </ul>
@@ -273,9 +268,9 @@ function SpaceRow({
   const id = (field: string) => `${row.id}-${field}`;
   const key = keyOf(row);
   return (
-    <div className="border-border flex flex-col gap-3 rounded-lg border p-3">
+    <div className="border-border bg-surface flex flex-col gap-4 rounded-xl border p-4">
       {sampleName && (
-        <p className="text-muted-foreground text-xs">
+        <p className="text-text-secondary text-sm text-pretty">
           Setup made a sample, {sampleName} ({sampleKey}). Rename it to make it yours; it has no
           issues yet, so the key can change too.
         </p>
@@ -309,7 +304,7 @@ function SpaceRow({
                   .slice(0, 10),
               })
             }
-            className="font-mono uppercase"
+            className="tabular uppercase"
             aria-invalid={row.errors.key ? true : undefined}
             aria-describedby={id("key-hint")}
             autoComplete="off"
@@ -322,7 +317,7 @@ function SpaceRow({
         <FieldError id={id("key-hint")}>{row.errors.key}</FieldError>
       ) : (
         <FieldDescription id={id("key-hint")} className="-mt-1 text-xs">
-          Issues get keys like <span className="text-foreground font-mono">{key || "KEY"}-1</span>.
+          Issues get keys like <span className="text-foreground tabular">{key || "KEY"}-1</span>.
           The key is fixed once the first issue exists.
         </FieldDescription>
       )}

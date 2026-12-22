@@ -4,3 +4,7 @@ docs/
 
 # Markdown round-trip fixtures: their exact bytes (missing trailing newline, odd whitespace) are the test input.
 packages/ui/test/fixtures/
+
+# Arc UI's own files, kept as they ship so a newer version diffs cleanly.
+packages/ui/src/arc/*.css
+packages/ui/src/arc/motion-tokens.ts

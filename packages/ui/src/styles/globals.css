@@ -1,11 +1,11 @@
 /*
  * Pantry design tokens: the single source for apps/web, apps/desktop and apps/site.
  *
- * Direction (spec §9c/§9d): dense, near-monochrome, hairline borders, small type.
- * Monochrome (MonoCode × Linear): primary, selection and focus come from the neutral scale.
- * Colour appears only where it carries meaning: status, priority and user-picked label colours.
- * Every colour is OKLCH. Light values sit on :root and .light, dark values on .dark,
- * so any subtree can be themed (the /design page renders both side by side).
+ * The base is Arc UI's foundation (../arc/foundation.css): its colours, type scale, radii, control heights,
+ * spacing, shadows, motion and focus. This file maps those tokens onto the shadcn-style names and Tailwind
+ * utilities the app uses, and adds what Arc doesn't have: status, priority and label colours.
+ * Light values sit on :root and .light, dark values on .dark, so any subtree can be themed (the /design page
+ * renders both side by side).
  */
 @import "tailwindcss";
 @import "tw-animate-css";
@@ -13,6 +13,7 @@
 @import "@fontsource-variable/geist";
 @import "@fontsource-variable/inter";
 @import "@fontsource-variable/geist-mono";
+@import "../arc/foundation.css";
 
 /* `.light` inside `.dark` (and vice versa) wins, so themed subtrees work anywhere. */
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
@@ -25,14 +26,10 @@
 /* ---------------------------------------------------------------------------------------------
  * Theme-independent tokens
  * ------------------------------------------------------------------------------------------- */
-:root {
-  /* Neutral tint: hue + chroma applied to the whole grey scale. Pure grey (chroma 0) by default:
-     a 0.003 cool tint was indistinguishable next to the status colours, so monochrome stays literal.
-     The variables remain the hook for the later neutral-tint setting. */
-  --tint-hue: 265;
-  --tint-chroma: 0;
-
-  /* Type */
+:root,
+.light,
+.dark {
+  /* Type: Arc's families with system fallbacks */
   --font-display:
     "Geist Variable", "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
   --font-body:
@@ -40,104 +37,95 @@
   --font-mono:
     "Geist Mono Variable", "Geist Mono", ui-monospace, "SF Mono", Menlo, Consolas, monospace;
 
-  /* Density */
-  --row-height: 2rem; /* 32px: list rows, board cards' header line */
-  --control-height: 1.75rem; /* 28px: buttons, inputs, menu triggers */
-  --control-height-sm: 1.5rem; /* 24px: inline property pickers, toolbar buttons */
-  --control-height-lg: 2rem; /* 32px: dialogs' primary actions, sign-in */
-  --menu-item-height: 1.75rem; /* 28px: menu and command rows */
-  --sidebar-item-height: 1.75rem;
-  --sidebar-width: 16.5rem;
+  /* Density: Arc's control heights (xs 28px, sm 32px, md 38px) under the app's names */
+  --control-height: var(--control-height-sm); /* 32px: buttons, inputs, menu triggers */
+  --control-height-small: var(
+    --control-height-xs
+  ); /* 28px: inline property pickers, toolbar buttons */
+  --control-height-large: var(--control-height-md); /* 38px: dialogs' primary actions, forms */
+  --row-height: 2.5rem; /* 40px: list rows */
+  --menu-item-height: 1.875rem; /* 30px: menu rows */
+  --sidebar-item-height: 2rem;
+  --sidebar-width: 15.5rem; /* Arc's screen shell: 248px, 56px as a rail */
   --sidebar-width-icon: 3.5rem;
 
-  /* Radii: small and concentric (inner = outer - padding) */
-  --radius: 0.375rem; /* 6px */
+  /* The page's side padding: header, toolbar, lists and the board line up on it. */
+  --page-gutter: 1rem;
 
-  /* Motion (mirrors src/lib/motion.ts) */
-  --duration-instant: 120ms;
-  --duration-fast: 160ms;
-  --duration-exit: 180ms;
-  --duration-standard: 240ms;
-  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* enter: moves at once, settles softly */
-  --ease-in: cubic-bezier(0.55, 0, 1, 0.45); /* exit: accelerates away */
-  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* on-screen movement */
-  /* CSS approximations of the motion springs (sampled damped springs, see motion.ts) */
-  --spring-smooth-duration: 400ms;
-  --spring-snappy-duration: 260ms;
-  --spring-morph-duration: 420ms;
-  --ease-spring-smooth: linear(
-    0,
-    0.02937,
-    0.09908,
-    0.1888,
-    0.2855,
-    0.381,
-    0.4707,
-    0.5522,
-    0.6243,
-    0.6872,
-    0.7411,
-    0.7868,
-    0.8253,
-    0.8574,
-    0.884,
-    0.9059,
-    0.9239,
-    0.9387,
-    0.9507,
-    0.9604,
-    0.9683,
-    0.9746,
-    0.9797,
-    0.9838,
-    0.9871,
-    0.9898,
-    0.9919,
-    0.9935,
-    0.9949,
-    0.9959,
-    0.9968,
-    0.9975,
-    1
-  );
-  --ease-spring-bouncy: linear(
-    0,
-    0.0275,
-    0.09536,
-    0.186,
-    0.2869,
-    0.3892,
-    0.4873,
-    0.5775,
-    0.658,
-    0.728,
-    0.7876,
-    0.8373,
-    0.8781,
-    0.9109,
-    0.9369,
-    0.957,
-    0.9724,
-    0.9838,
-    0.9921,
-    0.9979,
-    1.002,
-    1.004,
-    1.006,
-    1.006,
-    1.006,
-    1.006,
-    1.006,
-    1.005,
-    1.004,
-    1.004,
-    1.003,
-    1.002,
-    1
-  );
-  --ease-spring-snappy: var(--ease-spring-bouncy);
-  --ease-spring-morph: var(--ease-spring-bouncy);
-  --press-scale: 0.97;
+  /* Motion: Arc's durations and curves (mirrored in src/lib/motion.ts) */
+  --ease-out: var(--ease-enter); /* enter: moves at once, settles softly */
+  --ease-in: var(--ease-exit); /* exit: accelerates away */
+  --spring-smooth-duration: var(--duration-spring);
+  --spring-snappy-duration: var(--duration-standard);
+  --spring-morph-duration: var(--duration-spring);
+  --ease-spring-smooth: var(--ease-spring);
+  --ease-spring-snappy: var(--ease-spring);
+  --ease-spring-morph: var(--ease-spring);
+
+  /* Semantic names on Arc's tokens */
+  --card: var(--surface);
+  --card-foreground: var(--foreground);
+  --popover: var(--surface-raised);
+  --popover-foreground: var(--foreground);
+  --primary: var(--accent);
+  --primary-foreground: var(--accent-foreground);
+  --primary-hover: var(--accent-strong);
+  --primary-text: var(--link-accent); /* links */
+  --primary-subtle: var(--accent-soft);
+  --secondary: var(--surface-muted);
+  --secondary-foreground: var(--foreground);
+  --muted: var(--surface-muted);
+  --muted-foreground: var(--text-muted);
+  --hover: color-mix(
+    in oklab,
+    var(--foreground) 4.5%,
+    transparent
+  ); /* row and control hover fill */
+  --selected: var(--accent-soft); /* the current or chosen row */
+  --destructive: var(--danger);
+  --destructive-foreground: oklch(100% 0 0);
+  --input: var(--border-strong);
+  --ring: var(--accent-strong);
+
+  --canvas: color-mix(in oklab, var(--surface-muted) 72%, var(--background)); /* behind the page */
+  --page: var(--background); /* the raised main area */
+  --lane: var(--surface-muted); /* board columns */
+  --tile: var(--surface); /* cards on a board column */
+  --sidebar: var(--canvas);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-primary: var(--accent);
+  --sidebar-primary-foreground: var(--accent-foreground);
+  --sidebar-accent: var(--hover);
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+
+  --chart-1: var(--tone-sky);
+  --chart-2: var(--tone-violet);
+  --chart-3: var(--tone-teal);
+  --chart-4: var(--tone-amber);
+  --chart-5: var(--tone-rose);
+
+  /* Elevation: cards and thumbs get a hairline, menus the raised shadow, dialogs the floating one. */
+  --elevation-raised: 0 0 0 1px var(--border), var(--shadow-resting);
+  --elevation-overlay: 0 0 0 1px var(--border), var(--shadow-raised);
+  --elevation-dialog: 0 0 0 1px var(--border), var(--shadow-floating);
+  --overlay-backdrop: var(--scrim);
+}
+
+@media (min-width: 40rem) {
+  :root,
+  .light,
+  .dark {
+    --page-gutter: 1.5rem;
+  }
+}
+@media (min-width: 75rem) {
+  :root,
+  .light,
+  .dark {
+    --page-gutter: 2rem;
+  }
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -145,68 +133,20 @@
  * ------------------------------------------------------------------------------------------- */
 :root,
 .light {
-  color-scheme: light;
-
-  /* 12-step neutral scale (1 app bg → 12 high-contrast text) */
-  --gray-1: oklch(0.993 calc(var(--tint-chroma) * 0.5) var(--tint-hue));
-  --gray-2: oklch(0.981 var(--tint-chroma) var(--tint-hue));
-  --gray-3: oklch(0.962 var(--tint-chroma) var(--tint-hue));
-  --gray-4: oklch(0.943 var(--tint-chroma) var(--tint-hue));
-  --gray-5: oklch(0.924 var(--tint-chroma) var(--tint-hue));
-  --gray-6: oklch(0.902 var(--tint-chroma) var(--tint-hue));
-  --gray-7: oklch(0.868 var(--tint-chroma) var(--tint-hue));
-  --gray-8: oklch(0.8 var(--tint-chroma) var(--tint-hue));
-  --gray-9: oklch(0.64 var(--tint-chroma) var(--tint-hue));
-  --gray-10: oklch(0.595 var(--tint-chroma) var(--tint-hue));
-  --gray-11: oklch(0.49 var(--tint-chroma) var(--tint-hue));
-  --gray-12: oklch(0.2 calc(var(--tint-chroma) * 1.5) var(--tint-hue));
-
-  /* shadcn semantic tokens */
-  --background: var(--gray-1);
-  --foreground: var(--gray-12);
-  --card: var(--gray-1);
-  --card-foreground: var(--gray-12);
-  --popover: oklch(1 0 0);
-  --popover-foreground: var(--gray-12);
-  /* Primary is monochrome: near-black with white text (Linear's restraint, MonoCode's pill inverted) */
-  --primary: var(--gray-12);
-  --primary-foreground: oklch(0.99 0 0);
-  --primary-hover: oklch(0.32 calc(var(--tint-chroma) * 1.5) var(--tint-hue));
-  --primary-text: var(--gray-12); /* links: text colour + underline, never a hue */
-  --primary-subtle: var(--gray-4);
-  --secondary: var(--gray-3);
-  --secondary-foreground: var(--gray-12);
-  --muted: var(--gray-3);
-  --muted-foreground: var(--gray-11);
-  --faint-foreground: var(--gray-9); /* placeholders, decorative hints and disabled text only */
-  --accent: var(--gray-4); /* hover fill */
-  --accent-foreground: var(--gray-12);
-  --selected: var(--gray-5);
-  --destructive: oklch(0.58 0.2 27);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.6 0.14 155);
-  --warning: oklch(0.7 0.15 75);
-  --border: oklch(
-    0.2 var(--tint-chroma) var(--tint-hue) / 0.1
-  ); /* alpha: recedes on any light surface */
-  --border-strong: oklch(0.2 var(--tint-chroma) var(--tint-hue) / 0.16);
-  --input: oklch(0.2 var(--tint-chroma) var(--tint-hue) / 0.14);
-  --ring: var(--gray-10); /* keyboard focus: neutral, >= 3:1 on every surface */
-
-  --sidebar: var(--gray-2);
-  --sidebar-foreground: var(--gray-12);
-  --sidebar-primary: var(--gray-12);
-  --sidebar-primary-foreground: var(--gray-1);
-  --sidebar-accent: var(--gray-4);
-  --sidebar-accent-foreground: var(--gray-12);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
-
-  --chart-1: var(--gray-8);
-  --chart-2: var(--gray-9);
-  --chart-3: var(--gray-10);
-  --chart-4: var(--gray-11);
-  --chart-5: var(--gray-12);
+  /* 12-step neutral scale around Arc's neutrals (1 page → 12 text) */
+  --gray-1: oklch(0.992 0 0);
+  --gray-2: oklch(0.982 0 0);
+  --gray-3: oklch(0.968 0 0);
+  --gray-4: oklch(0.956 0 0);
+  --gray-5: oklch(0.944 0 0);
+  --gray-6: oklch(0.915 0 0);
+  --gray-7: oklch(0.885 0 0);
+  --gray-8: oklch(0.8 0 0);
+  --gray-9: oklch(0.63 0 0);
+  --gray-10: oklch(0.52 0 0);
+  --gray-11: oklch(0.44 0 0);
+  --gray-12: oklch(0.205 0 0);
+  --faint-foreground: oklch(0.6 0 0); /* placeholders, decorative hints and disabled text only */
 
   /* Status categories (stored defaults in packages/backend/convex/lib/defaults.ts match these) */
   --status-backlog: oklch(0.62 0.01 270);
@@ -218,7 +158,7 @@
 
   /* Priority: urgent is the only coloured one; bars use the text greys */
   --priority-urgent: oklch(0.64 0.2 35);
-  --priority-bar: var(--gray-11);
+  --priority-bar: var(--text-secondary);
   --priority-bar-dim: var(--gray-7);
 
   /* Label palette (user-picked). Mid lightness so one value works on both themes. */
@@ -233,71 +173,31 @@
   --label-indigo: oklch(0.58 0.17 275);
   --label-violet: oklch(0.62 0.18 300);
   --label-pink: oklch(0.67 0.18 350);
-
-  /* Elevation: overlays only (menus, popovers, dialogs, toasts). Everything else uses borders. */
-  --shadow-overlay:
-    0 0 0 1px var(--border), 0 2px 4px -1px oklch(0.2 0.005 265 / 0.06),
-    0 8px 20px -4px oklch(0.2 0.005 265 / 0.1), 0 20px 40px -12px oklch(0.2 0.005 265 / 0.12);
-  --shadow-raised: 0 0 0 1px var(--border), 0 1px 2px oklch(0.2 0.005 265 / 0.06);
-  --overlay-backdrop: oklch(0.2 0.005 265 / 0.18);
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Dark (the hero look)
+ * Dark
  * ------------------------------------------------------------------------------------------- */
 .dark {
-  color-scheme: dark;
+  --gray-1: oklch(0.165 0.002 286);
+  --gray-2: oklch(0.205 0.002 286);
+  --gray-3: oklch(0.225 0.002 286);
+  --gray-4: oklch(0.24 0.002 286);
+  --gray-5: oklch(0.265 0.002 286);
+  --gray-6: oklch(0.29 0.002 286);
+  --gray-7: oklch(0.33 0.002 286);
+  --gray-8: oklch(0.4 0.002 286);
+  --gray-9: oklch(0.57 0 0);
+  --gray-10: oklch(0.67 0 0);
+  --gray-11: oklch(0.77 0 0);
+  --gray-12: oklch(0.94 0 0);
+  --faint-foreground: oklch(0.58 0 0);
 
-  --gray-1: oklch(0.155 var(--tint-chroma) var(--tint-hue));
-  --gray-2: oklch(0.178 var(--tint-chroma) var(--tint-hue));
-  --gray-3: oklch(0.205 var(--tint-chroma) var(--tint-hue));
-  --gray-4: oklch(0.228 var(--tint-chroma) var(--tint-hue));
-  --gray-5: oklch(0.252 var(--tint-chroma) var(--tint-hue));
-  --gray-6: oklch(0.278 var(--tint-chroma) var(--tint-hue));
-  --gray-7: oklch(0.318 var(--tint-chroma) var(--tint-hue));
-  --gray-8: oklch(0.39 var(--tint-chroma) var(--tint-hue));
-  --gray-9: oklch(0.57 var(--tint-chroma) var(--tint-hue));
-  --gray-10: oklch(0.61 var(--tint-chroma) var(--tint-hue));
-  --gray-11: oklch(0.77 var(--tint-chroma) var(--tint-hue));
-  --gray-12: oklch(0.945 calc(var(--tint-chroma) * 0.6) var(--tint-hue));
-
-  --background: var(--gray-1);
-  --foreground: var(--gray-12);
-  --card: var(--gray-2);
-  --card-foreground: var(--gray-12);
-  --popover: var(--gray-3); /* elevated surfaces get lighter in the dark */
-  --popover-foreground: var(--gray-12);
-  /* Near-white pill with dark text (MonoCode's "Download for Mac" button) */
-  --primary: var(--gray-12);
-  --primary-foreground: var(--gray-1);
-  --primary-hover: oklch(0.86 calc(var(--tint-chroma) * 0.6) var(--tint-hue));
-  --primary-text: var(--gray-12);
-  --primary-subtle: var(--gray-5);
-  --secondary: var(--gray-4);
-  --secondary-foreground: var(--gray-12);
-  --muted: var(--gray-3);
-  --muted-foreground: var(--gray-11);
-  --faint-foreground: var(--gray-9); /* placeholders, decorative hints and disabled text only */
-  --accent: var(--gray-4);
-  --accent-foreground: var(--gray-12);
-  --selected: var(--gray-5);
-  --destructive: oklch(0.66 0.18 25);
-  --destructive-foreground: oklch(0.99 0 0);
-  --success: oklch(0.7 0.14 155);
-  --warning: oklch(0.78 0.14 78);
-  --border: var(--gray-6); /* solid: alpha borders glow on dark */
-  --border-strong: var(--gray-7);
-  --input: var(--gray-7);
-  --ring: var(--gray-10);
-
-  --sidebar: var(--gray-1);
-  --sidebar-foreground: var(--gray-12);
-  --sidebar-primary: var(--gray-12);
-  --sidebar-primary-foreground: var(--gray-1);
-  --sidebar-accent: var(--gray-4);
-  --sidebar-accent-foreground: var(--gray-12);
-  --sidebar-border: var(--border);
-  --sidebar-ring: var(--ring);
+  --hover: color-mix(in oklab, var(--foreground) 5%, transparent);
+  --canvas: var(--background); /* the canvas is the deepest layer, the page rises above it */
+  --page: var(--surface);
+  --lane: color-mix(in oklab, var(--foreground) 2.5%, var(--page));
+  --tile: color-mix(in oklab, var(--foreground) 5.5%, var(--page));
 
   --status-backlog: oklch(0.6 0.01 270);
   --status-unstarted: oklch(0.7 0.012 270);
@@ -307,14 +207,6 @@
   --status-canceled: oklch(0.56 0.01 270);
 
   --priority-urgent: oklch(0.68 0.18 38);
-  --priority-bar: var(--gray-11);
-  --priority-bar-dim: var(--gray-7);
-
-  --shadow-overlay:
-    0 0 0 1px var(--border), 0 2px 4px -1px oklch(0 0 0 / 0.3),
-    0 10px 24px -6px oklch(0 0 0 / 0.45), 0 24px 48px -16px oklch(0 0 0 / 0.5);
-  --shadow-raised: 0 0 0 1px var(--border), 0 1px 2px oklch(0 0 0 / 0.3);
-  --overlay-backdrop: oklch(0 0 0 / 0.5);
 }
 
 /* ---------------------------------------------------------------------------------------------
@@ -340,7 +232,14 @@
   --color-gray-12: var(--gray-12);
 
   --color-background: var(--background);
+  --color-canvas: var(--canvas);
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-muted: var(--surface-muted);
+  --color-lane: var(--lane);
+  --color-tile: var(--tile);
   --color-foreground: var(--foreground);
+  --color-text-secondary: var(--text-secondary);
   --color-card: var(--card);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
@@ -355,14 +254,18 @@
   --color-muted: var(--muted);
   --color-muted-foreground: var(--muted-foreground);
   --color-faint-foreground: var(--faint-foreground);
-  --color-accent: var(--accent);
-  --color-accent-foreground: var(--accent-foreground);
+  /* `accent` is shadcn's name for the hover fill. Arc's brand colour is `brand` here (and --accent in CSS). */
+  --color-accent: var(--hover);
+  --color-accent-foreground: var(--foreground);
+  --color-brand: var(--accent);
+  --color-link: var(--link-accent);
   --color-selected: var(--selected);
   --color-destructive: var(--destructive);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-success: var(--success);
   --color-warning: var(--warning);
   --color-border: var(--border);
+  --color-border-subtle: var(--border-subtle);
   --color-border-strong: var(--border-strong);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -392,23 +295,26 @@
   --color-priority-bar: var(--priority-bar);
   --color-priority-bar-dim: var(--priority-bar-dim);
 
-  --radius-xs: 0.1875rem; /* 3px: chips inside rows */
-  --radius-sm: 0.25rem; /* 4px: badges, keycaps, menu items */
-  --radius-md: 0.3125rem; /* 5px: buttons, inputs */
-  --radius-lg: var(--radius); /* 6px: cards, menus */
-  --radius-xl: 0.5rem; /* 8px: popovers, command */
-  --radius-2xl: 0.75rem; /* 12px: dialogs */
-  --radius-3xl: 1rem;
-  --radius-4xl: 1.5rem;
+  --radius-xs: 0.375rem; /* 6px: chips inside rows */
+  --radius-sm: 0.625rem; /* 10px: small controls, menu rows, sidebar rows */
+  --radius-md: var(--radius-control); /* 14px: buttons, inputs, cards on the board */
+  --radius-lg: var(--radius-control); /* 14px: cards, lists */
+  --radius-xl: var(--radius-panel); /* 20px: menus, popovers, board columns */
+  --radius-2xl: var(--radius-surface); /* 24px: dialogs, page frames */
+  --radius-menu-item: calc(var(--radius-panel) - 4px); /* 16px: rows inside a menu (4px inset) */
+  --radius-3xl: var(--radius-surface);
+  --radius-4xl: var(--radius-surface);
 
-  --shadow-overlay: var(--shadow-overlay);
-  --shadow-raised: var(--shadow-raised);
+  --shadow-raised: var(--elevation-raised);
+  --shadow-overlay: var(--elevation-overlay);
+  --shadow-dialog: var(--elevation-dialog);
 
   --spacing-row: var(--row-height);
   --spacing-control: var(--control-height);
-  --spacing-control-sm: var(--control-height-sm);
-  --spacing-control-lg: var(--control-height-lg);
+  --spacing-control-sm: var(--control-height-small);
+  --spacing-control-lg: var(--control-height-large);
   --spacing-menu-item: var(--menu-item-height);
+  --spacing-page: var(--page-gutter);
 
   --ease-out: var(--ease-out);
   --ease-in: var(--ease-in);
@@ -418,7 +324,8 @@
   --ease-spring-morph: var(--ease-spring-morph);
 }
 
-/* Type scale: 13px UI, 12px metadata (spec §9d). Overrides Tailwind's defaults. */
+/* Type scale: Arc's (13px UI, 12px metadata), with line heights for Tailwind's text utilities. The sizes
+   themselves come from foundation.css, which sets the same variables on :root. */
 @theme {
   --text-2xs: 0.6875rem; /* 11px: keycaps, counters */
   --text-2xs--line-height: 1rem;
@@ -428,20 +335,20 @@
   --text-sm--line-height: 1.25rem;
   --text-base: 0.875rem; /* 14px: comfortable reading (descriptions, docs) */
   --text-base--line-height: 1.375rem;
-  --text-lg: 1rem; /* 16px: section titles */
-  --text-lg--line-height: 1.5rem;
-  --text-xl: 1.25rem; /* 20px: page titles */
-  --text-xl--line-height: 1.75rem;
-  --text-2xl: 1.5rem; /* 24px: issue titles */
-  --text-2xl--line-height: 2rem;
-  --text-3xl: 2rem; /* 32px: display */
-  --text-3xl--line-height: 2.375rem;
-  --text-4xl: 2.75rem; /* 44px: landing display */
-  --text-4xl--line-height: 3rem;
+  --text-lg: 0.9375rem; /* 15px: section titles */
+  --text-lg--line-height: 1.375rem;
+  --text-xl: 1.125rem; /* 18px: dialog and empty-state titles */
+  --text-xl--line-height: 1.5rem;
+  --text-2xl: 1.25rem; /* 20px: page titles */
+  --text-2xl--line-height: 1.625rem;
+  --text-3xl: 1.5rem; /* 24px: issue titles */
+  --text-3xl--line-height: 2rem;
+  --text-4xl: 2rem; /* 32px: display */
+  --text-4xl--line-height: 2.25rem;
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Base
+ * Base. Keyboard focus rings come from foundation.css: :focus-visible only, never on pointer focus.
  * ------------------------------------------------------------------------------------------- */
 @layer base {
   * {
@@ -454,9 +361,7 @@
   }
   body {
     @apply bg-background text-foreground font-sans text-sm;
-    font-feature-settings:
-      "cv11" 1,
-      "calt" 1;
+    letter-spacing: var(--tracking-body);
   }
   .light,
   .dark {
@@ -465,8 +370,8 @@
   h1,
   h2,
   h3 {
-    font-family: var(--font-display);
-    letter-spacing: -0.012em;
+    font-weight: 500;
+    letter-spacing: -0.015em;
     text-wrap: balance;
   }
   code,
@@ -474,18 +379,10 @@
   samp,
   pre {
     font-family: var(--font-mono);
-    font-feature-settings: "calt" 0;
+    letter-spacing: 0;
   }
   ::selection {
-    background: color-mix(in oklch, var(--foreground) 20%, transparent);
-  }
-  /* Keyboard focus only: a visible ring on :focus-visible, nothing on pointer focus. */
-  :focus {
-    outline: none;
-  }
-  :focus-visible {
-    outline: 2px solid var(--ring);
-    outline-offset: 2px;
+    background: color-mix(in oklab, var(--accent) 24%, transparent);
   }
 }
 
@@ -498,9 +395,6 @@
 /* Reduced motion: keep the end state, focus and feedback; drop the travel.
    tw-animate-css reads these variables, so popups fade without zooming or sliding. */
 @media (prefers-reduced-motion: reduce) {
-  :root {
-    --press-scale: 1;
-  }
   *,
   ::before,
   ::after {
@@ -541,7 +435,7 @@
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Markdown (MarkdownEditor, editable and read-only): 14px reading text, monochrome, mono code.
+ * Markdown (MarkdownEditor, editable and read-only): 14px reading text, mono code.
  * ------------------------------------------------------------------------------------------- */
 @layer components {
   .markdown {
@@ -562,9 +456,7 @@
   .markdown h4,
   .markdown h5,
   .markdown h6 {
-    font-family: var(--font-display);
-    font-weight: 600;
-    letter-spacing: -0.01em;
+    font-weight: 500;
     color: var(--foreground);
   }
   .markdown h1 {
@@ -585,33 +477,31 @@
     margin-top: 1rem;
   }
   .markdown strong {
-    font-weight: 600;
+    font-weight: 500;
   }
   .markdown a {
     color: var(--primary-text);
-    text-decoration: underline;
-    text-decoration-color: var(--gray-8);
     text-underline-offset: 3px;
     cursor: pointer;
   }
   .markdown a:hover {
-    text-decoration-color: currentColor;
+    text-decoration: underline;
   }
   .markdown :not(pre) > code {
     font-family: var(--font-mono);
     font-size: 0.857em;
     padding: 0.08em 0.3em;
     border-radius: var(--radius-xs);
-    background: var(--gray-3);
+    background: var(--surface-muted);
     box-shadow: inset 0 0 0 1px var(--border);
   }
   .markdown pre {
     font-family: var(--font-mono);
     font-size: var(--text-xs);
     line-height: 1.25rem;
-    padding: 0.5rem 0.75rem;
-    border-radius: var(--radius-md);
-    background: var(--gray-2);
+    padding: 0.75rem 1rem;
+    border-radius: var(--radius-control);
+    background: var(--surface-muted);
     box-shadow: inset 0 0 0 1px var(--border);
     overflow-x: auto;
     white-space: pre;
@@ -678,7 +568,7 @@
   .markdown ul[data-type="taskList"] > li > label input {
     width: 0.8125rem;
     height: 0.8125rem;
-    accent-color: var(--foreground);
+    accent-color: var(--control-on);
   }
   .markdown ul[data-type="taskList"] > li > div {
     flex: 1;

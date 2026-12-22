@@ -8,7 +8,7 @@ import { BadgeCheckIcon, LaptopIcon } from "lucide-react";
 import { useState, type ReactNode } from "react";
 import { EntryGate } from "../entry";
 import { routes, useNavigation } from "../navigation";
-import { AuthLayout } from "./auth-layout";
+import { AuthLayout, QUIET_LINK } from "./auth-layout";
 import { describeError, FormError } from "./form-error";
 import { LoadingScreen } from "./loading";
 import { NotMemberScreen } from "./not-member";
@@ -67,10 +67,7 @@ function Problem({ title, children }: { title: string; children: ReactNode }) {
       title={title}
       description={children}
       footer={
-        <Link
-          href={routes.home}
-          className="text-foreground decoration-gray-8 underline underline-offset-4 hover:decoration-current"
-        >
+        <Link href={routes.home} className={QUIET_LINK}>
           Go to {brand.name}
         </Link>
       }
@@ -135,12 +132,12 @@ function Consent({ requestId }: { requestId: string }) {
       }
     >
       <div className="flex flex-col gap-4">
-        <dl className="divide-border border-border divide-y rounded-lg border text-sm">
+        <dl className="divide-border-subtle bg-surface-muted divide-y rounded-lg text-sm">
           <Fact label="App">
             <span className="text-foreground truncate">{request.clientName}</span>
             {request.verifiedHost ? (
               <span
-                className="text-muted-foreground flex items-center gap-1 font-mono text-xs"
+                className="text-muted-foreground flex items-center gap-1 text-xs"
                 title={`${brand.name} read this app's details from ${request.verifiedHost}`}
               >
                 <BadgeCheckIcon className="size-3.5" aria-hidden />
@@ -151,20 +148,20 @@ function Consent({ requestId }: { requestId: string }) {
             )}
           </Fact>
           <Fact label="Sends you to">
-            <span className="text-foreground font-mono text-xs">{request.redirectHost}</span>
+            <span className="text-foreground truncate">{request.redirectHost}</span>
           </Fact>
           <Fact label="Acts as">
             <span className="text-foreground truncate">{request.memberName}</span>
           </Fact>
         </dl>
-        <p className="text-muted-foreground text-xs leading-5">
+        <p className="text-text-secondary text-sm text-pretty">
           It can do what an API token can: read, create and change issues, comments, spaces,
           projects and labels. Its changes show under your name, tagged “via MCP”. Disconnect it any
           time in Settings → API tokens.
         </p>
         {request.loopback && (
-          <p className="border-border text-muted-foreground flex items-start gap-2 rounded-md border px-2.5 py-2 text-xs leading-5">
-            <LaptopIcon className="text-foreground mt-0.5 size-3.5 shrink-0" aria-hidden />
+          <p className="text-warning flex items-start gap-2 rounded-md bg-[color-mix(in_oklab,var(--warning)_9%,transparent)] px-3 py-2.5 text-sm text-pretty">
+            <LaptopIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
             <span>
               This app runs on your computer. Only allow it if you just started connecting it
               yourself.
@@ -192,8 +189,8 @@ function Consent({ requestId }: { requestId: string }) {
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex min-h-9 items-center gap-3 px-3 py-1.5">
-      <dt className="text-muted-foreground w-24 shrink-0 text-xs">{label}</dt>
+    <div className="flex min-h-10 items-center gap-3 px-4 py-2">
+      <dt className="text-text-secondary w-24 shrink-0">{label}</dt>
       <dd className="flex min-w-0 flex-1 items-center justify-between gap-2">{children}</dd>
     </div>
   );

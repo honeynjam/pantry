@@ -77,7 +77,7 @@ function DropdownMenuLabel({
       data-slot="dropdown-menu-label"
       data-inset={inset}
       className={cn(
-        "text-muted-foreground px-2 pt-1.5 pb-1 text-xs font-medium data-inset:pl-7.5",
+        "text-muted-foreground px-2.5 pt-1.5 pb-1 text-xs font-medium data-inset:pl-7.5",
         className,
       )}
       {...props}
@@ -169,7 +169,7 @@ function DropdownMenuCheckboxItem({
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className="pointer-events-none absolute right-2.5 flex items-center justify-center"
         data-slot="dropdown-menu-checkbox-item-indicator"
       >
         <MenuPrimitive.CheckboxItemIndicator>
@@ -199,7 +199,7 @@ function DropdownMenuRadioItem({
       {...props}
     >
       <span
-        className="pointer-events-none absolute right-2 flex items-center justify-center"
+        className="pointer-events-none absolute right-2.5 flex items-center justify-center"
         data-slot="dropdown-menu-radio-item-indicator"
       >
         <MenuPrimitive.RadioItemIndicator>
@@ -215,7 +215,7 @@ function DropdownMenuSeparator({ className, ...props }: MenuPrimitive.Separator.
   return (
     <MenuPrimitive.Separator
       data-slot="dropdown-menu-separator"
-      className={cn("bg-border -mx-1 my-1 h-px", className)}
+      className={cn("bg-border-subtle mx-1 my-1 h-px", className)}
       {...props}
     />
   );
@@ -227,7 +227,7 @@ function DropdownMenuShortcut({ className, ...props }: React.ComponentProps<"spa
     <span
       data-slot="dropdown-menu-shortcut"
       className={cn(
-        "text-2xs text-muted-foreground ml-auto flex items-center gap-0.5 pl-4 font-mono",
+        "text-muted-foreground ml-auto flex items-center gap-0.5 pl-4 text-xs",
         className,
       )}
       {...props}

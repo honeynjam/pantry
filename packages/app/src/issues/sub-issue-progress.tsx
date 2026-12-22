@@ -12,13 +12,13 @@ export function SubIssueProgress({
   const angle = total ? (closed / total) * 360 : 0;
   return (
     <span
-      className="text-muted-foreground tabular flex shrink-0 items-center gap-1 font-mono text-xs"
+      className="text-muted-foreground tabular flex shrink-0 items-center gap-1.5 text-xs"
       title={`${closed} of ${total} sub-issues done`}
     >
       <span
         aria-hidden
-        className="border-gray-8 size-3 rounded-full border"
-        style={{ background: `conic-gradient(var(--muted-foreground) ${angle}deg, transparent 0)` }}
+        className="border-border-strong size-3.5 rounded-full border"
+        style={{ background: `conic-gradient(var(--success) ${angle}deg, transparent 0)` }}
       />
       {closed}/{total}
     </span>

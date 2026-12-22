@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **A new look, built on [Arc UI](https://uiarc.dev).** Every screen is redrawn, in light and dark: a calmer sidebar that
+  folds to icons, softer lists and boards, clearer dialogs and menus, and one blue for the main action and where you
+  are. Shortcuts, links and data are the same. If you changed colours or styles in your copy, expect merge conflicts in
+  `packages/ui` and `packages/app`.
+- **Home shows your work first:** what's open, due in the next seven days and overdue, then the issues to look at first,
+  then your products and clients.
+- **Issues are easier to read on a phone:** the description, properties and activity are one page that scrolls together.
+- **Two pieces of Pantry aren't MIT:** a stylesheet and part of the sidebar come from Arc Pro. You can run and change them
+  as part of Pantry, but not reuse them on their own. See [NOTICE.md](NOTICE.md).
+
 ### Security
 
 - **Next.js 16.4.6**, up from 16.4.3, which npm lists seven moderate security advisories for. You get this once you merge

@@ -83,13 +83,13 @@ function CommandInput({
   return (
     <div
       data-slot="command-input-wrapper"
-      className="border-border flex h-11 items-center gap-2.5 border-b px-3.5"
+      className="border-border-subtle flex h-12 items-center gap-2.5 border-b px-4"
     >
-      <SearchIcon className="text-faint-foreground size-4 shrink-0" />
+      <SearchIcon className="text-muted-foreground size-4 shrink-0" />
       <CommandPrimitive.Input
         data-slot="command-input"
         className={cn(
-          "text-foreground placeholder:text-faint-foreground h-full w-full bg-transparent text-base outline-hidden disabled:cursor-not-allowed",
+          "text-foreground placeholder:text-muted-foreground h-full w-full bg-transparent text-(length:--text-field) outline-hidden disabled:cursor-not-allowed",
           className,
         )}
         {...props}
@@ -111,7 +111,7 @@ function CommandList({
     <CommandPrimitive.List
       data-slot="command-list"
       className={cn(
-        "h-[calc(var(--cmdk-list-height)+0.75rem)] max-h-80 scroll-py-1.5 overflow-x-hidden overflow-y-auto overscroll-contain p-1.5 outline-none",
+        "h-[calc(var(--cmdk-list-height)+0.75rem)] max-h-96 scroll-py-1.5 overflow-x-hidden overflow-y-auto overscroll-contain p-1.5 outline-none",
         "transition-[height] duration-(--spring-smooth-duration) ease-(--ease-spring-smooth) in-[.reduce-motion]:transition-none motion-reduce:transition-none",
         "**:[[cmdk-list-sizer]]:relative",
         className,
@@ -175,7 +175,7 @@ function CommandHighlight() {
       ref={ref}
       aria-hidden
       data-slot="command-highlight"
-      className="bg-accent pointer-events-none absolute inset-x-0 top-0 rounded-md"
+      className="bg-selected pointer-events-none absolute inset-x-0 top-0 rounded-[12px]"
       initial={false}
       animate={box ? { y: box.top, height: box.height, opacity: 1 } : { opacity: 0 }}
       transition={reduce || box?.snap ? { duration: 0 } : spring.morph}
@@ -204,7 +204,7 @@ function CommandGroup({
     <CommandPrimitive.Group
       data-slot="command-group"
       className={cn(
-        "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden not-first:mt-1.5 **:[[cmdk-group-heading]]:px-2 **:[[cmdk-group-heading]]:pt-1 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium",
+        "text-foreground **:[[cmdk-group-heading]]:text-muted-foreground overflow-hidden not-first:mt-1.5 **:[[cmdk-group-heading]]:px-2.5 **:[[cmdk-group-heading]]:pt-2 **:[[cmdk-group-heading]]:pb-1 **:[[cmdk-group-heading]]:text-xs **:[[cmdk-group-heading]]:font-medium",
         className,
       )}
       {...props}
@@ -234,9 +234,9 @@ function CommandItem({
     <CommandPrimitive.Item
       data-slot="command-item"
       className={cn(
-        "group/command-item text-foreground relative flex h-8 cursor-default items-center gap-2.5 rounded-md px-2 text-sm outline-hidden select-none",
+        "group/command-item text-foreground relative flex h-9 cursor-default items-center gap-2.5 rounded-[12px] px-2.5 text-sm outline-hidden select-none",
         "data-[disabled=true]:text-faint-foreground data-[disabled=true]:pointer-events-none",
-        "[&_svg:not([class*='text-'])]:text-muted-foreground data-selected:[&_svg:not([class*='text-'])]:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
+        "data-[selected=true]:text-link [&_svg:not([class*='text-'])]:text-text-secondary data-[selected=true]:[&_svg:not([class*='text-'])]:text-link [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
         className,
       )}
       {...props}
@@ -251,10 +251,7 @@ function CommandShortcut({ className, ...props }: React.ComponentProps<"span">) 
   return (
     <span
       data-slot="command-shortcut"
-      className={cn(
-        "text-2xs text-muted-foreground ml-auto flex items-center gap-0.5 font-mono",
-        className,
-      )}
+      className={cn("text-2xs text-muted-foreground ml-auto flex items-center gap-0.5", className)}
       {...props}
     />
   );

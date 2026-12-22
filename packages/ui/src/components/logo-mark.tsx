@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@pantry/ui/lib/utils";
 
-/** Monochrome square mark with an initial (product or workspace). Inverts with the theme. */
+/** Square mark with an initial (product or workspace), like Arc's workspace mark. Inverts with the theme. */
 function LogoMark({
   name,
   size = "default",
@@ -16,10 +16,10 @@ function LogoMark({
       aria-hidden
       data-slot="logo-mark"
       className={cn(
-        "bg-primary font-display text-primary-foreground flex shrink-0 items-center justify-center rounded-md font-semibold select-none",
-        size === "sm" && "size-5 rounded-sm text-[0.625rem]",
-        size === "default" && "size-6 text-xs",
-        size === "lg" && "size-9 rounded-lg text-base",
+        "bg-foreground font-display text-background flex shrink-0 items-center justify-center rounded-[9px] font-medium select-none",
+        size === "sm" && "size-5 rounded-xs text-[0.625rem]",
+        size === "default" && "size-7 text-sm",
+        size === "lg" && "size-10 rounded-[13px] text-lg",
         className,
       )}
     >

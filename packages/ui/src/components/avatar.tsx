@@ -40,7 +40,7 @@ function AvatarFallback({ className, ...props }: AvatarPrimitive.Fallback.Props)
     <AvatarPrimitive.Fallback
       data-slot="avatar-fallback"
       className={cn(
-        "bg-gray-5 text-gray-11 flex size-full items-center justify-center rounded-full font-medium uppercase",
+        "flex size-full items-center justify-center rounded-full bg-[color-mix(in_oklab,var(--avatar-tone,var(--foreground))_15%,var(--background))] font-medium text-(--avatar-tone,var(--text-secondary)) uppercase",
         "text-[0.625rem] group-data-[size=lg]/avatar:text-xs group-data-[size=sm]/avatar:text-[0.5625rem] group-data-[size=xs]/avatar:text-[0.5rem]",
         className,
       )}
@@ -80,7 +80,7 @@ function AvatarGroupCount({ className, ...props }: React.ComponentProps<"div">) 
     <div
       data-slot="avatar-group-count"
       className={cn(
-        "bg-gray-4 text-muted-foreground tabular ring-background relative flex size-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-medium ring-2",
+        "bg-surface-muted text-muted-foreground tabular ring-background relative flex size-6 shrink-0 items-center justify-center rounded-full text-[0.625rem] font-medium ring-2",
         "group-has-data-[size=lg]/avatar-group:size-8 group-has-data-[size=sm]/avatar-group:size-5 group-has-data-[size=xs]/avatar-group:size-4 group-has-data-[size=xs]/avatar-group:text-[0.5rem]",
         className,
       )}

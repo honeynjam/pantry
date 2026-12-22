@@ -118,20 +118,18 @@ function IssueList() {
       aria-activedescendant={`${baseId}-${ordered[active]?.number}`}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="border-border bg-background overflow-hidden rounded-lg border focus-visible:outline-offset-0"
+      className="bg-page flex flex-col gap-3 rounded-xl focus-visible:outline-offset-4"
     >
       {GROUPS.map((group) => {
         const issues = ordered.filter((issue) => issue.status === group);
         return (
           <div key={group} role="group" aria-label={STATUS_CATEGORY_LABEL[group]}>
-            <div className="border-border bg-gray-2 flex h-8 items-center gap-2 border-b px-3 first:border-t-0">
+            <div className="bg-surface-muted mb-1 flex h-9 items-center gap-2 rounded-[12px] px-3">
               <StatusGlyph category={group} />
               <span className="text-foreground text-sm font-medium">
                 {STATUS_CATEGORY_LABEL[group]}
               </span>
-              <span className="text-muted-foreground tabular font-mono text-xs">
-                {issues.length}
-              </span>
+              <span className="text-muted-foreground tabular text-xs">{issues.length}</span>
               <Button
                 variant="ghost"
                 size="icon-xs"
@@ -151,14 +149,14 @@ function IssueList() {
                   role="option"
                   aria-selected={selected}
                   onMouseEnter={() => setActive(index)}
-                  className="h-row border-border relative flex cursor-default items-center gap-3 border-b px-3 last:border-b-0"
+                  className="h-row relative flex cursor-default items-center gap-3 px-3"
                 >
                   {selected && (
                     <motion.span
                       layoutId={layoutId}
                       transition={transition}
                       aria-hidden
-                      className="bg-accent absolute inset-0"
+                      className="bg-accent absolute inset-0 rounded-[12px]"
                     />
                   )}
                   <span className="relative flex min-w-0 flex-1 items-center gap-3">
@@ -168,18 +166,14 @@ function IssueList() {
                     <span className="text-foreground min-w-0 flex-1 truncate text-sm">
                       {issue.title}
                     </span>
-                    {issue.via && (
-                      <Badge variant="outline" className="hidden sm:inline-flex">
-                        via MCP
-                      </Badge>
-                    )}
+                    {issue.via && <Badge className="hidden sm:inline-flex">via MCP</Badge>}
                     <span className="hidden items-center gap-1 md:flex">
                       {issue.labels.map((label) => (
                         <LabelChip key={label.name} name={label.name} color={label.color} />
                       ))}
                     </span>
                     {issue.due && (
-                      <span className="text-2xs text-muted-foreground tabular hidden w-12 items-center gap-1 font-mono lg:flex">
+                      <span className="text-2xs text-muted-foreground tabular hidden w-12 items-center gap-1 lg:flex">
                         {issue.due}
                       </span>
                     )}
@@ -187,7 +181,7 @@ function IssueList() {
                       <PersonAvatar person={{ name: issue.assignee }} size="sm" />
                     ) : (
                       <span
-                        className="border-gray-8 size-5 rounded-full border border-dashed"
+                        className="border-border-strong size-5 rounded-full border border-dashed"
                         aria-label="Unassigned"
                       />
                     )}
@@ -206,28 +200,28 @@ function BoardColumn({ category }: { category: StatusCategory }) {
   const brand = useDesignBrand();
   const issues = ISSUES.filter((issue) => issue.status === category);
   return (
-    <div className="bg-gray-2 flex min-w-0 flex-col gap-2 rounded-lg p-2">
+    <div className="bg-lane flex min-w-0 flex-col gap-2 rounded-[22px] p-2.5">
       <div className="flex h-6 items-center gap-2 px-1">
         <StatusGlyph category={category} />
         <span className="text-foreground text-sm font-medium">
           {STATUS_CATEGORY_LABEL[category]}
         </span>
-        <span className="text-muted-foreground tabular font-mono text-xs">{issues.length}</span>
+        <span className="text-muted-foreground tabular text-xs">{issues.length}</span>
       </div>
       {issues.map((issue) => (
         <div
           key={issue.number}
-          className="bg-background shadow-raised dark:bg-gray-3 flex cursor-default flex-col gap-2 rounded-md p-2.5 transition-[box-shadow] duration-(--duration-instant) hover:shadow-[0_0_0_1px_var(--border-strong),0_1px_2px_oklch(0_0_0/0.06)]"
+          className="bg-tile border-border hover:border-border-strong flex cursor-default flex-col gap-2 rounded-[12px] border px-3.5 py-3 transition-colors duration-(--duration-instant)"
         >
           <div className="flex items-center justify-between">
             <IssueKey value={`${brand.defaultKey}-${issue.number}`} />
             {issue.assignee && <PersonAvatar person={{ name: issue.assignee }} size="xs" />}
           </div>
-          <span className="text-foreground line-clamp-2 text-sm leading-5">{issue.title}</span>
+          <span className="text-foreground line-clamp-2 text-sm leading-5 font-medium">
+            {issue.title}
+          </span>
           <div className="flex flex-wrap items-center gap-1.5">
-            <span className="border-border flex h-5 items-center rounded-sm border px-1">
-              <PriorityGlyph priority={issue.priority} size={12} />
-            </span>
+            <PriorityGlyph priority={issue.priority} size={14} />
             {issue.labels.map((label) => (
               <LabelChip key={label.name} name={label.name} color={label.color} />
             ))}
@@ -250,7 +244,7 @@ function PropertyRow({ label, children }: { label: string; children: React.React
 function PropertiesPanel() {
   const brand = useDesignBrand();
   return (
-    <div className="border-border bg-gray-2 flex flex-col gap-0.5 rounded-lg border p-3">
+    <div className="bg-surface-muted flex flex-col gap-0.5 rounded-xl p-3">
       <PropertyRow label="Status">
         <Button size="sm" variant="ghost" className="text-foreground" data-icon="inline-start">
           <StatusGlyph category="started" />
@@ -278,7 +272,7 @@ function PropertiesPanel() {
       <PropertyRow label="Due date">
         <Button size="sm" variant="ghost" className="text-foreground" data-icon="inline-start">
           <CalendarIcon />
-          <span className="tabular font-mono text-xs">Oct 28</span>
+          <span className="tabular text-xs">Oct 28</span>
         </Button>
       </PropertyRow>
       <PropertyRow label="Project">
@@ -297,7 +291,7 @@ export function PartsSection() {
     <Section
       id="parts"
       title="Pantry parts"
-      description="Our own small components on top of shadcn: status and priority glyphs, label chips, issue keys, keycaps and avatar stacks."
+      description="Our own small components: status and priority glyphs, label chips, issue keys, keycaps and avatar stacks."
     >
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <SubSection title="Status glyph" hint="12 / 14 / 16 · recolourable">

@@ -5,7 +5,7 @@ import type { FunctionReturnType } from "convex/server";
 import { toCsv } from "./csv";
 
 /**
- * Export (Settings → Import and Export): reads the workspace through the `exports.*` queries, a page
+ * Export (Settings → Import and export): reads the workspace through the `exports.*` queries, a page
  * at a time, and builds the files in the browser. The JSON has every row as stored (ids included);
  * the CSV has one line per issue with names instead of ids, for spreadsheets.
  */

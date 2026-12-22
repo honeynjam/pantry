@@ -1,52 +1,50 @@
 import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
-import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@pantry/ui/lib/utils";
+import arc from "../arc/badge.module.css";
+
+type BadgeVariant =
+  "default" | "secondary" | "outline" | "success" | "warning" | "destructive" | "ghost";
+
+/** Arc's badge tones (foundation.css sets the ink, tint and edge from data-tone). */
+const TONE: Record<BadgeVariant, string> = {
+  default: "blue",
+  secondary: "neutral",
+  outline: "neutral",
+  success: "green",
+  warning: "amber",
+  destructive: "red",
+  ghost: "neutral",
+};
 
 /**
- * A badge is a count or a state, not a category (use LabelChip for labels).
- * Square-ish, 18px, 11px medium text, mostly neutral.
+ * A count or a state, not a category (use LabelChip for labels): Arc's badge pill. `sm` is 18px, the default
+ * 22px.
  */
-const badgeVariants = cva(
-  [
-    "group/badge inline-flex h-[1.125rem] w-fit shrink-0 items-center justify-center gap-1 overflow-hidden rounded-sm border px-1.5 text-2xs font-medium whitespace-nowrap tabular",
-    "[&>svg]:pointer-events-none [&>svg]:size-3!",
-  ].join(" "),
-  {
-    variants: {
-      variant: {
-        default: "border-transparent bg-primary-subtle text-foreground",
-        secondary: "border-transparent bg-secondary text-muted-foreground",
-        outline: "border-border bg-transparent text-muted-foreground",
-        solid: "border-transparent bg-foreground text-background",
-        success:
-          "border-transparent bg-[color-mix(in_oklch,var(--success)_14%,transparent)] text-success",
-        warning:
-          "border-transparent bg-[color-mix(in_oklch,var(--warning)_16%,transparent)] text-[color-mix(in_oklch,var(--warning),var(--foreground)_25%)]",
-        destructive:
-          "border-transparent bg-[color-mix(in_oklch,var(--destructive)_12%,transparent)] text-destructive",
-        ghost: "border-transparent text-muted-foreground",
-        link: "border-transparent px-0 text-primary-text underline decoration-gray-8 underline-offset-4 hover:decoration-current",
-      },
-    },
-    defaultVariants: {
-      variant: "secondary",
-    },
-  },
-);
-
 function Badge({
   className,
   variant = "secondary",
+  size = "sm",
   render,
   ...props
-}: useRender.ComponentProps<"span"> & VariantProps<typeof badgeVariants>) {
+}: useRender.ComponentProps<"span"> & { variant?: BadgeVariant; size?: "sm" | "md" }) {
   return useRender({
     defaultTagName: "span",
-    props: mergeProps<"span">({ className: cn(badgeVariants({ variant }), className) }, props),
+    props: mergeProps<"span">(
+      {
+        className: cn(
+          "v2-badge gap-1 [&>svg]:pointer-events-none [&>svg]:size-3!",
+          arc.badge,
+          arc[size],
+          variant === "ghost" && "border-transparent bg-transparent",
+          className,
+        ),
+      },
+      props,
+    ),
     render,
-    state: { slot: "badge", variant },
+    state: { slot: "badge", tone: TONE[variant], variant },
   });
 }
 
-export { Badge, badgeVariants };
+export { Badge };

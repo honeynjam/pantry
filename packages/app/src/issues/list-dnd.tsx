@@ -404,16 +404,16 @@ function LiftedRow({
         // The rest of the selection, as the edge of a stack under the row.
         <span
           aria-hidden
-          className="bg-popover shadow-raised absolute inset-x-1.5 -bottom-1 h-full rounded-md"
+          className="bg-popover shadow-raised absolute inset-x-1.5 -bottom-1 h-full rounded-[12px]"
         />
       )}
-      <div className="bg-popover shadow-overlay text-foreground relative flex h-(--row-height) items-center gap-2 rounded-md px-3 text-sm">
+      <div className="bg-popover shadow-overlay text-foreground relative flex h-(--row-height) items-center gap-2 rounded-[12px] px-3 text-sm">
         <PriorityGlyph priority={issue.priority} />
         <IssueKey value={issue.key} className="w-14 shrink-0" />
         {status && <StatusGlyph category={status.category} color={statusColor(status)} />}
         <span className="min-w-0 flex-1 truncate">{issue.title}</span>
         {count > 1 && (
-          <span className="bg-primary text-primary-foreground tabular rounded-full px-1.5 font-mono text-xs leading-5">
+          <span className="bg-primary text-primary-foreground tabular rounded-full px-1.5 text-xs leading-5">
             {count}
           </span>
         )}
@@ -445,7 +445,7 @@ export function GroupDropIndicator({ groupId }: { groupId: string }) {
   return (
     <div
       aria-hidden
-      className="bg-foreground pointer-events-none absolute inset-x-2 z-30 h-0.5 -translate-y-1/2 rounded-full"
+      className="bg-brand pointer-events-none absolute inset-x-2 z-30 h-0.5 -translate-y-1/2 rounded-full"
       style={{ top: target.top }}
     />
   );

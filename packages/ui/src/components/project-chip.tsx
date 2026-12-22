@@ -3,7 +3,7 @@ import { cn } from "@pantry/ui/lib/utils";
 import { resolveLabelColor } from "@pantry/ui/lib/issue-meta";
 
 /**
- * An issue's project (a workstream inside its space): a small square-cornered tag with a square dot,
+ * An issue's project (a workstream inside its space): plain text with a square dot,
  * so it reads apart from the round label pills next to it. Uncoloured projects get a neutral dot.
  */
 function ProjectChip({
@@ -16,7 +16,7 @@ function ProjectChip({
     <span
       data-slot="project-chip"
       className={cn(
-        "bg-gray-3 text-muted-foreground inline-flex h-5 max-w-36 shrink-0 items-center gap-1.5 rounded-sm px-1.5 text-xs",
+        "text-text-secondary inline-flex h-[1.375rem] max-w-36 shrink-0 items-center gap-1.5 text-xs",
         className,
       )}
       {...props}

@@ -57,12 +57,15 @@ export function CreateToken({
   onCreated,
   defaultName,
   autoFocus = false,
+  primary = false,
 }: {
   created: CreatedToken | null;
   onCreated: (token: CreatedToken) => void;
   /** Prefills the name (onboarding suggests one). */
   defaultName?: string;
   autoFocus?: boolean;
+  /** The page's main action (onboarding). In Settings the sidebar's New issue is. */
+  primary?: boolean;
 }) {
   const createToken = useAction(api.tokens.create);
   const [pending, setPending] = useState(false);
@@ -88,11 +91,14 @@ export function CreateToken({
 
   return (
     <SettingsGroup title="New token">
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-3">
-        <form onSubmit={onSubmit} className="flex items-center gap-2">
-          <div className="relative min-w-0 flex-1">
+      <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
+        <form
+          onSubmit={onSubmit}
+          className="flex items-center gap-2 max-sm:flex-col max-sm:items-stretch"
+        >
+          <div className="relative min-w-0 flex-1 max-sm:flex-none">
             <KeyRoundIcon
-              className="text-faint-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+              className="text-faint-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
               aria-hidden
             />
             <Input
@@ -104,18 +110,23 @@ export function CreateToken({
               aria-label="Token name"
               autoComplete="off"
               autoFocus={autoFocus}
-              className="pl-8"
+              className="pl-9"
             />
           </div>
-          <Button type="submit" disabled={pending} data-icon="inline-start">
+          <Button
+            type="submit"
+            variant={primary ? "default" : "secondary"}
+            disabled={pending}
+            data-icon="inline-start"
+          >
             <PlusIcon />
             {pending ? "Creating…" : "Create token"}
           </Button>
         </form>
         <FormError message={error} />
         {created ? (
-          <div className="bg-gray-2 flex flex-col gap-2 rounded-md p-2.5" role="status">
-            <div className="border-border bg-background flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2.5">
+          <div className="flex flex-col gap-2" role="status">
+            <div className="bg-surface-muted flex items-center gap-1 rounded-md p-1.5 pl-3">
               <code
                 className="text-foreground min-w-0 flex-1 truncate font-mono text-xs"
                 title={created.token}
@@ -126,13 +137,13 @@ export function CreateToken({
                 Copy token
               </CopyButton>
             </div>
-            <p className="text-muted-foreground text-xs">
+            <p className="text-text-secondary text-sm text-pretty">
               <span className="text-foreground">{created.name}</span> is ready. Copy it now: you
               won&apos;t see it again. The snippets below already include it.
             </p>
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             Name it after where it lives, so you know which one to revoke. You see the token once.
           </p>
         )}
@@ -143,7 +154,7 @@ export function CreateToken({
 
 function Snippet({ text, label }: { text: string; label: string }) {
   return (
-    <div className="border-border bg-gray-2 flex items-start gap-1 rounded-md border p-1 pl-2.5">
+    <div className="bg-surface-muted flex items-start gap-1 rounded-md p-1.5 pl-3">
       <pre className="text-foreground min-w-0 flex-1 py-1 font-mono text-xs leading-5 break-all whitespace-pre-wrap">
         <code>{text}</code>
       </pre>
@@ -155,36 +166,39 @@ function Snippet({ text, label }: { text: string; label: string }) {
 export function ClientSnippets({ url, token }: { url: string; token: string | undefined }) {
   return (
     <SettingsGroup title="Connect an agent">
-      <Tabs defaultValue="claude-code" className="border-border rounded-lg border p-3">
+      <Tabs
+        defaultValue="claude-code"
+        className="border-border bg-surface gap-4 rounded-lg border p-4"
+      >
         <TabsList>
           <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
           <TabsTrigger value="claude">Claude app</TabsTrigger>
           <TabsTrigger value="chatgpt">ChatGPT</TabsTrigger>
           <TabsTrigger value="cursor">Cursor</TabsTrigger>
         </TabsList>
-        <TabsContent value="claude" className="flex flex-col gap-2">
+        <TabsContent value="claude" className="flex flex-col gap-3">
           <ConnectorSteps url={url} steps={CONNECTOR_STEPS.claude} />
         </TabsContent>
-        <TabsContent value="chatgpt" className="flex flex-col gap-2">
+        <TabsContent value="chatgpt" className="flex flex-col gap-3">
           <ConnectorSteps url={url} steps={CONNECTOR_STEPS.chatgpt} />
         </TabsContent>
-        <TabsContent value="claude-code" className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-xs">
+        <TabsContent value="claude-code" className="flex flex-col gap-3">
+          <p className="text-text-secondary text-sm text-pretty">
             Run this in a terminal{token ? "" : ", with your token in place of the placeholder"}:
           </p>
           <Snippet text={claudeCodeSnippet(url, token)} label="Copy Claude Code command" />
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             Then ask it to work on an issue, for example “work on {brand.defaultKey}-12”. It reads
             the issue and the space&apos;s context doc first.
           </p>
         </TabsContent>
-        <TabsContent value="cursor" className="flex flex-col gap-2">
-          <p className="text-muted-foreground text-xs">
+        <TabsContent value="cursor" className="flex flex-col gap-3">
+          <p className="text-text-secondary text-sm text-pretty">
             Add this to <code className="text-foreground font-mono">~/.cursor/mcp.json</code> (or
             the project&apos;s <code className="text-foreground font-mono">.cursor/mcp.json</code>):
           </p>
           <Snippet text={cursorSnippet(url)} label="Copy Cursor config" />
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             It reads the token from{" "}
             <code className="text-foreground font-mono">{TOKEN_ENV_VAR}</code>, so the file holds no
             secret. Set it where Cursor starts, for example in your shell profile:
@@ -200,11 +214,11 @@ export function ClientSnippets({ url, token }: { url: string; token: string | un
 function ConnectorSteps({ url, steps }: { url: string; steps: readonly string[] }) {
   return (
     <>
-      <p className="text-muted-foreground text-xs">
+      <p className="text-text-secondary text-sm text-pretty">
         No token needed: it signs in to {brand.name} in your browser and shows up under Connected
         apps below.
       </p>
-      <ol className="text-muted-foreground flex list-decimal flex-col gap-1 pl-5 text-xs leading-5">
+      <ol className="text-text-secondary flex list-decimal flex-col gap-1 pl-5 text-sm">
         {steps.map((step) => (
           <li key={step}>{step}</li>
         ))}
@@ -236,17 +250,14 @@ function TokenList() {
 
   return (
     <>
-      <SettingsGroup
-        title="Your tokens"
-        hint={<span className="tabular font-mono">{active.length}</span>}
-      >
+      <SettingsGroup title="Your tokens" hint={<span className="tabular">{active.length}</span>}>
         {active.length === 0 ? (
           <SettingsEmpty>No tokens yet. Create one above to connect an agent.</SettingsEmpty>
         ) : (
           <SettingsList>
             {active.map((token) => (
               <SettingsRow key={token._id}>
-                <KeyRoundIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <KeyRoundIcon className="text-text-secondary size-4 shrink-0" aria-hidden />
                 <span className="text-foreground min-w-0 flex-1 truncate">{token.name}</span>
                 <code
                   className="text-muted-foreground font-mono text-xs"
@@ -324,7 +335,7 @@ function ConnectedApps() {
     <>
       <SettingsGroup
         title="Connected apps"
-        hint={<span className="tabular font-mono">{connections.length}</span>}
+        hint={<span className="tabular">{connections.length}</span>}
       >
         {connections.length === 0 ? (
           <SettingsEmpty>
@@ -334,12 +345,12 @@ function ConnectedApps() {
           <SettingsList>
             {connections.map((app) => (
               <SettingsRow key={app._id}>
-                <PlugIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+                <PlugIcon className="text-text-secondary size-4 shrink-0" aria-hidden />
                 <span className="text-foreground min-w-0 flex-1 truncate">{app.name}</span>
                 <Tooltip>
                   <TooltipTrigger
                     render={
-                      <span className="text-muted-foreground flex items-center gap-1 font-mono text-xs" />
+                      <span className="text-muted-foreground flex items-center gap-1 text-xs" />
                     }
                   >
                     {app.verified && <BadgeCheckIcon className="size-3" aria-hidden />}

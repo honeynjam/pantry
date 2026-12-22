@@ -240,7 +240,7 @@ export function BetaBadge() {
   return (
     <Badge
       variant="outline"
-      className="text-2xs h-4 px-1.5"
+      className="h-4.5"
       title="Built from the source's documentation and sample exports, not yet from many real files. Check the review closely, and tell us what looks off."
     >
       Beta
@@ -332,16 +332,16 @@ function PickFile({
       <div
         {...handlers}
         className={cn(
-          "border-border flex flex-col items-center gap-3 rounded-lg border border-dashed px-6 py-8 text-center transition-colors duration-(--duration-instant)",
-          over && "border-gray-8 bg-accent",
+          "border-border bg-surface flex flex-col items-center gap-3 rounded-xl border border-dashed px-6 py-10 text-center transition-colors duration-(--duration-instant)",
+          over && "border-brand bg-selected",
         )}
       >
         <FileUpIcon className="text-muted-foreground size-5" aria-hidden />
-        <div className="flex max-w-md flex-col gap-1">
-          <p className="text-foreground text-sm">Drop {what} here</p>
-          <p className="text-muted-foreground text-xs">{adapter.howToExport}</p>
+        <div className="flex max-w-md flex-col gap-1 text-pretty">
+          <p className="text-foreground text-lg font-medium">Drop {what} here</p>
+          <p className="text-text-secondary text-sm">{adapter.howToExport}</p>
           {adapter.exportNote && (
-            <p className="text-muted-foreground text-xs">{adapter.exportNote}</p>
+            <p className="text-text-secondary text-sm">{adapter.exportNote}</p>
           )}
           <p className="text-muted-foreground text-xs">
             The file is read in this browser; nothing is written until you review it and press
@@ -544,7 +544,7 @@ function Review({
       )}
       <FormError message={fileError} />
       {loaded.lookalike && (
-        <div className="border-border flex items-center gap-3 rounded-lg border px-3 py-2.5 text-sm">
+        <div className="border-border bg-surface flex items-center gap-3 rounded-lg border px-4 py-3 text-sm">
           <span className="text-muted-foreground min-w-0 flex-1">
             This looks like a {adapterFor(loaded.lookalike).name} export. Its own importer maps more
             of it for you.
@@ -635,7 +635,7 @@ function ReviewForm({
 
       {warnings.length > 0 && (
         <SettingsGroup title="Check before importing">
-          <ul className="border-border flex flex-col gap-1.5 rounded-lg border p-3">
+          <ul className="border-border bg-surface flex flex-col gap-1.5 rounded-lg border p-4">
             {warnings.map((warning) => (
               <li key={warning} className="text-muted-foreground flex gap-2 text-xs">
                 <TriangleAlertIcon className="text-warning mt-px size-3.5 shrink-0" aria-hidden />
@@ -648,7 +648,7 @@ function ReviewForm({
 
       {toggles.length > 0 && (
         <SettingsGroup title={`How ${adapter.name} maps`}>
-          <div className="border-border flex flex-col gap-2.5 rounded-lg border p-3">
+          <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
             {toggles.map((toggle) => (
               <label key={toggle.id} className="flex items-start gap-2.5 text-sm">
                 <Checkbox
@@ -773,7 +773,7 @@ function ReviewForm({
 
       {(summary.types.length > 0 || summary.comments > 0) && (
         <SettingsGroup title="Also">
-          <div className="border-border flex flex-col gap-2.5 rounded-lg border p-3">
+          <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
             {summary.types.length > 0 && (
               <label className="flex items-start gap-2.5 text-sm">
                 <Checkbox
@@ -812,7 +812,7 @@ function ReviewForm({
       )}
 
       <SettingsGroup title={`${adapter.name}-only fields`} hint="Pantry has no field for these.">
-        <div className="border-border flex flex-col gap-2.5 rounded-lg border p-3">
+        <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
           <p className="text-muted-foreground text-xs">
             Checked fields go into a short note at the end of each issue&apos;s description.
           </p>
@@ -863,7 +863,7 @@ function ReviewForm({
         </div>
       )}
 
-      <div className="border-border flex items-center gap-3 border-t pt-4">
+      <div className="border-border-subtle flex items-center gap-3 border-t pt-4">
         <p className="text-muted-foreground min-w-0 flex-1 text-xs">
           {plan.counts.issues === 0
             ? "Everything in this file is already in Pantry."
@@ -888,7 +888,7 @@ function statusHint(adapter: Adapter): string {
 }
 
 const Count = ({ value }: { value: number }) => (
-  <span className="text-muted-foreground tabular shrink-0 font-mono text-xs">{value}</span>
+  <span className="text-muted-foreground tabular shrink-0 text-xs">{value}</span>
 );
 
 /** Other CSV: which column is the title, the status, the assignee… with a value from the file. */
@@ -1015,11 +1015,14 @@ function Counts({ plan }: { plan: ImportPlan }) {
     },
   ];
   return (
-    <dl className="border-border divide-border grid grid-cols-2 divide-x divide-y overflow-hidden rounded-lg border sm:grid-cols-5 sm:divide-y-0">
+    <dl className="bg-surface-muted grid grid-cols-2 gap-y-4 rounded-2xl px-2 py-4 sm:grid-cols-5">
       {items.map((item) => (
-        <div key={item.label} className="flex flex-col gap-0.5 px-3 py-2.5">
-          <dt className="text-muted-foreground text-xs">{item.label}</dt>
-          <dd className="text-foreground tabular font-mono text-lg leading-6">{item.value}</dd>
+        <div
+          key={item.label}
+          className="border-border-strong flex min-w-0 flex-col px-4 sm:not-first:border-l"
+        >
+          <dt className="text-text-secondary text-sm">{item.label}</dt>
+          <dd className="text-foreground tabular text-xl">{item.value}</dd>
           <dd className="text-muted-foreground truncate text-xs">{item.hint}</dd>
         </div>
       ))}
@@ -1053,7 +1056,7 @@ function TeamRow({
   const keeps = team.prefix !== "" && key === team.prefix;
   const whose = adapter.id === "csv" ? "the file's" : `${adapter.name}'s`;
   return (
-    <li className="flex flex-col gap-2 px-3 py-2.5 text-sm">
+    <li className="flex flex-col gap-2 px-4 py-3 text-sm">
       <div className="flex items-center gap-3">
         <span className="text-foreground min-w-0 flex-1 truncate">{team.name}</span>
         <Count value={team.count} />
@@ -1096,7 +1099,7 @@ function TeamRow({
                   <DropdownMenuRadioItem key={row._id} value={row._id} closeOnClick>
                     <SpaceAvatar space={row} size="xs" />
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
-                    <span className="text-muted-foreground font-mono text-xs">{row.key}</span>
+                    <span className="text-muted-foreground tabular text-xs">{row.key}</span>
                   </DropdownMenuRadioItem>
                 ))}
               </DropdownMenuRadioGroup>
@@ -1125,7 +1128,7 @@ function TeamRow({
               setDraft({ ...draft, key: next });
               onChange({ ...target, key: next });
             }}
-            className="w-24 font-mono uppercase"
+            className="tabular w-24 uppercase"
           />
         </div>
       )}
@@ -1167,7 +1170,7 @@ function ProjectsAndLabels({
     return null;
   return (
     <SettingsGroup title="Projects and labels" hint="Reused when one with the same name exists.">
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-3">
+      <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
         {plan.teams
           .filter((team) => team.projects.length > 0)
           .map((team) => (
@@ -1285,7 +1288,10 @@ function Running({
   const share = total === 0 ? 1 : phase.done / total;
   return (
     <SettingsGroup title={`Importing from ${adapter.id === "csv" ? "CSV" : adapter.name}`}>
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-4" aria-live="polite">
+      <div
+        className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4"
+        aria-live="polite"
+      >
         <div className="flex items-center gap-2 text-sm">
           <span className="text-foreground flex-1">
             {phase.error
@@ -1294,12 +1300,12 @@ function Running({
                 ? "Making spaces, projects and labels…"
                 : "Importing issues…"}
           </span>
-          <span className="text-muted-foreground tabular font-mono text-xs">
+          <span className="text-muted-foreground tabular text-xs">
             {phase.done} / {total}
           </span>
         </div>
         <div
-          className="bg-gray-4 h-1 overflow-hidden rounded-full"
+          className="bg-surface-muted h-1.5 overflow-hidden rounded-full"
           role="progressbar"
           aria-label="Import progress"
           aria-valuemin={0}
@@ -1371,7 +1377,10 @@ function Done({
     );
   return (
     <SettingsGroup title={`Imported from ${adapter.id === "csv" ? "CSV" : adapter.name}`}>
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-4" role="status">
+      <div
+        className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4"
+        role="status"
+      >
         <div className="text-foreground flex items-center gap-2 text-sm font-medium">
           <CheckIcon className="text-success size-4" aria-hidden />
           Import finished

@@ -22,15 +22,17 @@ Split work with sub-issues. They go one level deep, and always stay in their par
 - **List** groups a space's issues by status or by project.
 - **Board** shows a column per status, or a row of columns per project when grouped by project.
 - **My issues** shows everything assigned to you, across spaces.
+- **Home** starts with what's on your plate: how many issues you have open, due in the next seven days and overdue,
+  then the ones to look at first (dated ones by date, then the furthest along and the most urgent).
 
 Lists filter by status, assignee, priority and label. Filters live in the URL, so you can bookmark or share them.
 
 ### The board
 
 Columns are a quiet header (status, name and count) over the cards; point at a header for **+** (new issue in
-that column) and **…** (hide the column). A card shows its key and assignee, the title, then one line of
-metadata: priority, sub-issue progress, due date, project and labels. Labels that don't fit show as a count
-("+2"); open the issue to see everything.
+that column) and **…** (hide the column). A card shows its key, project and assignee, the title, then one line of
+metadata: priority, sub-issue progress, due date and labels. Labels that don't fit show as a count ("+2"); open the
+issue to see everything.
 
 Empty columns start hidden, in **Hidden columns** at the end of the board. Hide any column from its **…** menu;
 click a hidden column to show it again. Pantry remembers which columns you hid, per space, on that device. You can

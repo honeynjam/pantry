@@ -6,9 +6,9 @@ export function FormError({ message }: { message: string | null }) {
   return (
     <div
       role="alert"
-      className="text-destructive flex items-start gap-2 rounded-md border border-[color-mix(in_oklch,var(--destructive)_35%,transparent)] bg-[color-mix(in_oklch,var(--destructive)_8%,transparent)] px-2.5 py-2 text-sm"
+      className="text-destructive flex items-start gap-2 rounded-md bg-[color-mix(in_oklab,var(--danger)_9%,transparent)] px-3 py-2.5 text-sm"
     >
-      <CircleAlertIcon className="mt-0.5 size-3.5 shrink-0" />
+      <CircleAlertIcon className="mt-0.5 size-4 shrink-0" aria-hidden />
       <span>{message}</span>
     </div>
   );

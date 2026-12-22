@@ -122,7 +122,7 @@ export function TeamStep({
               Already here: {others.map((member) => member.displayName).join(", ")}
             </div>
           )}
-          <InviteForm title="Invite by email" />
+          <InviteForm title="Invite by email" primary />
         </div>
       )}
     </Step>
@@ -152,7 +152,13 @@ export function AgentStep({ onBack, onNext }: { onBack: (() => void) | null; onN
         token.
       </StepHeader>
       <div className="flex flex-col gap-5">
-        <CreateToken created={created} onCreated={setCreated} defaultName="Claude Code" autoFocus />
+        <CreateToken
+          created={created}
+          onCreated={setCreated}
+          defaultName="Claude Code"
+          autoFocus
+          primary={!created}
+        />
         <ClientSnippets url={mcpUrl(window.location.origin)} token={created?.token} />
       </div>
     </Step>
@@ -204,10 +210,7 @@ export function FinishStep({
         Pick a theme, and the four keys that do most of the work.
       </StepHeader>
       <section aria-labelledby="onboarding-theme" className="flex flex-col gap-2">
-        <h2
-          id="onboarding-theme"
-          className="text-muted-foreground font-sans text-xs font-medium tracking-normal"
-        >
+        <h2 id="onboarding-theme" className="text-text-secondary text-sm tracking-normal">
           Theme
         </h2>
         <SegmentedControl
@@ -218,15 +221,12 @@ export function FinishStep({
         />
       </section>
       <section aria-labelledby="onboarding-keys" className="flex flex-col gap-2">
-        <h2
-          id="onboarding-keys"
-          className="text-muted-foreground font-sans text-xs font-medium tracking-normal"
-        >
+        <h2 id="onboarding-keys" className="text-text-secondary text-sm tracking-normal">
           Keyboard
         </h2>
-        <dl className="divide-border border-border flex flex-col divide-y rounded-lg border">
+        <dl className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
           {PRIMER.map((row) => (
-            <div key={row.label} className="h-row flex items-center gap-3 px-3 text-sm">
+            <div key={row.label} className="h-row flex items-center gap-3 px-4 text-sm">
               <dt className="flex w-16 shrink-0 items-center gap-1">
                 {row.keys.map((keys, index) => (
                   <Keycap key={index} keys={keys} />
@@ -262,26 +262,20 @@ export function MemberWelcomeStep({ data, onNext }: { data: WorkspaceData; onNex
       </StepHeader>
       {groups.map((group) => (
         <section key={group.kind} className="flex flex-col gap-2" aria-label={group.heading}>
-          <h2 className="text-muted-foreground font-sans text-xs font-medium tracking-normal">
-            {group.heading}
-          </h2>
-          <ul className="divide-border border-border flex flex-col divide-y rounded-lg border">
+          <h2 className="text-text-secondary text-sm tracking-normal">{group.heading}</h2>
+          <ul className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
             {group.spaces.map((space) => (
-              <li key={space._id} className="h-row flex items-center gap-3 px-3 text-sm">
+              <li key={space._id} className="h-row flex items-center gap-3 px-4 text-sm">
                 <SpaceAvatar space={space} size="sm" />
-                <span className="text-foreground min-w-0 flex-1 truncate font-medium">
-                  {space.name}
-                </span>
-                <span className="text-muted-foreground font-mono text-xs">{space.key}</span>
+                <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
+                <span className="text-muted-foreground tabular text-xs">{space.key}</span>
               </li>
             ))}
           </ul>
         </section>
       ))}
       <section className="flex flex-col gap-2" aria-label="People">
-        <h2 className="text-muted-foreground font-sans text-xs font-medium tracking-normal">
-          People
-        </h2>
+        <h2 className="text-text-secondary text-sm tracking-normal">People</h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           {data.members.map((member) => (
             <span key={member._id} className="flex items-center gap-2 text-sm">

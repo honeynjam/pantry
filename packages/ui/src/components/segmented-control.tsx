@@ -7,6 +7,19 @@ import { motion } from "motion/react";
 import { cn } from "@pantry/ui/lib/utils";
 import { spring, useMotionTransition } from "@pantry/ui/lib/motion";
 
+/** The control's frame and its options, also for link rows that look the same (a view switch). */
+export const segmentedFrame =
+  "bg-surface-muted border-border h-control relative inline-flex w-fit items-center gap-0.5 rounded-[13px] border p-0.5";
+export const segmentedItem = [
+  "relative flex h-full cursor-default items-center justify-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap select-none",
+  "text-muted-foreground hover:text-foreground transition-colors duration-(--duration-fast)",
+  "focus-visible:outline-offset-0",
+  "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
+].join(" ");
+/** Where you are, in a link row: the same raised surface and blue ink as a chosen option. */
+export const segmentedCurrent =
+  "aria-[current=page]:bg-surface aria-[current=page]:border-border aria-[current=page]:text-link border border-transparent";
+
 export type SegmentedOption<T extends string> = {
   value: T;
   label: React.ReactNode;
@@ -43,11 +56,7 @@ function SegmentedControl<T extends string>({
       aria-label={ariaLabel}
       data-slot="segmented-control"
       data-size={size}
-      className={cn(
-        "bg-muted relative inline-flex w-fit items-center gap-0.5 rounded-md p-0.5",
-        size === "sm" ? "h-control-sm" : "h-control",
-        className,
-      )}
+      className={cn(segmentedFrame, size === "sm" && "h-control-sm", className)}
     >
       {options.map((option) => {
         const selected = option.value === value;
@@ -56,20 +65,14 @@ function SegmentedControl<T extends string>({
             key={option.value}
             value={option.value}
             aria-label={option.ariaLabel}
-            className={cn(
-              "relative flex h-full cursor-default items-center justify-center gap-1.5 rounded-sm px-2 font-medium whitespace-nowrap select-none",
-              "text-muted-foreground hover:text-foreground data-checked:text-foreground transition-colors duration-(--duration-instant)",
-              "focus-visible:outline-offset-0",
-              "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
-              size === "sm" ? "text-xs" : "text-sm",
-            )}
+            className={cn(segmentedItem, "data-checked:text-link", size === "sm" && "text-xs")}
           >
             {selected && (
               <motion.span
                 layoutId={layoutId}
                 transition={transition}
                 aria-hidden
-                className="bg-background shadow-raised dark:bg-gray-6 absolute inset-0 rounded-sm"
+                className="bg-surface border-border absolute inset-0 rounded-sm border"
               />
             )}
             <span className="relative z-10 inline-flex items-center gap-1.5">

@@ -64,7 +64,7 @@ function MissingSecret() {
           <span className="text-foreground font-medium">
             Run this in the repo, from packages/backend
           </span>
-          <div className="border-border bg-gray-2 flex items-start gap-1 rounded-md border p-1 pl-2.5">
+          <div className="bg-surface-muted flex items-start gap-1 rounded-md p-1.5 pl-3">
             <code className="text-foreground min-w-0 flex-1 py-1 font-mono text-xs leading-5 break-all">
               {command}
             </code>
@@ -75,7 +75,7 @@ function MissingSecret() {
             generated in your browser and isn&apos;t stored anywhere.
           </span>
         </div>
-        <div className="flex flex-col gap-1.5">
+        <div className="flex flex-col gap-1">
           <span className="text-foreground font-medium">Or in the Convex dashboard</span>
           <span className="text-muted-foreground">
             Settings → Environment Variables → add{" "}

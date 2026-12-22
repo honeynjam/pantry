@@ -5,12 +5,12 @@ import { Button } from "@pantry/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pantry/ui/components/field";
 import { Input } from "@pantry/ui/components/input";
 import { useQuery } from "convex/react";
-import { CircleSlashIcon, LockIcon } from "lucide-react";
+import { LockIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { EntryGate } from "../entry";
 import { routes, useNavigation } from "../navigation";
 import { useAuthClient } from "../providers";
-import { AuthLayout } from "./auth-layout";
+import { AuthLayout, QUIET_LINK } from "./auth-layout";
 import { AcceptInvite, withInvite } from "./accept-invite";
 import { describeError, FormError } from "./form-error";
 import { SlowHint } from "./slow-hint";
@@ -47,7 +47,7 @@ function InviteSignUp({ token }: { token: string }) {
   if (invite === undefined) {
     return (
       <AuthLayout title="Checking your invite…">
-        <p className="text-muted-foreground text-center text-sm" aria-busy="true">
+        <p className="text-muted-foreground text-sm" aria-busy="true">
           One moment.
         </p>
       </AuthLayout>
@@ -99,17 +99,16 @@ function InviteProblem({ token, status }: { token: string; status: keyof typeof 
           Already have an account?{" "}
           <Link
             href={withInvite(routes.signIn, status === "used" ? undefined : token)}
-            className="text-foreground decoration-gray-8 underline underline-offset-4 hover:decoration-current"
+            className={QUIET_LINK}
           >
             Sign in
           </Link>
         </>
       }
     >
-      <div role="status" className="flex flex-col items-center gap-3 text-center">
-        <CircleSlashIcon className="text-muted-foreground size-5" aria-hidden />
-        <p className="text-muted-foreground text-sm">{problem.body}</p>
-      </div>
+      <p role="status" className="text-text-secondary text-sm text-pretty">
+        {problem.body}
+      </p>
     </AuthLayout>
   );
 }
@@ -154,10 +153,7 @@ function SignUpForm({
       footer={
         <>
           Already have an account?{" "}
-          <Link
-            href={withInvite(routes.signIn, inviteToken)}
-            className="text-foreground decoration-gray-8 underline underline-offset-4 hover:decoration-current"
-          >
+          <Link href={withInvite(routes.signIn, inviteToken)} className={QUIET_LINK}>
             Sign in
           </Link>
         </>
@@ -182,7 +178,7 @@ function SignUpForm({
                     value={invitedEmail}
                     readOnly
                     aria-describedby="sign-up-email-note"
-                    className="bg-muted text-muted-foreground dark:bg-gray-3 cursor-default pr-8"
+                    className="bg-surface-muted text-text-secondary cursor-default pr-8"
                   />
                   <LockIcon
                     className="text-muted-foreground pointer-events-none absolute top-1/2 right-2.5 size-3.5 -translate-y-1/2"

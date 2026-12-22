@@ -3,8 +3,8 @@ import { cn } from "@pantry/ui/lib/utils";
 import { resolveLabelColor } from "@pantry/ui/lib/issue-meta";
 
 /**
- * A label: hairline pill with a colour dot. The colour stays in the dot so a row of labels
- * doesn't turn into confetti.
+ * A label: Arc's neutral badge pill with the label's colour in a dot, so a row of labels doesn't turn into
+ * confetti.
  */
 function LabelChip({
   name,
@@ -17,7 +17,7 @@ function LabelChip({
     <span
       data-slot="label-chip"
       className={cn(
-        "border-border bg-background text-muted-foreground inline-flex h-5 max-w-40 shrink-0 items-center gap-1.5 rounded-full border pr-2 pl-1.5 text-xs",
+        "bg-surface-muted text-text-secondary border-border inline-flex h-[1.375rem] max-w-40 shrink-0 items-center gap-1.5 rounded-full border px-2 text-xs font-medium",
         className,
       )}
       {...props}

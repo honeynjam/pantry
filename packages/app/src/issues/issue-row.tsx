@@ -17,7 +17,7 @@ import { AssigneePicker, DueDatePicker, PriorityPicker, StatusPicker } from "./p
 import { SubIssueProgress } from "./sub-issue-progress";
 
 /**
- * One dense list row (32px): priority, key, status, title, parent / sub-issue progress, labels, due
+ * One list row (40px): priority, key, status, title, parent / sub-issue progress, labels, due
  * date, assignee. The title is a stretched link so the whole row opens the issue; the pickers sit
  * above it and edit in place. Under a selection (J/K, X) the cursor's highlight glides between rows
  * on the morph spring and selected rows show a ticked box.
@@ -65,8 +65,8 @@ export const IssueRow = memo(function IssueRow({
       data-selected={isSelected || undefined}
       onFocus={() => onCursor?.(issue._id)}
       className={cn(
-        "group/row h-row border-border hover:bg-accent relative isolate flex items-center gap-2 border-b px-3 text-sm transition-colors duration-(--duration-instant) last:border-b-0",
-        isSelected && "bg-gray-3",
+        "group/row h-row hover:bg-accent relative isolate flex items-center gap-2 rounded-[12px] px-3 text-sm transition-colors duration-(--duration-instant)",
+        isSelected && "bg-selected hover:bg-selected",
         !selectable && "focus-within:bg-accent",
         // Right-clicked (its menu is open) and being dragged: set on the element, no re-render.
         "data-menu-open:bg-accent data-dragging:opacity-40",
@@ -77,11 +77,12 @@ export const IssueRow = memo(function IssueRow({
           layoutId={reduceMotion ? undefined : "issue-cursor"}
           transition={spring.morph}
           aria-hidden
-          className="bg-selected pointer-events-none absolute inset-0 -z-10"
+          className="bg-accent pointer-events-none absolute inset-0 -z-10 rounded-[12px]"
         />
       )}
       {selectable && (
-        <span className="relative z-10 -mr-0.5 flex w-4 shrink-0 justify-center">
+        // A phone has no hover or X key: the column only takes room once something is selected.
+        <span className="relative z-10 -mr-0.5 flex w-4 shrink-0 justify-center max-sm:hidden max-sm:[[data-any-selected]_&]:flex">
           <Checkbox
             checked={isSelected}
             onCheckedChange={() => onToggle(issue._id)}
@@ -116,7 +117,7 @@ export const IssueRow = memo(function IssueRow({
             title={`Sub-issue of ${parentKey}`}
           >
             <CornerDownRightIcon className="size-3" aria-hidden />
-            <span className="font-mono">{parentKey}</span>
+            <span className="tabular">{parentKey}</span>
           </span>
         )}
         <Link
@@ -124,13 +125,13 @@ export const IssueRow = memo(function IssueRow({
           data-issue-focus
           draggable={false}
           {...drag.focusProps}
-          className="text-foreground min-w-0 truncate outline-none after:absolute after:inset-0 after:content-[''] focus-visible:underline"
+          className="text-foreground min-w-0 truncate outline-none [--focus-outline:transparent] after:absolute after:inset-0 after:content-[''] focus-visible:underline focus-visible:underline-offset-4"
         >
           {issue.title}
         </Link>
         {subIssues && subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
       </span>
-      <span className="relative z-10 hidden max-w-80 items-center gap-1 overflow-hidden md:flex">
+      <span className="relative z-10 hidden max-w-96 items-center gap-1.5 overflow-hidden md:flex">
         {project && (
           <ProjectChip
             name={project.name}

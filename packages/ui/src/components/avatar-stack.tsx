@@ -18,6 +18,15 @@ export function initials(name: string): string {
   return `${first}${last}`.toUpperCase();
 }
 
+const TONES = ["sky", "violet", "teal", "amber", "rose", "green", "orchid"] as const;
+
+/** The same person gets the same colour everywhere: picked from the name. */
+export function personTone(name: string): (typeof TONES)[number] {
+  let hash = 0;
+  for (const char of name.trim().toLowerCase()) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
+  return TONES[hash % TONES.length] ?? "sky";
+}
+
 function PersonAvatar({
   person,
   size = "default",
@@ -30,7 +39,11 @@ function PersonAvatar({
   return (
     <Avatar size={size} className={className}>
       {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" />}
-      <AvatarFallback>{initials(person.name)}</AvatarFallback>
+      <AvatarFallback
+        style={{ "--avatar-tone": `var(--tone-${personTone(person.name)})` } as React.CSSProperties}
+      >
+        {initials(person.name)}
+      </AvatarFallback>
     </Avatar>
   );
 }

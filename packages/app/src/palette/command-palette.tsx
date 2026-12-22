@@ -402,7 +402,7 @@ function PaletteBody({
           </CommandGroup>
         ))}
       </CommandList>
-      <div className="border-border text-muted-foreground flex h-9 items-center gap-3 border-t px-3.5 text-xs">
+      <div className="border-border-subtle text-muted-foreground flex h-10 items-center gap-4 border-t px-4 text-xs">
         <span className="flex items-center gap-1.5">
           <Keycap keys="up" />
           <Keycap keys="down" /> to move
@@ -453,7 +453,7 @@ function PaletteRow({
   const { item, matches } = entry;
   const status = item.issue ? statusById.get(item.issue.statusId) : undefined;
   return (
-    <CommandItem value={item.id} onSelect={onSelect} className="text-foreground/90">
+    <CommandItem value={item.id} onSelect={onSelect} className="text-text-secondary">
       {item.issue ? (
         <>
           {status ? (

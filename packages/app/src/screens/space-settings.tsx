@@ -33,7 +33,7 @@ import { toast } from "sonner";
 import { MarkdownEditor } from "../components/markdown-editor";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { InlineInput } from "../components/inline-input";
-import { SpaceAvatar, spaceAvatar } from "../components/space-avatar";
+import { spaceAvatar } from "../components/space-avatar";
 import { EntryGate } from "../entry";
 import { fullDate, timeAgo } from "../lib/format";
 import { routes, useNavigation } from "../navigation";
@@ -42,7 +42,7 @@ import { projectColor } from "../shell/space-color";
 import { KIND_LABEL, kindOf, modeOf, vocabulary, type Mode } from "../lib/vocabulary";
 import { describeError } from "./form-error";
 import { NotMemberScreen } from "./not-member";
-import { SpaceNotFound, SpaceTitle } from "./space-chrome";
+import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 import {
   SettingsEmpty,
   SettingsGroup,
@@ -60,13 +60,14 @@ export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
           <NotMemberScreen />
         ) : (
           <AppShell
-            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} view="settings" />}
+            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
+            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="settings" />}
           >
             {(data) => {
               const space = data.spaces.find((row) => row.key === spaceKey);
               if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
               return (
-                <div className="flex flex-1 justify-center overflow-y-auto px-6 py-8 md:px-10">
+                <div className="px-page flex flex-1 justify-center overflow-y-auto pt-4 pb-16">
                   <SpaceSettings
                     space={space}
                     projects={data.projects.filter((row) => row.spaceId === space._id)}
@@ -112,29 +113,24 @@ function SpaceSettings({
   return (
     <SettingsPanel
       title={`${noun} settings`}
-      description={
-        <span className="inline-flex items-center gap-1.5">
-          <SpaceAvatar space={space} size="xs" />
-          {space.name}
-        </span>
-      }
+      description="Its name, projects, and the doc your agents read before they start."
     >
       <SettingsGroup title="Details">
-        <div className="divide-border border-border flex flex-col divide-y rounded-lg border">
-          <div className="min-h-row flex items-center gap-3 py-1 pr-1.5 pl-3 text-sm">
-            <label htmlFor="space-name" className="text-muted-foreground w-24 shrink-0">
+        <div className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
+          <div className="min-h-row flex items-center gap-3 py-1 pr-2 pl-4 text-sm">
+            <label htmlFor="space-name" className="text-text-secondary w-24 shrink-0">
               Name
             </label>
             <InlineInput
               id="space-name"
               value={space.name}
               maxLength={80}
-              className="h-7 flex-1"
+              className="-ml-3 h-7 flex-1"
               onSave={(name) => save({ name })}
             />
           </div>
-          <div className="min-h-row flex items-center gap-3 py-1 pr-1.5 pl-3 text-sm">
-            <span className="text-muted-foreground w-24 shrink-0">Avatar</span>
+          <div className="min-h-row flex items-center gap-3 py-1 pr-2 pl-4 text-sm">
+            <span className="text-text-secondary w-24 shrink-0">Avatar</span>
             <PantryAvatarPicker
               value={pendingAvatar ?? spaceAvatar(space)}
               seed={space.key}
@@ -153,8 +149,8 @@ function SpaceSettings({
             />
           </div>
           {showKind && (
-            <div className="min-h-row flex items-center gap-3 px-3 py-1.5 text-sm">
-              <span className="text-muted-foreground w-24 shrink-0">Kind</span>
+            <div className="min-h-row flex items-center gap-3 px-4 py-1.5 text-sm">
+              <span className="text-text-secondary w-24 shrink-0">Kind</span>
               <SegmentedControl
                 size="sm"
                 aria-label="Kind"
@@ -170,8 +166,8 @@ function SpaceSettings({
               </span>
             </div>
           )}
-          <div className="min-h-row flex items-center gap-3 px-3 py-1 text-sm">
-            <span className="text-muted-foreground w-24 shrink-0">Key</span>
+          <div className="min-h-row flex items-center gap-3 px-4 py-1 text-sm">
+            <span className="text-text-secondary w-24 shrink-0">Key</span>
             <IssueKey value={space.key} className="text-foreground" />
             <span className="text-muted-foreground text-xs">
               Fixed: issues are {space.key}-1, {space.key}-2, … and agents refer to them by key.
@@ -182,8 +178,8 @@ function SpaceSettings({
       <ProjectsSettings space={space} projects={projects} />
       <ContextDoc space={space} />
       <SettingsGroup title="Archive">
-        <div className="border-border flex items-center gap-3 rounded-lg border px-3 py-2.5">
-          <p className="text-muted-foreground flex-1 text-sm">
+        <div className="border-border bg-surface flex items-center gap-4 rounded-lg border p-4">
+          <p className="text-text-secondary flex-1 text-sm">
             Hides the space from the sidebar. Its issues and key are kept.
           </p>
           <Button variant="secondary" onClick={() => setArchiving(true)} data-icon="inline-start">
@@ -385,7 +381,7 @@ function ContextDoc({ space }: { space: Doc<"spaces"> }) {
         </span>
       }
     >
-      <div className="border-border focus-within:border-border-strong rounded-lg border transition-colors duration-(--duration-instant)">
+      <div className="border-border bg-surface focus-within:border-border-strong rounded-lg border transition-colors duration-(--duration-instant)">
         {doc === undefined ? (
           <div className="h-48" aria-busy="true" />
         ) : (
@@ -460,7 +456,7 @@ function ArchivedProjects({ space }: { space: Doc<"spaces"> }) {
           )}
         />
         Archived
-        <span className="tabular font-mono">{archived.length}</span>
+        <span className="tabular">{archived.length}</span>
       </button>
       {open && (
         <motion.div
@@ -510,7 +506,7 @@ function ArchivedProjects({ space }: { space: Doc<"spaces"> }) {
               </SettingsRow>
             ))}
           </SettingsList>
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             Restoring puts a project back at the end of the list. Issues that were in it when it was
             archived stay without a project; move them back if you need to.
           </p>

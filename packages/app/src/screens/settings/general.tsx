@@ -30,7 +30,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
   return (
     <SettingsPanel title="General" description={data.workspace.name}>
       <SettingsGroup title="Work type">
-        <div className="border-border flex flex-col gap-2.5 rounded-lg border p-3">
+        <div className="border-border bg-surface flex flex-col gap-2.5 rounded-lg border p-4">
           {isOwner ? (
             <SegmentedControl
               aria-label="What this workspace works on"
@@ -43,7 +43,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
               {MODE_CHOICES.find((choice) => choice.value === mode)?.label}
             </span>
           )}
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             Sets the words in the sidebar and what new spaces start as. Existing{" "}
             {vocabulary("both").many.toLowerCase()} keep their kind.
             {!isOwner && " Only the owner can change it."}
@@ -51,8 +51,8 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
         </div>
       </SettingsGroup>
       <SettingsGroup title={isOwner ? "Setup" : "Onboarding"}>
-        <div className="border-border flex items-center gap-3 rounded-lg border px-3 py-2.5">
-          <p className="text-muted-foreground flex-1 text-sm">
+        <div className="border-border bg-surface flex items-center gap-4 rounded-lg border p-4">
+          <p className="text-text-secondary flex-1 text-sm text-pretty">
             {isOwner
               ? "Walk through the setup steps again with what you have now. Nothing is recreated."
               : "See the short welcome again: theme, connecting your agent and the keys to know."}

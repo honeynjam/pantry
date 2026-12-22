@@ -17,8 +17,8 @@ export function SettingsPanel({
     <div className="flex w-full max-w-2xl flex-col gap-8">
       <div className="flex items-start gap-4">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h1 className="text-foreground text-xl font-semibold">{title}</h1>
-          {description && <p className="text-muted-foreground text-sm">{description}</p>}
+          <h2 className="text-foreground text-lg">{title}</h2>
+          {description && <p className="text-text-secondary text-sm text-pretty">{description}</p>}
         </div>
         {actions}
       </div>
@@ -43,10 +43,8 @@ export function SettingsGroup({
 }) {
   return (
     <section className={cn("flex flex-col gap-2", className)} aria-label={title}>
-      <div className="flex min-h-6 items-center gap-2">
-        <h2 className="text-muted-foreground font-sans text-xs font-medium tracking-normal">
-          {title}
-        </h2>
+      <div className="flex min-h-6 flex-wrap items-center gap-x-2 gap-y-0.5">
+        <h3 className="text-foreground text-sm tracking-normal">{title}</h3>
         {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
         {actions && <div className="ml-auto flex items-center gap-1">{actions}</div>}
       </div>
@@ -55,12 +53,12 @@ export function SettingsGroup({
   );
 }
 
-/** Hairline-bordered list of dense rows. */
+/** Hairline-bordered list of rows. */
 export function SettingsList({ className, ...props }: ComponentProps<"ul">) {
   return (
     <ul
       className={cn(
-        "divide-border border-border flex flex-col divide-y overflow-hidden rounded-lg border",
+        "divide-border-subtle border-border bg-surface flex flex-col divide-y overflow-hidden rounded-lg border",
         className,
       )}
       {...props}
@@ -71,7 +69,7 @@ export function SettingsList({ className, ...props }: ComponentProps<"ul">) {
 export function SettingsRow({ className, ...props }: ComponentProps<"li">) {
   return (
     <li
-      className={cn("min-h-row flex items-center gap-3 px-3 py-1 text-sm", className)}
+      className={cn("flex min-h-12 items-center gap-3 px-4 py-1.5 text-sm", className)}
       {...props}
     />
   );
@@ -80,7 +78,7 @@ export function SettingsRow({ className, ...props }: ComponentProps<"li">) {
 /** Quiet empty line inside a list. */
 export function SettingsEmpty({ children }: { children: ReactNode }) {
   return (
-    <div className="border-border text-muted-foreground rounded-lg border border-dashed px-3 py-3 text-sm">
+    <div className="border-border text-muted-foreground rounded-lg border border-dashed px-4 py-3.5 text-sm">
       {children}
     </div>
   );

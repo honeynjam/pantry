@@ -14,6 +14,7 @@ import {
 } from "@pantry/ui/components/dropdown-menu";
 import { IssueKey } from "@pantry/ui/components/issue-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@pantry/ui/components/popover";
+import { useSidebar } from "@pantry/ui/components/sidebar";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
@@ -26,6 +27,7 @@ import {
   LinkIcon,
   MoreHorizontalIcon,
   PlusIcon,
+  SearchXIcon,
   Trash2Icon,
   XIcon,
 } from "lucide-react";
@@ -34,6 +36,7 @@ import { toast } from "sonner";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
 import { SpaceAvatar } from "../components/space-avatar";
+import { EmptyState } from "../components/empty-state";
 import { EntryGate } from "../entry";
 import { useIssueActions, type IssueActions } from "../issues/actions";
 import { statusColor, useLookups, type ListIssue, type Lookups } from "../issues/lookups";
@@ -89,15 +92,17 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
         <>
           <Link
             href={routes.space(space.key)}
-            className="text-muted-foreground hover:text-foreground flex min-w-0 items-center gap-2 rounded-sm transition-colors duration-(--duration-instant)"
+            className="text-text-secondary hover:text-foreground flex min-w-0 items-center gap-2 rounded-xs text-sm transition-colors duration-(--duration-instant)"
           >
             <SpaceAvatar space={space} size="xs" />
             <span className="truncate">{space.name}</span>
           </Link>
-          <ChevronRightIcon className="text-faint-foreground size-3.5 shrink-0" aria-hidden />
+          <ChevronRightIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         </>
       )}
-      <IssueKey value={issueKey.toUpperCase()} className="text-foreground" />
+      <h1 className="flex text-sm tracking-normal">
+        <IssueKey value={issueKey.toUpperCase()} className="text-foreground text-sm" />
+      </h1>
     </>
   );
 }
@@ -117,14 +122,11 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
   if (result === undefined || (result !== null && !editorReady)) return null;
   if (result === null) {
     return (
-      <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 py-16 text-center">
-        <p className="text-foreground text-sm font-medium">
-          There&apos;s no issue {issueKey.toUpperCase()}
-        </p>
-        <p className="text-muted-foreground max-w-sm text-sm">
-          It may have been deleted, or the key is mistyped.
-        </p>
-      </div>
+      <EmptyState
+        icon={<SearchXIcon />}
+        title={`There's no issue ${issueKey.toUpperCase()}`}
+        description="It may have been deleted, or the key is mistyped."
+      />
     );
   }
   return <IssueDetail key={result.issue._id} result={result} lookups={lookups} />;
@@ -133,6 +135,7 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
 function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups }) {
   const { issue, space, parent, subIssues, comments, activity } = result;
   const actions = useIssueActions();
+  const narrow = useSidebar().isSheet;
   const commands = useAppCommands();
   const canHaveSubIssues = issue.parentId === undefined && space?.archivedAt === undefined;
   const newSubIssue = () => {
@@ -180,10 +183,22 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
     },
   ]);
 
+  const properties = (
+    <PropertiesPanel
+      issue={issue}
+      space={space}
+      parent={parent}
+      lookups={lookups}
+      actions={actions}
+      subIssueCount={subIssues.length}
+      inline={narrow}
+    />
+  );
+
   return (
-    <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+    <div className="flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <article className="mx-auto flex w-full max-w-3xl flex-col gap-6 px-6 py-8 md:px-10">
+        <article className="px-page mx-auto flex w-full max-w-216 flex-col gap-8 pt-4 pb-16">
           <div className="flex flex-col gap-2">
             {parent && <ParentLink parent={parent} lookups={lookups} />}
             <TitleField issue={issue} actions={actions} />
@@ -191,30 +206,22 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
               value={issue.description}
               placeholder="Add a description…"
               aria-label="Description"
-              className="hover:bg-gray-2 -mx-2 rounded-md transition-colors duration-(--duration-instant) focus-within:bg-transparent"
-              contentClassName="min-h-12 px-2 py-1.5"
+              className="hover:bg-accent -mx-3 rounded-md transition-colors duration-(--duration-instant) focus-within:bg-transparent"
+              contentClassName="min-h-12 px-3 py-2"
               onSave={(description) => void actions.update(issue._id, { description })}
             />
           </div>
+          {narrow && properties}
 
           {(subIssues.length > 0 || canHaveSubIssues) && (
             <section aria-labelledby="sub-issues" className="flex flex-col gap-1.5">
-              <div className="flex h-7 items-center gap-2">
-                <h2
-                  id="sub-issues"
-                  className="text-muted-foreground font-sans text-xs font-medium tracking-normal"
-                >
+              <div className="flex h-8 items-center gap-2">
+                <h2 id="sub-issues" className="text-foreground text-sm tracking-normal">
                   Sub-issues
                 </h2>
                 {subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
                 {canHaveSubIssues && (
-                  <Button
-                    size="xs"
-                    variant="ghost"
-                    className="ml-auto"
-                    onClick={newSubIssue}
-                    data-icon="inline-start"
-                  >
+                  <Button size="sm" variant="ghost" className="-mr-2 ml-auto" onClick={newSubIssue}>
                     <PlusIcon />
                     Add sub-issue
                   </Button>
@@ -227,10 +234,7 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
           )}
 
           <section aria-labelledby="activity" className="flex flex-col gap-1">
-            <h2
-              id="activity"
-              className="text-muted-foreground mb-1 font-sans text-xs font-medium tracking-normal"
-            >
+            <h2 id="activity" className="text-foreground mb-1.5 text-sm tracking-normal">
               Activity
             </h2>
             <Timeline activity={activity} comments={comments} lookups={lookups} />
@@ -238,14 +242,7 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
           </section>
         </article>
       </div>
-      <PropertiesPanel
-        issue={issue}
-        space={space}
-        parent={parent}
-        lookups={lookups}
-        actions={actions}
-        subIssueCount={subIssues.length}
-      />
+      {!narrow && properties}
       {quickEdit}
     </div>
   );
@@ -263,7 +260,7 @@ function ParentLink({
   return (
     <Link
       href={routes.issue(parent.key)}
-      className="text-muted-foreground hover:text-foreground flex w-fit max-w-full items-center gap-1.5 rounded-sm text-xs transition-colors duration-(--duration-instant)"
+      className="text-muted-foreground hover:text-foreground flex w-fit max-w-full items-center gap-1.5 rounded-xs text-xs transition-colors duration-(--duration-instant)"
     >
       <CornerLeftUpIcon className="size-3" aria-hidden />
       <span>Sub-issue of</span>
@@ -318,7 +315,7 @@ function TitleField({ issue, actions }: { issue: Doc<"issues">; actions: IssueAc
           requestAnimationFrame(() => ref.current?.blur());
         }
       }}
-      className="font-display text-foreground hover:bg-gray-2 -mx-2 resize-none overflow-hidden rounded-md bg-transparent px-2 py-1 text-2xl font-semibold tracking-[-0.012em] transition-colors duration-(--duration-instant) outline-none focus:bg-transparent"
+      className="text-foreground hover:bg-accent -mx-3 resize-none overflow-hidden rounded-md bg-transparent px-3 py-1 text-3xl font-medium tracking-[-0.015em] transition-colors duration-(--duration-instant) outline-none focus:bg-transparent"
     />
   );
 }
@@ -335,12 +332,12 @@ function SubIssueList({
   const { Link } = useNavigation();
   return (
     <IssueContextMenu issues={subIssues} lookups={lookups} actions={actions}>
-      <ul className="border-border flex flex-col overflow-hidden rounded-lg border">
+      <ul className="border-border divide-border-subtle flex flex-col divide-y overflow-hidden rounded-lg border">
         {subIssues.map((sub) => (
           <li
             key={sub._id}
             data-issue-id={sub._id}
-            className="h-row border-border hover:bg-accent data-menu-open:bg-accent relative flex items-center gap-2 border-b px-2 text-sm transition-colors duration-(--duration-instant) last:border-b-0"
+            className="h-row hover:bg-accent data-menu-open:bg-accent relative flex items-center gap-2 px-2.5 text-sm transition-colors duration-(--duration-instant)"
           >
             <StatusPicker
               statuses={lookups.data.statuses}
@@ -350,7 +347,7 @@ function SubIssueList({
             <IssueKey value={sub.key} className="w-14" />
             <Link
               href={routes.issue(sub.key)}
-              className="text-foreground min-w-0 flex-1 truncate outline-none after:absolute after:inset-0 focus-visible:underline"
+              className="text-foreground min-w-0 flex-1 truncate outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
             >
               {sub.title}
             </Link>
@@ -370,7 +367,7 @@ function SubIssueList({
 function PropertyRow({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex min-h-8 items-start gap-2">
-      <span className="text-muted-foreground flex h-7 w-20 shrink-0 items-center text-xs">
+      <span className="text-muted-foreground flex h-8 w-20 shrink-0 items-center text-sm">
         {label}
       </span>
       <div className="flex min-w-0 flex-1 items-center">{children}</div>
@@ -385,6 +382,7 @@ function PropertiesPanel({
   lookups,
   actions,
   subIssueCount,
+  inline,
 }: {
   issue: Doc<"issues">;
   space: Doc<"spaces"> | null;
@@ -392,13 +390,18 @@ function PropertiesPanel({
   lookups: Lookups;
   actions: IssueActions;
   subIssueCount: number;
+  /** In the page under the description (narrow screens) instead of beside it. */
+  inline: boolean;
 }) {
   const { data } = lookups;
   const creator = lookups.member(issue.creatorId);
   return (
     <aside
       aria-label="Properties"
-      className="border-border bg-gray-2 flex shrink-0 flex-col gap-4 overflow-y-auto border-t p-4 lg:w-76 lg:border-t-0 lg:border-l"
+      className={cn(
+        "border-border-subtle flex flex-col gap-3",
+        inline ? "border-y py-3" : "w-80 shrink-0 overflow-y-auto border-l px-5 py-4",
+      )}
     >
       <div className="flex items-center gap-1">
         <IssueKey value={issue.key} className="text-foreground" />
@@ -452,7 +455,7 @@ function PropertiesPanel({
           />
         </PropertyRow>
         <PropertyRow label="Space">
-          <span className="text-foreground flex h-7 min-w-0 items-center gap-2 px-2 text-sm">
+          <span className="text-foreground flex h-8 min-w-0 items-center gap-2 px-2.5 text-sm">
             <FolderIcon className="text-muted-foreground size-3.5" aria-hidden />
             <span className="truncate">{space?.name ?? "—"}</span>
           </span>
@@ -466,7 +469,7 @@ function PropertiesPanel({
           />
         </PropertyRow>
       </div>
-      <div className="border-border text-muted-foreground mt-auto flex flex-col gap-1.5 border-t pt-3 text-xs">
+      <div className="border-border-subtle text-muted-foreground flex flex-col gap-1.5 border-t pt-4 text-xs">
         <span className="flex items-center gap-1.5">
           <PersonAvatar person={{ name: creator?.displayName ?? "?" }} size="xs" />
           Created by {creator?.displayName ?? "someone"}{" "}
@@ -503,7 +506,7 @@ function ParentPicker({
 
   if (subIssueCount > 0) {
     return (
-      <span className="text-muted-foreground flex h-7 items-center px-2 text-sm">
+      <span className="text-muted-foreground flex h-8 items-center px-2.5 text-sm">
         Has sub-issues
       </span>
     );
@@ -527,7 +530,7 @@ function ParentPicker({
       >
         <PopoverTrigger
           className={cn(
-            "hover:bg-accent aria-expanded:bg-accent focus-visible:outline-ring flex h-7 min-w-0 flex-1 cursor-default items-center gap-2 rounded-md px-2 text-left text-sm transition-colors duration-(--duration-instant) outline-none focus-visible:outline-2",
+            "hover:bg-accent aria-expanded:bg-accent flex h-8 min-w-0 flex-1 cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-sm transition-colors duration-(--duration-instant)",
           )}
           aria-label="Parent issue. Change parent"
         >
@@ -541,20 +544,20 @@ function ParentPicker({
             <span className="text-muted-foreground">None</span>
           )}
         </PopoverTrigger>
-        <PopoverContent align="start" className="w-80 gap-1 p-1.5">
+        <PopoverContent align="start" className="w-80 gap-1 p-1">
           <input
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             placeholder="Find a parent by key or title…"
             aria-label="Find a parent issue"
             autoFocus
-            className="text-foreground placeholder:text-faint-foreground h-8 rounded-md bg-transparent px-2 text-sm outline-none"
+            className="text-foreground placeholder:text-muted-foreground h-9 bg-transparent px-3 text-sm outline-none"
           />
-          <div className="border-border flex max-h-64 flex-col overflow-y-auto border-t pt-1">
+          <div className="border-border-subtle flex max-h-64 flex-col overflow-y-auto border-t pt-1">
             {candidates === undefined ? (
-              <span className="text-muted-foreground px-2 py-1.5 text-sm">Loading…</span>
+              <span className="text-muted-foreground px-3 py-1.5 text-sm">Loading…</span>
             ) : options.length === 0 ? (
-              <span className="text-muted-foreground px-2 py-1.5 text-sm">No matching issues.</span>
+              <span className="text-muted-foreground px-3 py-1.5 text-sm">No matching issues.</span>
             ) : (
               options.map((row) => (
                 <button
@@ -565,7 +568,7 @@ function ParentPicker({
                     if (row._id !== issue.parentId)
                       void actions.update(issue._id, { parentId: row._id });
                   }}
-                  className="text-foreground hover:bg-accent focus-visible:bg-accent flex h-7 shrink-0 items-center gap-2 rounded-sm px-2 text-left text-sm outline-none"
+                  className="text-foreground hover:bg-accent focus-visible:bg-accent h-menu-item rounded-menu-item flex shrink-0 items-center gap-2 px-2.5 text-left text-sm outline-none"
                 >
                   <IssueKey value={row.key} className="w-14" />
                   <span className="truncate">{row.title}</span>
@@ -580,7 +583,7 @@ function ParentPicker({
           <Link
             href={routes.issue(parent.key)}
             aria-label={`Open ${parent.key}`}
-            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-sm"
+            className="text-muted-foreground hover:bg-accent hover:text-foreground flex size-5 shrink-0 items-center justify-center rounded-xs"
           >
             <ChevronRightIcon className="size-3" />
           </Link>

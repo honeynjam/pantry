@@ -1,7 +1,7 @@
 import * as React from "react";
 import { cn } from "@pantry/ui/lib/utils";
 
-/** An issue key like `PAN-42`: mono, tabular, muted. Fixed width per digit so lists align. */
+/** An issue key like `PAN-42`: muted caption text with tabular digits, so lists align. */
 function IssueKey({
   value,
   className,
@@ -10,10 +10,7 @@ function IssueKey({
   return (
     <span
       data-slot="issue-key"
-      className={cn(
-        "text-muted-foreground tabular shrink-0 font-mono text-xs tracking-tight",
-        className,
-      )}
+      className={cn("text-muted-foreground tabular shrink-0 text-xs", className)}
       {...props}
     >
       {value}

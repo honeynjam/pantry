@@ -26,7 +26,7 @@ export function Section({
       className="border-border scroll-mt-16 border-t pt-8 pb-12 first:border-t-0 first:pt-0"
     >
       <header className="mb-6 flex max-w-[65ch] flex-col gap-1">
-        <h2 id={`${anchor}-title`} className="text-foreground text-xl font-semibold">
+        <h2 id={`${anchor}-title`} className="text-foreground text-xl">
           {title}
         </h2>
         {description && <p className="text-muted-foreground text-sm">{description}</p>}
@@ -50,8 +50,8 @@ export function SubSection({
   return (
     <div className={cn("flex flex-col gap-3", className)}>
       <div className="flex items-baseline justify-between gap-4">
-        <h3 className="text-foreground font-sans text-sm font-medium tracking-normal">{title}</h3>
-        {hint && <span className="text-2xs text-muted-foreground font-mono">{hint}</span>}
+        <h3 className="text-foreground text-sm tracking-normal">{title}</h3>
+        {hint && <span className="text-muted-foreground text-xs">{hint}</span>}
       </div>
       {children}
     </div>
@@ -78,7 +78,7 @@ export function Specimen({
       >
         {children}
       </div>
-      {label && <span className="text-2xs text-muted-foreground font-mono">{label}</span>}
+      {label && <span className="text-muted-foreground text-xs">{label}</span>}
     </div>
   );
 }

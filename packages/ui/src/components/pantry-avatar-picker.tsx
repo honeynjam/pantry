@@ -21,7 +21,7 @@ import { focusRing } from "@pantry/ui/lib/styles";
 import { cn } from "@pantry/ui/lib/utils";
 
 const option = cn(
-  "flex items-center justify-center rounded-md transition-colors duration-(--duration-instant) hover:bg-accent aria-checked:bg-selected",
+  "flex items-center justify-center rounded-sm transition-colors duration-(--duration-instant) hover:bg-accent aria-checked:bg-selected",
   focusRing,
 );
 
@@ -173,7 +173,7 @@ function PantryAvatarPicker({
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <span className="text-muted-foreground text-xs">{label}</span>
+      <span className="text-text-secondary text-sm">{label}</span>
       {children}
     </div>
   );

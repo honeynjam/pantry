@@ -12,10 +12,10 @@ import {
   UsersIcon,
   type LucideIcon,
 } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { EntryGate } from "../../entry";
 import { routes, useNavigation, type SettingsSection } from "../../navigation";
-import { AppShell, type WorkspaceData } from "../../shell/app-shell";
+import { AppShell, PageTitle, type WorkspaceData } from "../../shell/app-shell";
 import { NotMemberScreen } from "../not-member";
 import { modeOf, vocabulary } from "../../lib/vocabulary";
 import { GeneralSettings } from "./general";
@@ -73,7 +73,7 @@ const SECTIONS: SectionDef[] = [
   },
   {
     id: "import-export",
-    label: "Import and Export",
+    label: "Import and export",
     icon: ArrowDownUpIcon,
     group: "Workspace",
     render: (data) => <ImportExportSettings data={data} />,
@@ -101,23 +101,11 @@ export function SettingsPage({ section }: { section: string }) {
         state.kind === "not-member" ? (
           <NotMemberScreen />
         ) : (
-          <AppShell
-            title={(data) => (
-              <>
-                <span className="text-muted-foreground">Settings</span>
-                <span className="text-faint-foreground" aria-hidden>
-                  /
-                </span>
-                <span className="text-foreground font-medium">
-                  {current ? labelOf(current, data) : "Not found"}
-                </span>
-              </>
-            )}
-          >
+          <AppShell title={() => <PageTitle>Settings</PageTitle>}>
             {(data) => (
               <div className="flex min-h-0 flex-1 flex-col md:flex-row">
                 <SettingsNav active={current?.id} data={data} />
-                <div className="flex min-w-0 flex-1 justify-center overflow-y-auto px-6 py-8 md:px-10">
+                <div className="px-page flex min-w-0 flex-1 overflow-y-auto pt-2 pb-16 md:pl-10">
                   {current ? (
                     current.render(data)
                   ) : (
@@ -145,10 +133,21 @@ function SettingsNav({
   active: SettingsSection | undefined;
   data: WorkspaceData;
 }) {
+  const nav = useRef<HTMLElement>(null);
+
+  // On a phone the sections scroll sideways: bring the current one into view, without moving the page.
+  useEffect(() => {
+    const row = nav.current;
+    const link = row?.querySelector<HTMLElement>("[aria-current=page]");
+    if (!row || !link || row.scrollWidth <= row.clientWidth) return;
+    row.scrollLeft = link.offsetLeft - (row.clientWidth - link.offsetWidth) / 2;
+  }, [active]);
+
   return (
     <nav
+      ref={nav}
       aria-label="Settings"
-      className="border-border flex shrink-0 gap-0.5 overflow-x-auto border-b p-2 md:w-48 md:flex-col md:border-r md:border-b-0"
+      className="no-scrollbar relative flex shrink-0 gap-0.5 overflow-x-auto px-[calc(var(--page-gutter)-0.75rem)] pb-3 md:w-56 md:flex-col md:pr-0"
     >
       {GROUPS.map((group, index) => (
         <SettingsNavGroup
@@ -183,8 +182,8 @@ function SettingsNavGroup({
     <>
       <span
         className={cn(
-          "text-muted-foreground hidden px-2 pb-1.5 text-xs font-medium md:block",
-          first ? "pt-1" : "pt-4",
+          "text-muted-foreground hidden px-3 pb-1.5 text-xs font-medium md:block",
+          first ? "pt-2" : "pt-5",
         )}
       >
         {title}
@@ -198,10 +197,10 @@ function SettingsNavGroup({
             href={routes.settings(item.id)}
             aria-current={isActive ? "page" : undefined}
             className={cn(
-              "relative flex h-7 shrink-0 items-center gap-2 rounded-md px-2 text-sm transition-colors duration-(--duration-instant)",
+              "relative flex h-8 shrink-0 items-center gap-2.5 rounded-sm px-3 text-sm transition-colors duration-(--duration-instant)",
               isActive
-                ? "text-foreground font-medium"
-                : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                ? "text-link font-medium"
+                : "text-text-secondary hover:bg-accent hover:text-foreground",
             )}
           >
             {isActive && (
@@ -209,10 +208,10 @@ function SettingsNavGroup({
                 layoutId="settings-nav-active"
                 transition={transition}
                 aria-hidden
-                className="bg-selected absolute inset-0 rounded-md"
+                className="bg-selected absolute inset-0 rounded-sm"
               />
             )}
-            <Icon className="relative size-3.5" aria-hidden />
+            <Icon className="relative size-4" aria-hidden />
             <span className="relative">{labelOf(item, data)}</span>
           </Link>
         );

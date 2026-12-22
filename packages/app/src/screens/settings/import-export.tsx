@@ -15,7 +15,7 @@ import { describeError } from "../form-error";
 import { SettingsGroup, SettingsList, SettingsPanel } from "./parts";
 
 /**
- * Settings → Import and Export. Importing is owner only (it creates spaces and labels for everyone;
+ * Settings → Import and export. Importing is owner only (it creates spaces and labels for everyone;
  * convex/imports.ts enforces it). Any member can export, since they can read all of it anyway.
  */
 export function ImportExportSettings({ data }: { data: WorkspaceData }) {
@@ -23,7 +23,7 @@ export function ImportExportSettings({ data }: { data: WorkspaceData }) {
   const [importing, setImporting] = useState<SourceId | null>(null);
   return (
     <SettingsPanel
-      title="Import and Export"
+      title="Import and export"
       description="Bring your issues in from another tracker or a spreadsheet, or download everything in this workspace."
     >
       {importing ? (
@@ -42,7 +42,7 @@ export function ImportExportSettings({ data }: { data: WorkspaceData }) {
                   <button
                     type="button"
                     onClick={() => setImporting(source.id)}
-                    className="group hover:bg-accent flex w-full items-center gap-3 px-3 py-2.5 text-left text-sm transition-colors duration-(--duration-instant)"
+                    className="group hover:bg-accent flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors duration-(--duration-instant)"
                   >
                     <SourceMark letter={MARKS[source.id]} />
                     <span className="flex min-w-0 flex-1 flex-col">
@@ -52,16 +52,13 @@ export function ImportExportSettings({ data }: { data: WorkspaceData }) {
                       </span>
                       <span className="text-muted-foreground text-xs">{source.howToExport}</span>
                     </span>
-                    <ChevronRightIcon
-                      className="text-faint-foreground group-hover:text-muted-foreground size-3.5"
-                      aria-hidden
-                    />
+                    <ChevronRightIcon className="text-muted-foreground size-4" aria-hidden />
                   </button>
                 </li>
               ))}
             </SettingsList>
           ) : (
-            <p className="text-muted-foreground text-sm">
+            <p className="text-text-secondary text-sm text-pretty">
               Only the workspace owner can import, since an import creates spaces and labels for
               everyone.
             </p>
@@ -81,13 +78,13 @@ const MARKS: Record<SourceId, string> = {
   csv: "CSV",
 };
 
-/** A monochrome stand-in for the source's logo: settings stay colourless. */
+/** A stand-in for the source's logo: its initial. */
 function SourceMark({ letter }: { letter: string }) {
   return (
     <span
       aria-hidden
       className={cn(
-        "border-border bg-gray-2 text-foreground flex h-7 min-w-7 shrink-0 items-center justify-center rounded-md border px-1 font-mono text-xs",
+        "bg-surface-muted text-text-secondary flex size-8 shrink-0 items-center justify-center rounded-[9px] text-sm font-medium",
         letter.length > 1 && "text-2xs",
       )}
     >
@@ -128,8 +125,8 @@ function ExportGroup({ slug }: { slug: string }) {
 
   return (
     <SettingsGroup title="Export">
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-3">
-        <p className="text-muted-foreground text-sm">
+      <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
+        <p className="text-text-secondary text-sm text-pretty">
           <span className="text-foreground">JSON</span> has everything as stored: spaces, projects,
           labels, statuses, members, context docs, issues with their sub-issues and comments, and
           activity. <span className="text-foreground">CSV</span> has one row per issue, for

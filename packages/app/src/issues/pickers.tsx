@@ -28,7 +28,6 @@ import {
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { PRIORITY_LABEL, resolveLabelColor, type Priority } from "@pantry/ui/lib/issue-meta";
-import { focusRing } from "@pantry/ui/lib/styles";
 import { cn } from "@pantry/ui/lib/utils";
 import { CalendarIcon, LayersIcon, TagIcon, UserRoundIcon } from "lucide-react";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
@@ -43,18 +42,17 @@ import { statusColor } from "./lookups";
 export type PickerVariant = "icon" | "full" | "chip";
 
 const triggerBase = cn(
-  "relative z-10 inline-flex shrink-0 cursor-default items-center rounded-sm outline-none transition-colors duration-(--duration-instant)",
+  "relative z-10 inline-flex shrink-0 cursor-default items-center rounded-sm transition-colors duration-(--duration-instant)",
   "hover:bg-accent aria-expanded:bg-accent",
-  focusRing,
 );
 
 export function pickerTrigger(variant: PickerVariant, className?: string) {
   return cn(
     triggerBase,
     variant === "icon" && "size-6 justify-center",
-    variant === "full" &&
-      "h-7 w-full min-w-0 justify-start gap-2 rounded-md px-2 text-sm text-foreground",
-    variant === "chip" && "h-6 gap-1.5 border border-border px-2 text-xs text-foreground",
+    variant === "full" && "h-8 w-full min-w-0 justify-start gap-2 px-2.5 text-sm text-foreground",
+    variant === "chip" &&
+      "h-control-sm gap-1.5 rounded-[11px] border border-border bg-surface px-2.5 text-xs font-medium text-foreground",
     className,
   );
 }
@@ -362,7 +360,10 @@ export function AssigneePicker({
             size="xs"
           />
         ) : variant === "icon" ? (
-          <span className="border-gray-8 size-5 rounded-full border border-dashed" aria-hidden />
+          <span
+            className="border-border-strong size-5 rounded-full border border-dashed"
+            aria-hidden
+          />
         ) : (
           <UserRoundIcon className="text-muted-foreground size-3.5" aria-hidden />
         )}
@@ -507,7 +508,7 @@ function DueDateContent({
           if (event.key === "Enter") commit(event.currentTarget.value);
         }}
         onBlur={(event) => commit(event.currentTarget.value)}
-        className="font-mono"
+        className="tabular"
       />
       <div className="grid grid-cols-2 gap-1">
         <Button size="sm" variant="ghost" className="justify-start" onClick={() => pick(today())}>
@@ -562,7 +563,12 @@ export function DueDatePicker({
   let label: ReactNode;
   if (value) {
     label = (
-      <span className={cn("tabular font-mono text-xs", overdue && "text-destructive")}>
+      <span
+        className={cn(
+          "tabular text-xs",
+          overdue ? "text-destructive" : variant === "icon" && "text-muted-foreground",
+        )}
+      >
         {formatDay(value)}
       </span>
     );

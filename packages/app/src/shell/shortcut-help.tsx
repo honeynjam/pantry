@@ -24,13 +24,13 @@ export function ShortcutHelp({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="gap-0 p-0 sm:max-w-2xl" showCloseButton>
-        <div className="border-border flex flex-col gap-1 border-b px-5 pt-4 pb-3.5">
+        <div className="flex flex-col gap-1 px-6 pt-5 pb-3">
           <DialogTitle>Keyboard shortcuts</DialogTitle>
           <DialogDescription>
             Letter keys never fire while you&apos;re typing. Esc closes this.
           </DialogDescription>
         </div>
-        <div className="grid max-h-[min(70vh,36rem)] gap-x-8 gap-y-5 overflow-y-auto px-5 py-4 sm:grid-cols-2">
+        <div className="grid max-h-[min(70vh,36rem)] gap-x-10 gap-y-6 overflow-y-auto px-6 pt-2 pb-6 sm:grid-cols-2">
           {SECTIONS.map((section) => (
             <section
               key={section.group}
@@ -39,16 +39,16 @@ export function ShortcutHelp({
             >
               <h3
                 id={`shortcuts-${section.group.replace(/\s+/g, "-")}`}
-                className="text-muted-foreground pb-1 font-sans text-xs font-medium tracking-normal"
+                className="text-text-secondary pb-1 text-sm tracking-normal"
               >
                 {section.group}
                 {section.where && (
-                  <span className="text-faint-foreground font-normal"> · {section.where}</span>
+                  <span className="text-muted-foreground font-normal"> · {section.where}</span>
                 )}
               </h3>
               <dl className="flex flex-col">
                 {section.rows.map((row) => (
-                  <div key={row.id} className="flex min-h-7 items-center gap-3 text-sm">
+                  <div key={row.id} className="flex min-h-8 items-center gap-3 text-sm">
                     <dt className="min-w-0 flex-1">
                       <span className="text-foreground">{row.label}</span>
                       {row.where && (

@@ -19,7 +19,7 @@ packages/ui (design system and motion). apps/web/AGENTS.md is written by `next d
 
 pnpm + Turborepo, Node 24. Next.js 16 App Router (apps/web), Convex (packages/backend/convex),
 Better Auth via @convex-dev/better-auth 0.12.6 (better-auth pinned ~1.6.33, never 1.7), Tailwind v4,
-shadcn/ui on Base UI with our design system (packages/ui), MCP via mcp-handler 2.x (packages/mcp, served at apps/web /api/mcp),
+Arc UI's look on Base UI components (packages/ui), MCP via mcp-handler 2.x (packages/mcp, served at apps/web /api/mcp),
 Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/site, M6).
 
 ## Rules
@@ -32,7 +32,9 @@ Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/sit
   and views; a project is an optional workstream inside one space. An issue's project must be in its space.
 - Product name, default issue key and token prefix come only from packages/backend/convex/lib/brand.ts
   ({ name: "Pantry", defaultKey: "PAN", tokenPrefix: "pan_" }).
-- Use packages/ui components (shadcn on Base UI, restyled to our tokens) before writing new UI; no stock-looking shadcn.
+- Use packages/ui components (Arc UI's look, Base UI's behaviour) before writing new UI, and follow its design rules.
+- Files marked Arc Pro (listed in NOTICE.md) aren't MIT: keep their notice, and list any new one there. Never commit an
+  Arc token or registry.
 - Animate only with the motion tokens in packages/ui, and give every animation a reduced-motion branch.
 - Do not build: GitHub PR integration of any kind, agents as members/assignees or agents running inside the app,
   a public REST API, webhooks, saved views UI, cycles, AI helpers, appearance themes,

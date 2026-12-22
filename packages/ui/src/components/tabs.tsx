@@ -16,14 +16,14 @@ function Tabs({ className, orientation = "horizontal", ...props }: TabsPrimitive
 }
 
 const tabsListVariants = cva(
-  "group/tabs-list relative isolate inline-flex w-fit items-center text-muted-foreground group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
+  "group/tabs-list relative isolate inline-flex w-fit max-w-full items-center overflow-x-auto text-muted-foreground [scrollbar-width:none] group-data-vertical/tabs:h-fit group-data-vertical/tabs:flex-col",
   {
     variants: {
       variant: {
         /** Segmented: a raised pill glides between options. */
-        default: "h-control gap-0.5 rounded-md bg-muted p-0.5",
+        default: "h-control rounded-[13px] border border-border bg-surface-muted p-0.5",
         /** Underline: a 2px bar glides under the active tab. */
-        line: "h-8 gap-3 border-b border-border",
+        line: "h-9 gap-4 border-b border-border",
       },
     },
     defaultVariants: { variant: "default" },
@@ -55,8 +55,8 @@ function TabsList({
           "w-(--active-tab-width) translate-x-(--active-tab-left) translate-y-(--active-tab-top)",
           "transition-[translate,width,height] duration-(--spring-morph-duration) ease-(--ease-spring-morph)",
           "in-[.reduce-motion]:transition-none motion-reduce:transition-none",
-          "group-data-[variant=default]/tabs-list:bg-background group-data-[variant=default]/tabs-list:shadow-raised dark:group-data-[variant=default]/tabs-list:bg-gray-6 group-data-[variant=default]/tabs-list:h-(--active-tab-height) group-data-[variant=default]/tabs-list:rounded-sm",
-          "group-data-[variant=line]/tabs-list:bg-foreground group-data-[variant=line]/tabs-list:top-auto group-data-[variant=line]/tabs-list:-bottom-px group-data-[variant=line]/tabs-list:h-0.5 group-data-[variant=line]/tabs-list:translate-y-0 group-data-[variant=line]/tabs-list:rounded-full",
+          "group-data-[variant=default]/tabs-list:bg-surface group-data-[variant=default]/tabs-list:border-border group-data-[variant=default]/tabs-list:h-(--active-tab-height) group-data-[variant=default]/tabs-list:rounded-sm group-data-[variant=default]/tabs-list:border",
+          "group-data-[variant=line]/tabs-list:bg-brand group-data-[variant=line]/tabs-list:top-auto group-data-[variant=line]/tabs-list:-bottom-px group-data-[variant=line]/tabs-list:h-0.5 group-data-[variant=line]/tabs-list:translate-y-0 group-data-[variant=line]/tabs-list:rounded-full",
         )}
       />
     </TabsPrimitive.List>
@@ -68,8 +68,8 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
     <TabsPrimitive.Tab
       data-slot="tabs-trigger"
       className={cn(
-        "relative inline-flex h-full flex-1 cursor-default items-center justify-center gap-1.5 rounded-sm px-2 text-sm font-medium whitespace-nowrap select-none",
-        "text-muted-foreground hover:text-foreground data-active:text-foreground transition-colors duration-(--duration-instant)",
+        "relative inline-flex h-full flex-1 cursor-default items-center justify-center gap-1.5 rounded-sm px-3 text-sm font-medium whitespace-nowrap select-none",
+        "text-text-secondary hover:text-foreground data-active:text-link transition-colors duration-(--duration-fast)",
         "group-data-[variant=line]/tabs-list:px-0.5",
         "group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start",
         "disabled:text-faint-foreground disabled:pointer-events-none aria-disabled:pointer-events-none",

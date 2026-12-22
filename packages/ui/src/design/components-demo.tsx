@@ -91,6 +91,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from "@pantry/ui/components/popover";
+import { LogoMark } from "@pantry/ui/components/logo-mark";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import {
@@ -105,18 +106,16 @@ import {
   Sidebar,
   SidebarContent,
   SidebarFooter,
-  SidebarGroup,
-  SidebarGroupAction,
-  SidebarGroupContent,
-  SidebarGroupLabel,
-  SidebarHeader,
   SidebarInset,
-  SidebarMenu,
-  SidebarMenuBadge,
-  SidebarMenuButton,
-  SidebarMenuItem,
+  SidebarItem,
+  SidebarItemToggle,
+  SidebarNav,
   SidebarProvider,
+  SidebarSection,
+  SidebarSectionAction,
+  SidebarSubNav,
   SidebarTrigger,
+  SidebarWorkspace,
 } from "@pantry/ui/components/sidebar";
 import { Skeleton } from "@pantry/ui/components/skeleton";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
@@ -151,8 +150,8 @@ const STATUS_KEYS: Record<StatusCategory, string> = {
 
 function Buttons() {
   return (
-    <SubSection title="Button" hint="default 28px · sm 24px · lg 32px">
-      <Specimen label="variants: one monochrome primary per view">
+    <SubSection title="Button" hint="default 32px · sm 28px · lg 38px">
+      <Specimen label="variants: one blue primary per page">
         <Button>Create issue</Button>
         <Button variant="secondary">Cancel</Button>
         <Button variant="outline">Filter</Button>
@@ -240,11 +239,12 @@ function BadgesAndAvatars() {
     <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
       <SubSection title="Badge" hint="counts and states, not categories">
         <Specimen>
-          <Badge variant="outline">via MCP</Badge>
-          <Badge variant="secondary">3</Badge>
-          <Badge variant="outline">Owner</Badge>
-          <Badge variant="solid">New</Badge>
-          <Badge variant="secondary">Draft</Badge>
+          <Badge>via MCP</Badge>
+          <Badge variant="default">New</Badge>
+          <Badge variant="success">On track</Badge>
+          <Badge variant="warning">At risk</Badge>
+          <Badge variant="destructive">Overdue</Badge>
+          <Badge size="md">Medium</Badge>
         </Specimen>
       </SubSection>
       <SubSection title="Avatar and stack" hint="16 / 20 / 24 / 32">
@@ -748,111 +748,79 @@ function Keycaps() {
 function SidebarDemo() {
   const brand = useDesignBrand();
   const [active, setActive] = React.useState("my-issues");
-  const projects = [
-    { id: "pan", name: brand.name, color: "violet" },
-    { id: "site", name: "Website", color: "blue" },
-    { id: "ops", name: "Ops", color: "green" },
-  ];
+  const [expanded, setExpanded] = React.useState(true);
+  const dot = (color: string) => (
+    <span className="size-2 rounded-[2px]" style={{ background: `var(--label-${color})` }} />
+  );
+  const item = (id: string, label: string, icon: React.ReactNode, meta?: React.ReactNode) => (
+    <SidebarItem
+      icon={icon}
+      label={label}
+      meta={meta}
+      active={active === id}
+      onClick={() => setActive(id)}
+    />
+  );
   return (
-    <SubSection title="Sidebar" hint="collapses to a 56px rail on --ease-spring-smooth">
-      {/* transform makes this frame the containing block for the sidebar's fixed positioning */}
-      <div className="border-border h-[26rem] [transform:translateZ(0)] overflow-hidden rounded-xl border">
-        <SidebarProvider className="h-full min-h-0">
-          <Sidebar collapsible="icon" className="h-full">
-            <SidebarHeader>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton size="lg" tooltip={`${brand.name} workspace`}>
-                    <span className="bg-primary font-display text-primary-foreground flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-semibold">
-                      {brand.name[0]}
-                    </span>
-                    <span className="flex min-w-0 flex-col">
-                      <span className="text-foreground truncate text-sm font-medium">Home</span>
-                      <span className="text-2xs text-muted-foreground truncate">2 members</span>
-                    </span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-                <SidebarMenuItem>
-                  <SidebarMenuButton tooltip="Search">
-                    <SearchIcon />
-                    <span>Search</span>
-                  </SidebarMenuButton>
-                  <SidebarMenuBadge>
-                    <Keycap keys="mod+k" />
-                  </SidebarMenuBadge>
-                </SidebarMenuItem>
-              </SidebarMenu>
-            </SidebarHeader>
+    <SubSection
+      title="Sidebar"
+      hint="folds to a 56px rail · a sheet when its frame is under 900px wide"
+    >
+      <div className="border-border h-[28rem] overflow-hidden rounded-xl border">
+        <SidebarProvider className="h-full">
+          <Sidebar>
+            <SidebarWorkspace mark={<LogoMark name={brand.name} />} name={brand.name} />
             <SidebarContent>
-              <SidebarGroup>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      isActive={active === "my-issues"}
-                      onClick={() => setActive("my-issues")}
-                      tooltip="My issues"
-                    >
-                      <InboxIcon />
-                      <span>My issues</span>
-                    </SidebarMenuButton>
-                    <SidebarMenuBadge>7</SidebarMenuBadge>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroup>
-              <SidebarGroup>
-                <SidebarGroupLabel>Projects</SidebarGroupLabel>
-                <SidebarGroupAction aria-label="New project">
-                  <PlusIcon />
-                </SidebarGroupAction>
-                <SidebarGroupContent>
-                  <SidebarMenu>
-                    {projects.map((project) => (
-                      <SidebarMenuItem key={project.id}>
-                        <SidebarMenuButton
-                          isActive={active === project.id}
-                          onClick={() => setActive(project.id)}
-                          tooltip={project.name}
-                        >
-                          <span className="flex size-4 items-center justify-center">
-                            <span
-                              className="size-2 rounded-full"
-                              style={{ background: `var(--label-${project.color})` }}
-                            />
-                          </span>
-                          <span>{project.name}</span>
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    ))}
-                  </SidebarMenu>
-                </SidebarGroupContent>
-              </SidebarGroup>
+              <SidebarNav aria-label="Main">
+                {item("search", "Search", <SearchIcon />, <Keycap keys="mod+k" />)}
+                {item("my-issues", "My issues", <InboxIcon />, 7)}
+              </SidebarNav>
+              <SidebarSection
+                label="Products"
+                action={
+                  <SidebarSectionAction aria-label="New product">
+                    <PlusIcon />
+                  </SidebarSectionAction>
+                }
+              >
+                <SidebarNav aria-label="Products">
+                  <SidebarItem
+                    icon={dot("blue")}
+                    label="Website"
+                    meta="WEB"
+                    active={active === "website"}
+                    onClick={() => setActive("website")}
+                    action={
+                      <SidebarItemToggle
+                        expanded={expanded}
+                        aria-label={expanded ? "Hide projects" : "Show projects"}
+                        onClick={() => setExpanded((value) => !value)}
+                      />
+                    }
+                  >
+                    <SidebarSubNav open={expanded} aria-label="Website projects">
+                      {item("launch", "Launch", dot("violet"))}
+                      {item("docs", "Docs", dot("green"))}
+                    </SidebarSubNav>
+                  </SidebarItem>
+                </SidebarNav>
+              </SidebarSection>
             </SidebarContent>
             <SidebarFooter>
-              <SidebarMenu>
-                <SidebarMenuItem>
-                  <SidebarMenuButton tooltip="Settings">
-                    <SettingsIcon />
-                    <span>Settings</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              </SidebarMenu>
+              <SidebarNav aria-label="Settings">
+                {item("settings", "Settings", <SettingsIcon />)}
+              </SidebarNav>
             </SidebarFooter>
           </Sidebar>
-          <SidebarInset className="min-h-0">
-            <header className="border-border flex h-11 shrink-0 items-center gap-2 border-b px-3">
+          <SidebarInset>
+            <div className="flex items-center gap-2 px-6 pt-4">
               <SidebarTrigger />
-              <span className="text-foreground text-sm font-medium">My issues</span>
-              <Badge variant="secondary">7</Badge>
-            </header>
-            <div className="text-muted-foreground flex flex-1 flex-col gap-2 p-4 text-sm">
-              <p>
-                Click the panel icon to fold the sidebar to its rail; hover a rail icon for its
-                tooltip.
-              </p>
-              <p className="text-muted-foreground text-xs">
-                In the app, <Keycap keys="[" /> folds it through the shortcut registry (M3).
-              </p>
+              <span className="text-foreground text-xl">My issues</span>
             </div>
+            <p className="text-text-secondary max-w-sm px-6 pt-2 text-sm">
+              Fold the sidebar with the panel icon, then hover a rail icon for its name. In the app,{" "}
+              <Keycap keys="[" /> does the same.
+            </p>
           </SidebarInset>
         </SidebarProvider>
       </div>
@@ -865,7 +833,7 @@ export function ComponentsSection() {
     <Section
       id="components"
       title="Components"
-      description="shadcn/ui on Base UI, generated with the base-mira style and restyled to the tokens above. The source lives in packages/ui/src/components and is ours to change."
+      description="Arc UI's look on Base UI behaviour. The source lives in packages/ui/src/components; the stylesheets that come from Arc live in packages/ui/src/arc."
     >
       <Buttons />
       <Inputs />

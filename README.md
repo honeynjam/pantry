@@ -250,7 +250,7 @@ it the site uses Vercel's production URL. `apps/site/vercel.json` skips builds w
 | `apps/desktop`                                | Tauri v2 Mac app. For now the M2 sign-in spike: see [`docs/spikes/tauri-auth.md`](docs/spikes/tauri-auth.md) (needs Rust; not part of the default checks) |
 | `packages/backend`                            | Convex functions, schema and Better Auth (`convex/`). All business logic lives here                                                                       |
 | `packages/app`                                | Client-only React screens (shared by web and the Mac app)                                                                                                 |
-| `packages/ui`                                 | Design system: tokens, theme, shadcn/ui components on Base UI, motion tokens, `MarkdownEditor` (Tiptap 3)                                                 |
+| `packages/ui`                                 | Design system: Arc UI's look on Base UI components, tokens, theme, motion tokens, `MarkdownEditor` (Tiptap 3)                                             |
 | `packages/mcp`                                | MCP tools (zod inputs, token check, Convex calls) behind `/api/mcp`                                                                                       |
 | `packages/tsconfig`, `packages/eslint-config` | Shared config                                                                                                                                             |
 | `scripts/vercel-build.sh`                     | The Vercel build: Convex env, `convex deploy`, web build                                                                                                  |
@@ -272,4 +272,6 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The exception is a stylesheet and part of the sidebar from
+[Arc Pro](https://uiarc.dev), which you can run and change as part of Pantry but not reuse on their own: see
+[NOTICE.md](NOTICE.md).

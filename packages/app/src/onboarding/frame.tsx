@@ -62,23 +62,21 @@ export function OnboardingFrame({
 
   return (
     <div className="bg-background flex min-h-svh flex-col">
-      <header className="grid h-14 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-5">
-        <div className="flex items-center gap-2">
+      <header className="grid h-16 shrink-0 grid-cols-[1fr_auto_1fr] items-center gap-3 px-5">
+        <div className="flex items-center gap-2.5">
           <LogoMark name={brand.name} />
-          <span className="font-display text-foreground text-sm font-semibold tracking-[-0.01em]">
-            {brand.name}
-          </span>
+          <span className="text-foreground text-sm font-medium max-sm:sr-only">{brand.name}</span>
         </div>
         <Progress index={index} count={count} label={stepLabel} />
         <div className="flex justify-end">
-          <Button variant="ghost" size="sm" onClick={onExit}>
+          <Button variant="ghost" className="-mr-2" onClick={onExit}>
             {exitLabel}
           </Button>
         </div>
       </header>
 
       <main className="flex flex-1 flex-col items-center px-5 pt-[min(10vh,6rem)] pb-16">
-        <div className="flex w-full max-w-[30rem] flex-col">
+        <div className="flex w-full max-w-[32rem] flex-col">
           <AnimatePresence mode="wait" initial={false} custom={direction}>
             <motion.div
               key={stepKey}
@@ -168,7 +166,7 @@ function Progress({ index, count, label }: { index: number; count: number; label
         <span className="text-foreground">{label}</span>
         <span className="sr-only">, step</span>
         <span aria-hidden> · </span>
-        <span className="tabular font-mono">
+        <span className="tabular">
           {index + 1} of {count}
         </span>
       </span>
@@ -178,7 +176,7 @@ function Progress({ index, count, label }: { index: number; count: number; label
             key={step}
             className={cn(
               "h-1 w-6 rounded-full transition-colors duration-(--duration-standard)",
-              step <= index ? "bg-foreground" : "bg-border-strong",
+              step <= index ? "bg-brand" : "bg-border-strong",
             )}
           />
         ))}
@@ -191,10 +189,8 @@ function Progress({ index, count, label }: { index: number; count: number; label
 export function StepHeader({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <h1 className="text-foreground text-xl font-semibold tracking-[-0.01em] text-balance">
-        {title}
-      </h1>
-      {children && <p className="text-muted-foreground text-sm text-pretty">{children}</p>}
+      <h1 className="text-foreground text-3xl tracking-[-0.02em] text-balance">{title}</h1>
+      {children && <p className="text-text-secondary text-base text-pretty">{children}</p>}
     </div>
   );
 }

@@ -4,12 +4,13 @@ import * as React from "react";
 import { MotionConfig } from "motion/react";
 import { Columns2Icon, MonitorIcon, MoonIcon, SquareIcon, SunIcon } from "lucide-react";
 import { Badge } from "@pantry/ui/components/badge";
+import { LogoMark } from "@pantry/ui/components/logo-mark";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { Toggle } from "@pantry/ui/components/toggle";
 import { PortalContainerProvider } from "@pantry/ui/lib/portal";
 import { useTheme, type Theme } from "@pantry/ui/lib/theme";
 import { cn } from "@pantry/ui/lib/utils";
-import { DesignBrandProvider, type DesignBrand } from "./brand";
+import { DesignBrandProvider, useDesignBrand, type DesignBrand } from "./brand";
 import { ComponentsSection } from "./components-demo";
 import { CompositionSection, PartsSection } from "./composition";
 import { ColorSection, LayoutSection, TypeSection } from "./foundations";
@@ -82,17 +83,11 @@ export function DesignPage({ brand }: { brand: DesignBrand }) {
         >
           <header className="border-border bg-background/85 sticky top-0 z-40 border-b backdrop-blur-md">
             <div className="flex h-12 items-center gap-3 px-4">
-              <span className="bg-primary font-display text-primary-foreground flex size-6 items-center justify-center rounded-md text-xs font-semibold">
-                {brand.name[0]}
-              </span>
-              <span className="font-display text-sm font-semibold tracking-[-0.01em]">
-                {brand.name}
-              </span>
+              <LogoMark name={brand.name} />
+              <span className="text-sm font-medium">{brand.name}</span>
               <span className="text-faint-foreground text-sm">/</span>
               <span className="text-muted-foreground text-sm">Design system</span>
-              <Badge variant="outline" className="hidden sm:inline-flex">
-                dev only · M1 review
-              </Badge>
+              <Badge className="hidden sm:inline-flex">Dev only</Badge>
               <div className="ml-auto flex items-center gap-2">
                 <Toggle
                   size="sm"
@@ -142,7 +137,7 @@ export function DesignPage({ brand }: { brand: DesignBrand }) {
                 <a
                   key={item.id}
                   href={`#${item.id}`}
-                  className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-7 items-center rounded-md px-2 text-sm transition-colors duration-(--duration-instant)"
+                  className="text-muted-foreground hover:bg-accent hover:text-foreground flex h-8 items-center rounded-sm px-2.5 text-sm transition-colors duration-(--duration-instant)"
                 >
                   {item.label}
                 </a>
@@ -182,21 +177,21 @@ export function DesignPage({ brand }: { brand: DesignBrand }) {
 }
 
 function Intro({ compact = false }: { compact?: boolean }) {
+  const brand = useDesignBrand().name;
   return (
     <div className={cn("flex max-w-[65ch] flex-col gap-2", !compact && "mb-12")}>
       <h1
         className={cn(
-          "font-display text-foreground font-semibold tracking-[-0.025em]",
+          "text-foreground font-medium tracking-[-0.02em]",
           compact ? "text-xl" : "text-3xl",
         )}
       >
-        Dense, quiet, keyboard-first
+        Quiet, clear, keyboard-first
       </h1>
       <p className="text-muted-foreground text-base">
-        Plane&apos;s three-zone density, MonoCode&apos;s monochrome and Linear&apos;s restraint.
-        Greys do the structure, the primary action is simply the highest-contrast thing on screen,
-        and colour only appears where it means something: status, priority and the label colours you
-        pick.
+        {brand} is built on Arc UI: neutral surfaces, one blue for the primary action and where you
+        are, soft radii and short, interruptible motion. Every other colour means something: status,
+        priority, and the label colours you pick.
       </p>
     </div>
   );

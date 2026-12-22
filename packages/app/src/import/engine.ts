@@ -3,7 +3,7 @@ import { SPACE_KEY_PATTERN } from "@pantry/backend/validate";
 import { isoDay } from "./dates";
 
 /**
- * The import engine every source shares (Settings → Import and Export). A source adapter reads its
+ * The import engine every source shares (Settings → Import and export). A source adapter reads its
  * export into `SourceIssue`s; from there the review, the mapping, the plan and the batches are the
  * same for Linear, Asana, Shortcut, Jira and any other CSV. Pure, so it's tested without a browser or
  * a backend. The import's rules (owner only, keys, sub-issues, label and project names, re-import

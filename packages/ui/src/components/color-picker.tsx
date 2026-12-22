@@ -38,7 +38,7 @@ function ColorPicker({
       <PopoverTrigger
         aria-label={`${label}: ${swatches.find((swatch) => swatch.value === value)?.name ?? value}`}
         className={cn(
-          "hover:bg-accent aria-expanded:bg-accent flex size-6 shrink-0 items-center justify-center rounded-sm transition-colors duration-(--duration-instant)",
+          "hover:bg-accent aria-expanded:bg-accent flex size-7 shrink-0 items-center justify-center rounded-sm transition-colors duration-(--duration-instant)",
           focusRing,
           className,
         )}
@@ -49,8 +49,8 @@ function ColorPicker({
           aria-hidden
         />
       </PopoverTrigger>
-      <PopoverContent align="start" className="w-auto gap-0 p-1.5">
-        <div role="radiogroup" aria-label={label} className="grid grid-cols-6 gap-0.5">
+      <PopoverContent align="start" className="w-auto gap-0 p-2">
+        <div role="radiogroup" aria-label={label} className="grid grid-cols-6 gap-1">
           {swatches.map((swatch) => {
             const selected = swatch.value === value;
             return (
@@ -71,7 +71,7 @@ function ColorPicker({
                 )}
               >
                 <span
-                  className="flex size-4 items-center justify-center rounded-full"
+                  className="flex size-4.5 items-center justify-center rounded-full"
                   style={{ background: resolveLabelColor(swatch.value) }}
                 >
                   {selected && (

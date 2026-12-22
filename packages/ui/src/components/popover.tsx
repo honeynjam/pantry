@@ -40,9 +40,8 @@ function PopoverContent({
         <PopoverPrimitive.Popup
           data-slot="popover-content"
           className={cn(
-            "z-50 flex w-72 flex-col gap-3 p-3 text-sm outline-hidden",
+            "z-50 flex w-72 flex-col gap-3 p-4 text-sm outline-hidden",
             overlaySurface,
-            "rounded-xl",
             popupMotion,
             className,
           )}

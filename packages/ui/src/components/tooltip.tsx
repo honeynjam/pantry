@@ -29,7 +29,7 @@ function TooltipTrigger({ ...props }: TooltipPrimitive.Trigger.Props) {
   return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
 }
 
-/** Inverted chip (foreground on background) so it reads above any surface. Text only, no links. */
+/** Arc's tooltip: an inverted chip, so it reads above any surface. Text only, no links. */
 function TooltipContent({
   className,
   side = "top",
@@ -53,7 +53,7 @@ function TooltipContent({
         <TooltipPrimitive.Popup
           data-slot="tooltip-content"
           className={cn(
-            "bg-gray-12 text-gray-1 z-50 inline-flex w-fit max-w-xs items-center gap-1.5 rounded-sm px-1.5 py-1 text-xs leading-4 has-data-[slot=kbd]:pr-1",
+            "bg-foreground text-background z-50 inline-flex w-fit max-w-60 items-center gap-2 rounded-[12px] px-3 py-1.5 text-xs leading-4 shadow-(--shadow-raised) has-data-[slot=kbd]:pr-1.5",
             "data-instant:transition-none",
             popupMotion,
             className,

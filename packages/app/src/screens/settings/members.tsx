@@ -25,10 +25,7 @@ export function MembersSettings({ data }: { data: WorkspaceData }) {
       description="People in this workspace. Agents aren't members: they work over MCP as the person whose token they use."
     >
       {isOwner && <InviteForm />}
-      <SettingsGroup
-        title="Members"
-        hint={<span className="tabular font-mono">{data.members.length}</span>}
-      >
+      <SettingsGroup title="Members" hint={<span className="tabular">{data.members.length}</span>}>
         <SettingsList>
           {data.members.map((member) => (
             <SettingsRow key={member._id}>
@@ -64,9 +61,12 @@ type CreatedInvite = { email: string; link: string; expiresAt: number };
 export function InviteForm({
   title = "Invite someone",
   autoFocus = false,
+  primary = false,
 }: {
   title?: string;
   autoFocus?: boolean;
+  /** The page's main action (onboarding). In Settings the sidebar's New issue is. */
+  primary?: boolean;
 }) {
   const createInvite = useAction(api.invites.create);
   const [pending, setPending] = useState(false);
@@ -97,11 +97,11 @@ export function InviteForm({
 
   return (
     <SettingsGroup title={title}>
-      <div className="border-border flex flex-col gap-3 rounded-lg border p-3">
+      <div className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4">
         <form onSubmit={onSubmit} className="flex items-center gap-2">
           <div className="relative min-w-0 flex-1">
             <MailIcon
-              className="text-faint-foreground pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2"
+              className="text-faint-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
               aria-hidden
             />
             <Input
@@ -112,23 +112,28 @@ export function InviteForm({
               aria-label="Email address to invite"
               autoComplete="off"
               autoFocus={autoFocus}
-              className="pl-8"
+              className="pl-9"
             />
           </div>
-          <Button type="submit" disabled={pending} data-icon="inline-start">
+          <Button
+            type="submit"
+            variant={primary ? "default" : "secondary"}
+            disabled={pending}
+            data-icon="inline-start"
+          >
             <LinkIcon />
             {pending ? "Creating…" : "Create invite link"}
           </Button>
         </form>
         <FormError message={error} />
         {created.length > 0 ? (
-          <div className="bg-gray-2 flex flex-col gap-2 rounded-md p-2.5" role="status">
+          <div className="flex flex-col gap-3" role="status">
             {created.map((invite) => (
               <div key={invite.link} className="flex flex-col gap-1">
-                <span className="text-muted-foreground text-xs">
+                <span className="text-text-secondary text-sm">
                   For <span className="text-foreground">{invite.email}</span>
                 </span>
-                <div className="border-border bg-background flex items-center gap-1 rounded-md border py-0.5 pr-0.5 pl-2.5">
+                <div className="bg-surface-muted flex items-center gap-1 rounded-md p-1.5 pl-3">
                   <code
                     className="text-foreground min-w-0 flex-1 truncate font-mono text-xs"
                     title={invite.link}
@@ -145,7 +150,7 @@ export function InviteForm({
                 </div>
               </div>
             ))}
-            <p className="text-muted-foreground text-xs">
+            <p className="text-text-secondary text-sm text-pretty">
               Send {created.length === 1 ? "this link" : "each link"} yourself; nothing is emailed.
               Each works once, for its address, until {fullDate(created[0]!.expiresAt)}. You
               won&apos;t see {created.length === 1 ? "it" : "them"} again: create a new one if one
@@ -153,7 +158,7 @@ export function InviteForm({
             </p>
           </div>
         ) : (
-          <p className="text-muted-foreground text-xs">
+          <p className="text-text-secondary text-sm text-pretty">
             You get a link to copy and send yourself. It expires after 7 days and only works for
             that email address.
           </p>
@@ -190,7 +195,7 @@ export function InviteList({ data }: { data: WorkspaceData }) {
     <>
       <SettingsGroup
         title="Pending invites"
-        hint={<span className="tabular font-mono">{pending.length}</span>}
+        hint={<span className="tabular">{pending.length}</span>}
       >
         {pending.length === 0 ? (
           <SettingsEmpty>No pending invites.</SettingsEmpty>

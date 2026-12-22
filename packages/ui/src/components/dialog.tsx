@@ -61,7 +61,7 @@ function DialogContent({
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
-          "bg-popover text-popover-foreground shadow-overlay fixed top-[min(18vh,10rem)] left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 gap-4 rounded-2xl p-5 text-sm outline-none sm:max-w-md",
+          "bg-popover text-popover-foreground shadow-dialog fixed top-[min(18vh,10rem)] left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 gap-4 rounded-2xl p-6 text-sm outline-none sm:max-w-md",
           dialogMotion,
           className,
         )}
@@ -71,7 +71,7 @@ function DialogContent({
         {showCloseButton && (
           <DialogPrimitive.Close
             data-slot="dialog-close"
-            render={<Button variant="ghost" className="absolute top-3 right-3" size="icon-sm" />}
+            render={<Button variant="ghost" className="absolute top-4 right-4" size="icon-sm" />}
           >
             <XIcon />
             <span className="sr-only">Close</span>
@@ -119,7 +119,7 @@ function DialogTitle({ className, ...props }: DialogPrimitive.Title.Props) {
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn("font-display text-base font-semibold tracking-[-0.01em]", className)}
+      className={cn("text-lg font-medium", className)}
       {...props}
     />
   );
@@ -130,7 +130,7 @@ function DialogDescription({ className, ...props }: DialogPrimitive.Description.
     <DialogPrimitive.Description
       data-slot="dialog-description"
       className={cn(
-        "text-muted-foreground *:[a]:hover:text-foreground text-sm *:[a]:underline *:[a]:underline-offset-3",
+        "text-text-secondary *:[a]:text-link text-sm *:[a]:underline-offset-3 *:[a]:hover:underline",
         className,
       )}
       {...props}

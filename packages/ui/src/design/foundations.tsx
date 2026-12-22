@@ -32,16 +32,21 @@ const GRAY_ROLES = [
 ] as const;
 
 const SEMANTIC_TOKENS: ReadonlyArray<{ name: string; note: string; text?: boolean }> = [
-  { name: "background", note: "page" },
-  { name: "card", note: "raised panels" },
+  { name: "background", note: "sign-in, light page" },
+  { name: "canvas", note: "behind the page, sidebar" },
+  { name: "page", note: "the raised main area" },
+  { name: "surface", note: "cards, lists" },
+  { name: "surface-muted", note: "group headers, stat strip, code" },
+  { name: "lane", note: "board columns" },
+  { name: "tile", note: "cards on the board" },
   { name: "popover", note: "menus, dialogs" },
-  { name: "secondary", note: "secondary buttons" },
-  { name: "muted", note: "wells, segmented track" },
-  { name: "accent", note: "hover fill" },
-  { name: "selected", note: "active row / nav" },
+  { name: "hover", note: "hover fill (bg-accent)" },
+  { name: "selected", note: "active row and nav" },
   { name: "foreground", note: "text", text: true },
-  { name: "muted-foreground", note: "secondary text", text: true },
+  { name: "text-secondary", note: "descriptions", text: true },
+  { name: "muted-foreground", note: "metadata", text: true },
   { name: "faint-foreground", note: "placeholders, disabled, decorative only", text: true },
+  { name: "link-accent", note: "links, active nav ink", text: true },
   { name: "border", note: "hairlines" },
   { name: "border-strong", note: "hover borders" },
   { name: "input", note: "field borders" },
@@ -63,7 +68,7 @@ export function ColorSection() {
     <Section
       id="colour"
       title="Colour"
-      description="Monochrome. A 12-step neutral scale carries both themes and the primary action; colour appears only where it carries meaning: status, priority (urgent) and user-picked label colours. Everything is OKLCH; greys are pure (chroma 0)."
+      description="Arc UI's palette: quiet neutrals and one blue. Blue marks the primary action, links and where you are; every other colour means something (status, urgent priority, labels, people). Everything is OKLCH."
     >
       <SubSection title="Neutral scale" hint="--gray-1 … --gray-12">
         <div className="grid grid-cols-6 gap-2 sm:grid-cols-12">
@@ -71,7 +76,7 @@ export function ColorSection() {
             <div key={role} className="flex min-w-0 flex-col gap-1.5">
               <Swatch color={`var(--gray-${index + 1})`} className="h-12" />
               <div className="flex flex-col">
-                <span className="text-2xs text-foreground tabular font-mono">{index + 1}</span>
+                <span className="text-2xs text-foreground tabular">{index + 1}</span>
                 <span className="text-2xs text-muted-foreground truncate" title={role}>
                   {role}
                 </span>
@@ -81,13 +86,13 @@ export function ColorSection() {
         </div>
       </SubSection>
 
-      <SubSection title="Semantic tokens" hint="shadcn variables, mapped onto the scale">
+      <SubSection title="Semantic tokens" hint="Arc's tokens under the names the app uses">
         <div className="grid grid-cols-1 gap-x-6 gap-y-2 sm:grid-cols-2">
           {SEMANTIC_TOKENS.map((token) => (
             <div key={token.name} className="flex h-8 items-center gap-3">
               {token.text ? (
                 <span
-                  className="border-border font-display flex size-7 shrink-0 items-center justify-center rounded-md border text-sm font-semibold"
+                  className="border-border flex size-7 shrink-0 items-center justify-center rounded-sm border text-sm font-medium"
                   style={{ color: `var(--${token.name})` }}
                 >
                   Aa
@@ -104,10 +109,10 @@ export function ColorSection() {
         </div>
       </SubSection>
 
-      <SubSection title="Primary" hint="--primary · monochrome (Q6: c)">
+      <SubSection title="Primary" hint="--primary · Arc's accent">
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
           {[
-            { name: "--primary", note: "primary button, logo mark (gray-12)" },
+            { name: "--primary", note: "the one primary button per view" },
             { name: "--primary-hover", note: "primary button hover" },
             { name: "--primary-foreground", note: "text on primary" },
           ].map((token) => (
@@ -167,9 +172,8 @@ export function ColorSection() {
           <Badge variant="success">Synced</Badge>
           <Badge variant="warning">Token expires soon</Badge>
           <Badge variant="destructive">Revoked</Badge>
-          <Badge variant="outline">via MCP</Badge>
-          <Badge variant="secondary">12</Badge>
-          <Badge variant="outline">Draft</Badge>
+          <Badge>via MCP</Badge>
+          <Badge>12</Badge>
         </Specimen>
       </SubSection>
     </Section>
@@ -185,35 +189,35 @@ const TYPE_SCALE: ReadonlyArray<{
 }> = [
   {
     token: "text-4xl",
-    px: "44/48",
+    px: "32/36",
     use: "landing display",
-    className: "font-display text-4xl font-semibold tracking-[-0.03em]",
-    sample: "Leave Linear",
+    className: "text-4xl font-medium tracking-[-0.03em]",
+    sample: "A tracker your agents can use",
   },
   {
     token: "text-3xl",
-    px: "32/38",
-    use: "display",
-    className: "font-display text-3xl font-semibold tracking-[-0.025em]",
-    sample: "Agents work your issues",
-  },
-  {
-    token: "text-2xl",
     px: "24/32",
     use: "issue title",
-    className: "font-display text-2xl font-semibold tracking-[-0.02em]",
+    className: "text-3xl font-medium tracking-[-0.02em]",
     sample: "Sign-up guard rejects stale invites",
   },
   {
+    token: "text-2xl",
+    px: "20/26",
+    use: "page title in the page",
+    className: "text-2xl font-medium tracking-[-0.015em]",
+    sample: "Northwind",
+  },
+  {
     token: "text-xl",
-    px: "20/28",
-    use: "page title",
-    className: "font-display text-xl font-semibold tracking-[-0.015em]",
+    px: "18/24",
+    use: "page title in the header",
+    className: "text-xl font-medium tracking-[-0.015em]",
     sample: "My issues",
   },
   {
     token: "text-lg",
-    px: "16/24",
+    px: "15/22",
     use: "section title",
     className: "text-lg font-medium",
     sample: "Sub-issues",
@@ -254,7 +258,7 @@ export function TypeSection() {
     <Section
       id="type"
       title="Typography"
-      description="Geist for display, Inter for the UI, Geist Mono for keys, timestamps, shortcuts and code (Q5 ★). 13px is the UI default and 12px is metadata. Two weights do most of the work: 400 and 500, with 600 for display."
+      description="Inter for everything, Geist for the wordmark and Geist Mono for code and tokens. 13px is the UI default and 12px is metadata. Two weights only: 400 and 500. Issue keys, counts and dates are tabular figures, not mono."
     >
       <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
         {[
@@ -262,7 +266,7 @@ export function TypeSection() {
             label: "Display",
             token: "--font-display",
             family: "Geist",
-            className: "font-display text-2xl font-semibold tracking-[-0.02em]",
+            className: "font-display text-2xl font-medium tracking-[-0.02em]",
             sample: "Ship the next issue",
           },
           {
@@ -277,10 +281,10 @@ export function TypeSection() {
             token: "--font-mono",
             family: "Geist Mono",
             className: "font-mono text-2xl tracking-tight",
-            sample: `${brand.defaultKey}-42 14:03`,
+            sample: `${brand.tokenPrefix}x7Kq`,
           },
         ].map((face) => (
-          <div key={face.label} className="border-border flex flex-col gap-3 rounded-lg border p-4">
+          <div key={face.label} className="border-border flex flex-col gap-3 rounded-lg border p-5">
             <div className="flex items-baseline justify-between">
               <span className="text-foreground text-xs font-medium">{face.label}</span>
               <TokenName>{face.token}</TokenName>
@@ -299,7 +303,7 @@ export function TypeSection() {
               className="grid grid-cols-[6.5rem_4rem_1fr] items-center gap-3 px-3 py-2.5 sm:grid-cols-[6.5rem_4rem_8rem_1fr]"
             >
               <TokenName className="text-foreground text-xs">{row.token}</TokenName>
-              <span className="text-2xs text-muted-foreground tabular font-mono">{row.px}</span>
+              <span className="text-2xs text-muted-foreground tabular">{row.px}</span>
               <span className="text-muted-foreground hidden text-xs sm:block">{row.use}</span>
               <span className={cn("text-foreground min-w-0 truncate", row.className)}>
                 {row.sample}
@@ -309,16 +313,12 @@ export function TypeSection() {
         </div>
       </SubSection>
 
-      <SubSection title="Mono in context" hint="keys, timestamps, metadata">
+      <SubSection title="Figures and code" hint="tabular for numbers, mono for code">
         <Specimen className="text-muted-foreground gap-x-6 gap-y-2 text-xs">
-          <span className="text-foreground font-mono">{brand.defaultKey}-128</span>
-          <span className="tabular font-mono">2026-10-26 14:03</span>
+          <span className="tabular">{brand.defaultKey}-128</span>
+          <span className="tabular">Oct 26, 14:03</span>
+          <span className="tabular">25 issues</span>
           <span className="font-mono">{brand.tokenPrefix}x7Kq••••</span>
-          <span className="tabular font-mono">0.42s</span>
-          <span>
-            Created by <span className="text-foreground">Kris</span>{" "}
-            <span className="tabular font-mono">3m</span> ago
-          </span>
         </Specimen>
       </SubSection>
     </Section>
@@ -330,23 +330,22 @@ export function LayoutSection() {
     <Section
       id="layout"
       title="Shape and density"
-      description="Small concentric radii, hairline borders and surface steps do the separating. Shadows only appear on overlays. Rows are 32px and controls 28px, so a laptop screen shows a full sprint without scrolling."
+      description="Soft concentric radii, hairlines and surface steps do the separating. Shadows only appear on overlays. Rows are 40px and controls 32px."
     >
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-2">
         <SubSection title="Radii" hint="--radius-*">
           <Specimen className="items-end gap-4">
             {[
-              ["xs", "3"],
-              ["sm", "4"],
-              ["md", "5"],
-              ["lg", "6"],
-              ["xl", "8"],
-              ["2xl", "12"],
+              ["xs", "6"],
+              ["sm", "10"],
+              ["md", "14"],
+              ["xl", "20"],
+              ["2xl", "24"],
             ].map(([name, px]) => (
               <div key={name} className="flex flex-col items-center gap-1.5">
                 <span
                   className="border-border-strong bg-muted size-10 border"
-                  style={{ borderRadius: `var(--radius-${name})` }}
+                  style={{ borderRadius: `${px}px` }}
                 />
                 <span className="text-2xs text-muted-foreground font-mono">
                   {name} · {px}
@@ -372,10 +371,11 @@ export function LayoutSection() {
       <SubSection title="Density" hint="--row-height, --control-height*, --menu-item-height">
         <div className="divide-border border-border flex flex-col divide-y rounded-lg border">
           {[
-            { token: "--row-height", px: 32, use: "list rows" },
-            { token: "--control-height-lg", px: 32, use: "primary actions in dialogs, sign-in" },
-            { token: "--control-height", px: 28, use: "buttons, inputs, menu rows, sidebar items" },
-            { token: "--control-height-sm", px: 24, use: "inline property pickers, toolbars" },
+            { token: "--row-height", px: 40, use: "list rows" },
+            { token: "--control-height-large", px: 38, use: "forms, dialogs' primary actions" },
+            { token: "--control-height", px: 32, use: "buttons, inputs, sidebar rows" },
+            { token: "--menu-item-height", px: 30, use: "menu rows" },
+            { token: "--control-height-small", px: 28, use: "inline property pickers, toolbars" },
           ].map((row) => (
             <div key={row.token} className="flex items-center gap-4 px-3 py-2">
               <span
@@ -384,7 +384,7 @@ export function LayoutSection() {
                 aria-hidden
               />
               <TokenName className="text-foreground w-40 text-xs">{row.token}</TokenName>
-              <span className="text-2xs text-muted-foreground tabular font-mono">{row.px}px</span>
+              <span className="text-2xs text-muted-foreground tabular">{row.px}px</span>
               <span className="text-muted-foreground hidden text-xs sm:block">{row.use}</span>
             </div>
           ))}

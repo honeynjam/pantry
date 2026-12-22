@@ -18,7 +18,7 @@ account. The Mac app in `apps/desktop` also needs Rust and isn't part of the def
 | ------------------------- | --------------------------------------------------------------------------------------- |
 | `packages/backend/convex` | Convex schema and functions, Better Auth. All business logic lives here                 |
 | `packages/app`            | The React screens, shared by the web app and the Mac app. Client-only                   |
-| `packages/ui`             | Design system: tokens, theme, shadcn/ui on Base UI, motion, Markdown editor             |
+| `packages/ui`             | Design system: Arc UI's look on Base UI, tokens, motion, editor                         |
 | `packages/mcp`            | MCP tool definitions (M4)                                                               |
 | `apps/web`                | The Next.js app on Vercel: `packages/app` plus `/api/auth` and `/api/instance`          |
 | `apps/desktop`            | The Tauri v2 Mac app (M5)                                                               |

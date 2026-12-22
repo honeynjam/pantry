@@ -70,7 +70,7 @@ import { AppShell } from "../shell/app-shell";
 import { projectColor } from "../shell/space-color";
 import { NotMemberScreen } from "./not-member";
 import { SpaceIssues, useIssueFamily, type BoardProps } from "./space";
-import { SpaceNotFound, SpaceTitle } from "./space-chrome";
+import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 
 /** A space's board (spec §4): a column per status, drag to move; optional project swimlanes. */
 export function BoardPage({ spaceKey }: { spaceKey: string }) {
@@ -80,7 +80,10 @@ export function BoardPage({ spaceKey }: { spaceKey: string }) {
         state.kind === "not-member" ? (
           <NotMemberScreen />
         ) : (
-          <AppShell title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} view="board" />}>
+          <AppShell
+            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
+            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="board" />}
+          >
             {(data) => {
               const space = data.spaces.find((row) => row.key === spaceKey);
               if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
@@ -147,6 +150,9 @@ const KEYBOARD_SENSOR = {
     end: [KeyboardCode.Space, KeyboardCode.Enter],
   },
 };
+
+/** Every column, its header and its lanes. */
+const COLUMN_WIDTH = "w-[min(19rem,calc(100vw-3rem))]";
 
 /** Hidden and shown columns, per space, saved on this device (board-columns.ts). */
 function useColumns(
@@ -464,10 +470,10 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
         {groupBy === "project" ? (
           <div
             ref={container}
-            className="min-h-0 flex-1 overflow-auto overscroll-x-contain px-4 pb-3"
+            className="px-page min-h-0 flex-1 overflow-auto overscroll-x-contain pb-6"
           >
             {/* Status headers once, above every lane. */}
-            <div className="bg-background sticky top-0 z-20 flex w-max items-start gap-4 pt-2 pb-1">
+            <div className="bg-page sticky top-0 z-20 flex w-max items-start gap-4 pb-1">
               {shown.map((status) => (
                 <ColumnHeader
                   key={status._id}
@@ -475,7 +481,7 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
                   count={counts.get(status._id) ?? 0}
                   onNewIssue={() => newIssue({ statusId: status._id })}
                   onHide={() => choose(status._id, "hidden")}
-                  className="w-72"
+                  className={COLUMN_WIDTH}
                 />
               ))}
               {hiddenRail}
@@ -487,8 +493,8 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
                 0,
               );
               return (
-                <section key={lane.id} aria-label={name} className="mt-3">
-                  <div className="group/lane sticky left-0 flex h-8 w-fit items-center gap-2 px-1">
+                <section key={lane.id} aria-label={name} className="mt-2">
+                  <div className="group/lane sticky left-0 flex h-9 w-fit items-center gap-2 px-2.5">
                     {lane.project ? (
                       <span
                         className="size-2.5 rounded-[3px]"
@@ -498,10 +504,8 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
                     ) : (
                       <LayersIcon className="text-muted-foreground size-3.5" aria-hidden />
                     )}
-                    <h2 className="text-foreground font-sans text-sm font-medium tracking-normal">
-                      {name}
-                    </h2>
-                    <span className="text-muted-foreground tabular font-mono text-xs">{count}</span>
+                    <h2 className="text-foreground text-sm tracking-normal">{name}</h2>
+                    <span className="text-muted-foreground tabular text-sm">{count}</span>
                     <Button
                       variant="ghost"
                       size="icon-xs"
@@ -546,7 +550,7 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
         ) : (
           <div
             ref={container}
-            className="flex min-h-0 flex-1 gap-4 overflow-x-auto overscroll-x-contain px-4 pt-2 pb-3"
+            className="px-page flex min-h-0 flex-1 gap-4 overflow-x-auto overscroll-x-contain pb-6"
           >
             {shown.map((status) => (
               <Column
@@ -577,7 +581,7 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
                 // The rest of the selection: edges of a stack under the lifted card.
                 <span
                   aria-hidden
-                  className="border-border bg-popover dark:bg-gray-2 absolute inset-x-1.5 -bottom-1.5 h-full rounded-md border"
+                  className="border-border bg-tile absolute inset-x-2 -bottom-1.5 h-full rounded-[12px] border"
                 />
               )}
               <CardBody
@@ -588,7 +592,7 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
                 lifted
               />
               {moving.size > 1 && (
-                <span className="bg-primary text-primary-foreground tabular absolute -top-2 -right-2 rounded-full px-1.5 font-mono text-xs leading-5">
+                <span className="bg-primary text-primary-foreground tabular absolute -top-2 -right-2 min-w-5 rounded-full px-1.5 text-center text-xs leading-5 font-medium">
                   {moving.size}
                 </span>
               )}
@@ -602,8 +606,8 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
 }
 
 /**
- * A column's header, Linear-style: one quiet line (status glyph, name, muted count). "+" and "…"
- * (hide the column) appear on hover, on keyboard focus, or while the menu is open.
+ * A column's header, on the page above its lane: status glyph, name, muted count and "+". "…" (hide the
+ * column) appears on hover, on keyboard focus, or while the menu is open.
  */
 function ColumnHeader({
   status,
@@ -621,30 +625,20 @@ function ColumnHeader({
   const reveal =
     "opacity-0 group-hover/header:opacity-100 focus-visible:opacity-100 aria-expanded:opacity-100 transition-opacity duration-(--duration-instant)";
   return (
-    <div className={cn("group/header flex h-9 shrink-0 items-center gap-2 px-1", className)}>
+    <div
+      className={cn("group/header flex h-10 shrink-0 items-center gap-2 pr-1.5 pl-3.5", className)}
+    >
       <StatusGlyph category={status.category} color={statusColor(status)} />
-      <h2 className="text-foreground truncate font-sans text-sm font-medium tracking-normal">
-        {status.name}
-      </h2>
+      <h2 className="text-foreground truncate text-sm tracking-normal">{status.name}</h2>
       <span className="text-muted-foreground tabular text-sm">{count}</span>
       <span className="ml-auto flex items-center gap-0.5">
-        <Button
-          variant="ghost"
-          size="icon-xs"
-          className={cn("text-muted-foreground", reveal)}
-          aria-label={`New issue in ${status.name}`}
-          title="New issue"
-          onClick={onNewIssue}
-        >
-          <PlusIcon />
-        </Button>
         {onHide && (
           <DropdownMenu>
             <DropdownMenuTrigger
               render={
                 <Button
                   variant="ghost"
-                  size="icon-xs"
+                  size="icon-sm"
                   className={cn("text-muted-foreground", reveal)}
                   aria-label={`${status.name} column actions`}
                 />
@@ -664,6 +658,16 @@ function ColumnHeader({
             </DropdownMenuContent>
           </DropdownMenu>
         )}
+        <Button
+          variant="ghost"
+          size="icon-sm"
+          className="text-muted-foreground"
+          aria-label={`New issue in ${status.name}`}
+          title="New issue"
+          onClick={onNewIssue}
+        >
+          <PlusIcon />
+        </Button>
       </span>
     </div>
   );
@@ -701,14 +705,10 @@ function Column({
   const others = issues.filter((issue) => !moving.has(issue._id));
   const indicatorBefore = indicator !== null ? (others[indicator]?._id ?? "end") : null;
   return (
-    // No box around the column: the cards are the surface. A drag over it tints it faintly.
+    // A muted lane under the header holds the cards. A drag over it tints it blue.
     <section
       aria-label={laneName ? `${laneName}, ${status.name}` : status.name}
-      className={cn(
-        "group/column -mx-1 flex w-72 shrink-0 flex-col rounded-lg px-1 transition-colors duration-(--duration-instant)",
-        header && "max-h-full",
-        isOver && "bg-gray-2 dark:bg-gray-2",
-      )}
+      className={cn("group/column flex shrink-0 flex-col", COLUMN_WIDTH, header && "h-full")}
     >
       {header && (
         <ColumnHeader
@@ -721,8 +721,9 @@ function Column({
       <div
         ref={setNodeRef}
         className={cn(
-          "flex flex-col gap-1.5 pb-2",
-          header ? "min-h-24 flex-1 overflow-y-auto" : "min-h-14 pt-1",
+          "no-scrollbar bg-lane flex flex-1 flex-col gap-2 rounded-[22px] p-2.5 transition-colors duration-(--duration-fast)",
+          header ? "min-h-24 overflow-y-auto" : "min-h-14",
+          isOver && "bg-[color-mix(in_oklab,var(--accent)_7%,var(--lane))]",
         )}
       >
         {issues.map((issue) => (
@@ -736,17 +737,15 @@ function Column({
             <DropIndicator />
           </div>
         )}
-        {issues.length === 0 && (
-          <button
-            type="button"
-            onClick={onNewIssue}
-            // Quiet until you point at the empty column (or tab to it).
-            className="text-muted-foreground hover:bg-gray-2 flex h-8 cursor-default items-center justify-center gap-1.5 rounded-md text-xs opacity-0 transition-[opacity,background-color] duration-(--duration-instant) group-hover/column:opacity-100 focus-visible:opacity-100"
-          >
-            <PlusIcon className="size-3.5" aria-hidden />
-            New issue
-          </button>
-        )}
+        <Button
+          variant="ghost"
+          onClick={onNewIssue}
+          tabIndex={issues.length > 0 ? -1 : undefined}
+          className="text-muted-foreground w-full justify-start rounded-[12px]"
+        >
+          <PlusIcon />
+          New issue
+        </Button>
       </div>
     </section>
   );
@@ -757,7 +756,7 @@ function DropIndicator() {
   return (
     <div
       aria-hidden
-      className="bg-foreground pointer-events-none absolute inset-x-0 -top-1 z-10 h-0.5 rounded-full"
+      className="bg-brand pointer-events-none absolute inset-x-1 -top-[5px] z-10 h-0.5 rounded-full"
     />
   );
 }
@@ -780,8 +779,11 @@ function HiddenColumns({
   onShow: (statusId: Id<"statuses">) => void;
 }) {
   return (
-    <section aria-label="Hidden columns" className="flex w-56 shrink-0 flex-col gap-0.5 self-start">
-      <h2 className="text-muted-foreground flex h-9 items-center px-2 font-sans text-sm font-medium tracking-normal">
+    <section
+      aria-label="Hidden columns"
+      className="pr-page flex w-56 shrink-0 flex-col gap-0.5 self-start"
+    >
+      <h2 className="text-muted-foreground flex h-10 items-center px-2.5 text-xs tracking-normal">
         Hidden columns
       </h2>
       {statuses.map((status) => (
@@ -823,9 +825,9 @@ function HiddenColumn({
       title={`Show ${status.name}`}
       aria-label={`${status.name}, ${count} ${count === 1 ? "issue" : "issues"}. Show column`}
       className={cn(
-        "text-muted-foreground hover:bg-gray-2 hover:text-foreground flex h-8 cursor-default items-center gap-2 rounded-md border border-transparent px-2 text-sm transition-colors duration-(--duration-instant)",
+        "text-text-secondary hover:bg-accent hover:text-foreground flex h-8 cursor-default items-center gap-2 rounded-sm border border-transparent px-2.5 text-sm transition-colors duration-(--duration-instant)",
         dragging && "border-border border-dashed",
-        over && "bg-gray-3 text-foreground border-border-strong",
+        over && "bg-selected text-link border-brand",
       )}
     >
       <StatusGlyph category={status.category} color={statusColor(status)} />
@@ -882,14 +884,14 @@ const Card = memo(function Card({
       data-cursor={isCursor || undefined}
       data-selected={isSelected || undefined}
       className={cn(
-        "group/card rounded-md select-none",
+        "group/card rounded-[12px] select-none",
         // Off-screen cards skip layout and paint, so long columns stay fast.
-        "[contain-intrinsic-size:auto_4.75rem] [content-visibility:auto]",
+        "[contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]",
         // The cursor's ring follows J/K and Tab: shown for keyboard focus, or for the cursor while
         // focus is elsewhere (a picker), never for a mouse click.
         "outline-ring outline-offset-1 outline-solid focus-visible:outline-2",
         isCursor ? "not-focus:outline-2 focus:not-focus-visible:outline-0" : "outline-0",
-        placeholder && "border-border-strong rounded-md border border-dashed",
+        placeholder && "border-border-strong rounded-[12px] border border-dashed",
       )}
       {...draggable.attributes}
       {...listeners}
@@ -937,7 +939,7 @@ const Card = memo(function Card({
             // A drop ends with a click on whatever is under the pointer: don't open it.
             if (Date.now() - justDropped.current < 250) event.preventDefault();
           }}
-          className="absolute inset-0 rounded-md"
+          className="absolute inset-0 rounded-[12px]"
         />
       </CardBody>
     </motion.div>
@@ -945,11 +947,10 @@ const Card = memo(function Card({
 });
 
 /**
- * A card, like Linear's: a flat surface one step off the board (white with a hairline in light, a
- * hair lighter than the board in dark) and a fixed rhythm: key and assignee, the title (two lines
- * at most), then one line of metadata. Nothing on that line is boxed: priority is a bare glyph,
- * the due date and project are glyph + text, labels are small hairline pills. What doesn't fit is
- * counted ("+2") or truncated, never wrapped.
+ * A card, like Arc's board: a flat surface with a hairline on the muted lane, and a fixed rhythm: key and
+ * assignee, the title (two lines at most), then one line of metadata: priority, labels and project on the
+ * left, sub-issues and the due date on the right. What doesn't fit is counted ("+2") or truncated, never
+ * wrapped.
  */
 function CardBody({
   issue,
@@ -977,61 +978,72 @@ function CardBody({
   const labels = issue.labelIds.map(lookups.label).filter((label) => label !== undefined);
   const project = lookups.project(issue.projectId);
   const overdue = issue.dueDate !== undefined && issue.dueDate < today();
-  // Room on the line: two labels when it's otherwise short, one when it carries a project and a date.
-  const shownLabels = labels.slice(0, project && issue.dueDate ? 1 : 2);
+  // Room on the line: two labels when it's otherwise short, one beside a date or sub-issue progress.
+  const shownLabels = labels.slice(0, issue.dueDate || (subIssues?.length ?? 0) > 0 ? 1 : 2);
   const moreLabels = labels.length - shownLabels.length;
   const meta =
     issue.priority !== 0 ||
-    project !== undefined ||
     labels.length > 0 ||
     issue.dueDate !== undefined ||
     (subIssues?.length ?? 0) > 0;
   return (
     <div
       className={cn(
-        "relative flex cursor-default flex-col gap-1 rounded-md border px-2.5 pt-2 pb-2",
-        "border-border/70 bg-popover dark:bg-gray-2 dark:border-border/60",
+        "relative flex cursor-default flex-col rounded-[12px] border px-3.5 pt-2.5 pb-3",
+        "border-border bg-tile",
         "transition-colors duration-(--duration-instant)",
-        // Hover and right-click (its menu is open; set on the wrapper, no re-render): a shade up.
-        "hover:border-border-strong dark:hover:bg-gray-3",
-        "[[data-menu-open]_&]:border-border-strong dark:[[data-menu-open]_&]:bg-gray-3",
-        selected && "bg-gray-3 dark:bg-gray-4",
-        lifted && "border-border-strong shadow-overlay",
+        // Hover and right-click (its menu is open; set on the wrapper, no re-render): a firmer edge.
+        "hover:border-border-strong",
+        "[[data-menu-open]_&]:border-border-strong",
+        selected &&
+          "border-[color-mix(in_oklab,var(--accent)_40%,var(--border))] bg-[color-mix(in_oklab,var(--accent)_6%,var(--tile))]",
+        lifted &&
+          "border-[color-mix(in_oklab,var(--accent)_40%,var(--border))] shadow-(--shadow-floating)",
         className,
       )}
     >
       {children}
-      <div className="flex h-4 items-center gap-1.5">
+      <div className="flex h-6 items-center gap-1.5">
         {select}
         <IssueKey value={issue.key} />
         {parentKey && (
           <span
-            className="text-faint-foreground flex min-w-0 items-center gap-0.5 text-xs"
+            className="text-muted-foreground flex min-w-0 items-center gap-0.5 text-xs"
             title={`Sub-issue of ${parentKey}`}
           >
             <CornerDownRightIcon className="size-3 shrink-0" aria-hidden />
-            <span className="truncate font-mono tracking-tight">{parentKey}</span>
+            <span className="tabular truncate">{parentKey}</span>
           </span>
         )}
-        <span className="ml-auto flex">
-          {assignee ? (
-            <PersonAvatar
-              person={{ name: assignee.displayName, avatarUrl: assignee.avatarUrl }}
-              size="xs"
+        {project && (
+          <span
+            className="text-muted-foreground flex min-w-0 items-center gap-1.5 text-xs before:content-['·']"
+            title={`Project: ${project.name}`}
+          >
+            <span
+              aria-hidden
+              className="size-2 shrink-0 rounded-[2px]"
+              style={{ background: projectColor(project) }}
             />
+            <span className="truncate">{project.name}</span>
+          </span>
+        )}
+        <span className="ml-auto flex shrink-0">
+          {assignee ? (
+            <PersonAvatar person={{ name: assignee.displayName, avatarUrl: assignee.avatarUrl }} />
           ) : (
             <span
-              className="border-gray-8 block size-4 rounded-full border border-dashed"
+              className="border-border-strong block size-6 rounded-full border border-dashed"
               aria-label="Unassigned"
             />
           )}
         </span>
       </div>
-      <span className="text-foreground line-clamp-2 text-sm leading-5 font-medium">
+      <span className="text-foreground mt-1 line-clamp-2 text-sm leading-5 font-medium text-pretty">
         {issue.title}
       </span>
       {meta && (
-        <div className="text-muted-foreground mt-0.5 flex h-5 min-w-0 items-center gap-2 overflow-hidden text-xs whitespace-nowrap">
+        <div className="text-muted-foreground mt-2.5 flex h-[1.375rem] min-w-0 items-center gap-2 overflow-hidden text-xs whitespace-nowrap">
           {issue.priority !== 0 && (
             <PriorityGlyph
               priority={issue.priority}
@@ -1040,43 +1052,15 @@ function CardBody({
               className="shrink-0"
             />
           )}
-          {subIssues && subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
-          {issue.dueDate && (
-            <span
-              className={cn(
-                "tabular flex shrink-0 items-center gap-1",
-                overdue && "text-destructive",
-              )}
-              title={
-                overdue ? `Overdue: ${formatDay(issue.dueDate)}` : `Due ${formatDay(issue.dueDate)}`
-              }
-            >
-              <CalendarIcon className="size-3" aria-hidden />
-              {formatDay(issue.dueDate)}
-            </span>
-          )}
-          {project && (
-            <span
-              className="flex min-w-0 shrink items-center gap-1.5"
-              title={`Project: ${project.name}`}
-            >
-              <span
-                aria-hidden
-                className="size-2 shrink-0 rounded-[2px]"
-                style={{ background: projectColor(project) }}
-              />
-              <span className="max-w-24 truncate">{project.name}</span>
-            </span>
-          )}
           {shownLabels.map((label) => (
             <span
               key={label._id}
-              className="border-border flex h-4.5 min-w-0 shrink items-center gap-1 rounded-full border pr-1.5 pl-1"
+              className="border-border text-text-secondary flex h-[1.375rem] min-w-0 shrink items-center gap-1.5 rounded-full border bg-[color-mix(in_oklab,var(--foreground)_4%,var(--tile))] px-2 font-medium"
               title={label.name}
             >
               <span
                 aria-hidden
-                className="size-1.5 shrink-0 rounded-full"
+                className="size-2 shrink-0 rounded-full"
                 style={{ background: resolveLabelColor(label.color) }}
               />
               <span className="truncate">{label.name}</span>
@@ -1093,6 +1077,25 @@ function CardBody({
               +{moreLabels}
             </span>
           )}
+          <span className="ml-auto flex shrink-0 items-center gap-2.5">
+            {subIssues && subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
+            {issue.dueDate && (
+              <span
+                className={cn(
+                  "tabular flex shrink-0 items-center gap-1.5",
+                  overdue && "text-destructive",
+                )}
+                title={
+                  overdue
+                    ? `Overdue: ${formatDay(issue.dueDate)}`
+                    : `Due ${formatDay(issue.dueDate)}`
+                }
+              >
+                <CalendarIcon className="size-3.5" aria-hidden />
+                {formatDay(issue.dueDate)}
+              </span>
+            )}
+          </span>
         </div>
       )}
     </div>

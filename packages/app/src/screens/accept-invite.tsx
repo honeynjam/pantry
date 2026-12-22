@@ -36,7 +36,7 @@ export function AcceptInvite({ token }: { token: string }) {
   if (!error) {
     return (
       <AuthLayout title="Joining the workspace…">
-        <p className="text-muted-foreground text-center text-sm" aria-busy="true">
+        <p className="text-text-secondary text-sm" aria-busy="true">
           Setting up your access. One moment.
         </p>
       </AuthLayout>

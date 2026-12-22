@@ -14,10 +14,18 @@ import { Kbd } from "@pantry/ui/components/kbd";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { PRIORITIES, PRIORITY_LABEL, resolveLabelColor } from "@pantry/ui/lib/issue-meta";
-import { focusRing } from "@pantry/ui/lib/styles";
 import { cn } from "@pantry/ui/lib/utils";
 import type { Project } from "@pantry/backend/model";
-import { ChevronDownIcon, LayersIcon, SearchIcon, UserRoundIcon, XIcon } from "lucide-react";
+import {
+  CircleDashedIcon,
+  CircleUserRoundIcon,
+  LayersIcon,
+  SearchIcon,
+  SignalHighIcon,
+  TagIcon,
+  UserRoundIcon,
+  XIcon,
+} from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { useNavigation } from "../navigation";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
@@ -83,25 +91,15 @@ export function useIssueFilters() {
   return { filters, setFilters, setTitle: setDraft };
 }
 
-/**
- * The filter bar above the list and board: a title filter (`/`) and one menu per facet. Active
- * facets read as chips ("Priority: Urgent") with their own clear button.
- */
-export function FilterBar({
-  filters,
-  setFilters,
-  setTitle,
-  lookups,
-  facets = ["status", "assignee", "label", "priority"],
-  projects = [],
+/** The title filter (`/` focuses it): the search field at the right of the toolbar. */
+export function TitleFilter({
+  value,
+  onChange,
+  className,
 }: {
-  filters: Filters;
-  setFilters: (filters: Filters) => void;
-  setTitle: (text: string) => void;
-  lookups: Lookups;
-  facets?: FilterFacet[];
-  /** The space's projects, for the project facet. */
-  projects?: Project[];
+  value: string;
+  onChange: (text: string) => void;
+  className?: string;
 }) {
   const input = useRef<HTMLInputElement>(null);
   useShortcutScope("list");
@@ -109,60 +107,85 @@ export function FilterBar({
     input.current?.focus();
     input.current?.select();
   });
+  return (
+    <label
+      className={cn(
+        "border-border bg-surface text-muted-foreground h-control hover:border-border-strong focus-within:border-brand! flex w-52 min-w-0 items-center gap-2 rounded-[13px] border pr-1.5 pl-2.5 text-sm transition-[border-color] duration-(--duration-fast)",
+        className,
+      )}
+    >
+      <SearchIcon className="size-4 shrink-0" aria-hidden />
+      <input
+        ref={input}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") {
+            event.preventDefault();
+            // Esc clears the text first, then leaves the field (back to J/K).
+            if (value) onChange("");
+            else event.currentTarget.blur();
+          } else if (event.key === "Enter") {
+            event.currentTarget.blur();
+          }
+        }}
+        placeholder="Filter by title"
+        aria-label="Filter by title"
+        aria-keyshortcuts="/"
+        className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent text-(length:--text-field) outline-none"
+      />
+      {value ? (
+        <button
+          type="button"
+          aria-label="Clear the title filter"
+          onClick={() => onChange("")}
+          className="hover:bg-accent hover:text-foreground flex size-5 items-center justify-center rounded-xs"
+        >
+          <XIcon className="size-3.5" />
+        </button>
+      ) : (
+        <Kbd aria-hidden className="mr-0.5">
+          /
+        </Kbd>
+      )}
+    </label>
+  );
+}
+
+/**
+ * The filters above the list and board: one outlined menu per facet. A facet in use turns blue, says what it
+ * holds ("Priority: Urgent") and gets its own clear button.
+ */
+export function FilterBar({
+  filters,
+  setFilters,
+  lookups,
+  facets = ["status", "assignee", "label", "priority"],
+  projects = [],
+}: {
+  filters: Filters;
+  setFilters: (filters: Filters) => void;
+  lookups: Lookups;
+  facets?: FilterFacet[];
+  /** The space's projects, for the project facet. */
+  projects?: Project[];
+}) {
   const { data } = lookups;
   const toggle = <F extends FilterFacet>(facet: F, value: Filters[F][number]) =>
     setFilters(toggleValue(filters, facet, value));
   const clearFacet = (facet: FilterFacet) => setFilters({ ...filters, [facet]: [] });
 
   return (
-    <div className="flex min-w-0 flex-wrap items-center gap-1" role="group" aria-label="Filters">
-      <label
-        className={cn(
-          "h-control-sm flex w-44 items-center gap-1.5 rounded-sm px-2 text-xs transition-colors duration-(--duration-instant)",
-          "text-muted-foreground hover:bg-accent focus-within:bg-accent",
-          filters.q.trim() && "bg-accent text-foreground",
-        )}
-      >
-        <SearchIcon className="size-3.5 shrink-0" aria-hidden />
-        <input
-          ref={input}
-          value={filters.q}
-          onChange={(event) => setTitle(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") {
-              event.preventDefault();
-              // Esc clears the text first, then leaves the field (back to J/K).
-              if (filters.q) setTitle("");
-              else event.currentTarget.blur();
-            } else if (event.key === "Enter") {
-              event.currentTarget.blur();
-            }
-          }}
-          placeholder="Filter by title"
-          aria-label="Filter by title"
-          aria-keyshortcuts="/"
-          className="text-foreground placeholder:text-muted-foreground min-w-0 flex-1 bg-transparent outline-none"
-        />
-        {filters.q ? (
-          <button
-            type="button"
-            aria-label="Clear the title filter"
-            onClick={() => setTitle("")}
-            className={cn(
-              "hover:text-foreground flex size-4 items-center justify-center rounded-sm",
-              focusRing,
-            )}
-          >
-            <XIcon className="size-3" />
-          </button>
-        ) : (
-          <Kbd aria-hidden>/</Kbd>
-        )}
-      </label>
-
+    <div
+      role="group"
+      aria-label="Filters"
+      // Phones: one row that scrolls sideways, so filters never push the list off the screen.
+      className="no-scrollbar max-md:px-page flex min-w-0 items-center gap-1.5 max-md:-mx-(--page-gutter) max-md:w-[calc(100%+2*var(--page-gutter))] max-md:shrink-0 max-md:overflow-x-auto md:flex-wrap"
+    >
       {facets.includes("status") && (
         <Facet
           label="Status"
+          icon={<CircleDashedIcon />}
           active={filters.status.length}
           summary={summary(
             filters.status.map(
@@ -188,6 +211,7 @@ export function FilterBar({
       {facets.includes("assignee") && (
         <Facet
           label="Assignee"
+          icon={<CircleUserRoundIcon />}
           active={filters.assignee.length}
           summary={summary(
             filters.assignee.map((value) =>
@@ -243,6 +267,7 @@ export function FilterBar({
       {facets.includes("label") && (
         <Facet
           label="Label"
+          icon={<TagIcon />}
           active={filters.label.length}
           summary={summary(
             filters.label.map((value) => data.labels.find((row) => slug(row.name) === value)?.name),
@@ -250,7 +275,7 @@ export function FilterBar({
           onClear={() => clearFacet("label")}
         >
           {data.labels.length === 0 && (
-            <div className="text-muted-foreground px-2 py-1.5 text-sm">No labels yet.</div>
+            <div className="text-muted-foreground px-2.5 py-1.5 text-sm">No labels yet.</div>
           )}
           {[...data.labels]
             .sort((a, b) => a.name.localeCompare(b.name))
@@ -275,6 +300,7 @@ export function FilterBar({
       {facets.includes("priority") && (
         <Facet
           label="Priority"
+          icon={<SignalHighIcon />}
           active={filters.priority.length}
           summary={summary(filters.priority.map((priority) => PRIORITY_LABEL[priority]))}
           onClear={() => clearFacet("priority")}
@@ -297,6 +323,7 @@ export function FilterBar({
       {facets.includes("project") && (
         <Facet
           label="Project"
+          icon={<LayersIcon />}
           active={filters.project.length}
           summary={summary(
             filters.project.map((value) =>
@@ -337,13 +364,8 @@ export function FilterBar({
       )}
 
       {hasFilters(filters) && (
-        <Button
-          size="sm"
-          variant="ghost"
-          className="text-muted-foreground"
-          onClick={() => setFilters(EMPTY_FILTERS)}
-        >
-          Clear filters
+        <Button variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
+          Clear
         </Button>
       )}
     </div>
@@ -359,12 +381,14 @@ function summary(names: Array<string | undefined>): string {
 
 function Facet({
   label,
+  icon,
   active,
   summary: text,
   onClear,
   children,
 }: {
   label: string;
+  icon: ReactNode;
   active: number;
   summary: string;
   onClear: () => void;
@@ -374,17 +398,19 @@ function Facet({
   return (
     <span
       className={cn(
-        "h-control-sm flex items-center rounded-sm",
-        on && "border-border bg-background border",
+        "h-control flex shrink-0 items-center overflow-hidden rounded-[13px] border transition-colors duration-(--duration-fast)",
+        on
+          ? "bg-selected border-[color-mix(in_oklab,var(--accent)_36%,var(--border))]"
+          : "border-border bg-surface",
       )}
     >
       <DropdownMenu>
         <DropdownMenuTrigger
           className={cn(
-            "flex h-full max-w-56 cursor-default items-center gap-1 rounded-sm px-2 text-xs transition-colors duration-(--duration-instant) outline-none",
-            "hover:bg-accent aria-expanded:bg-accent",
-            on ? "text-foreground" : "text-muted-foreground",
-            focusRing,
+            "flex h-full max-w-64 cursor-default items-center gap-2 rounded-[12px]! px-2.5 text-sm font-medium transition-colors duration-(--duration-instant)",
+            "hover:bg-accent aria-expanded:bg-accent focus-visible:-outline-offset-2",
+            "[&>svg]:size-4 [&>svg]:shrink-0",
+            on ? "text-link pr-1.5" : "text-foreground [&>svg]:text-text-secondary",
           )}
           aria-label={
             on
@@ -392,18 +418,10 @@ function Facet({
               : `Filter by ${label.toLowerCase()}`
           }
         >
-          {on ? (
-            <span className="truncate">
-              <span className="text-muted-foreground">{label}:</span> {text}
-            </span>
-          ) : (
-            <>
-              {label}
-              <ChevronDownIcon className="size-3" aria-hidden />
-            </>
-          )}
+          {icon}
+          <span className="truncate">{on ? `${label}: ${text}` : label}</span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52">
+        <DropdownMenuContent align="start" className="w-56">
           <DropdownMenuGroup>
             <DropdownMenuLabel>{label}</DropdownMenuLabel>
             {children}
@@ -415,12 +433,9 @@ function Facet({
           type="button"
           onClick={onClear}
           aria-label={`Clear the ${label.toLowerCase()} filter`}
-          className={cn(
-            "border-border text-muted-foreground hover:bg-accent hover:text-foreground flex h-full w-5 items-center justify-center rounded-r-sm border-l",
-            focusRing,
-          )}
+          className="text-link hover:bg-accent mr-1 flex size-6 items-center justify-center rounded-xs focus-visible:-outline-offset-2"
         >
-          <XIcon className="size-3" />
+          <XIcon className="size-3.5" />
         </button>
       )}
     </span>

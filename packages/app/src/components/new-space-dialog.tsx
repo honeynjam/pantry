@@ -152,7 +152,7 @@ export function NewSpaceDialog({
                       .slice(0, 10),
                   )
                 }
-                className="font-mono uppercase"
+                className="tabular uppercase"
                 required
                 minLength={2}
                 maxLength={10}

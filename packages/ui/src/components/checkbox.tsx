@@ -6,18 +6,18 @@ import { CheckIcon, MinusIcon } from "lucide-react";
 import { cn } from "@pantry/ui/lib/utils";
 import { focusRing } from "@pantry/ui/lib/styles";
 
-/** A 14px square: hairline when empty, the monochrome primary when checked or mixed. */
+/** Arc's checkbox at 16px: a hairline square that fills with the control colour when checked or mixed. */
 function Checkbox({ className, ...props }: CheckboxPrimitive.Root.Props) {
   return (
     <CheckboxPrimitive.Root
       data-slot="checkbox"
       className={cn(
-        "peer border-gray-8 bg-background relative flex size-3.5 shrink-0 cursor-default items-center justify-center rounded-[4px] border outline-none",
-        "transition-[background-color,border-color] duration-(--duration-instant)",
-        "data-checked:border-primary data-checked:bg-primary data-checked:text-primary-foreground",
-        "data-indeterminate:border-primary data-indeterminate:bg-primary data-indeterminate:text-primary-foreground",
+        "peer border-border-strong bg-surface hover:border-muted-foreground relative flex size-4 shrink-0 cursor-default items-center justify-center rounded-[5px] border",
+        "transition-[background-color,border-color] duration-(--duration-fast)",
+        "data-checked:border-(--control-on) data-checked:bg-(--control-on) data-checked:text-(--control-glyph)",
+        "data-indeterminate:border-(--control-on) data-indeterminate:bg-(--control-on) data-indeterminate:text-(--control-glyph)",
         "data-disabled:opacity-50",
-        // A bigger hit area than the 14px box.
+        // A bigger hit area than the box.
         "after:absolute after:-inset-1.5",
         focusRing,
         className,

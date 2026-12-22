@@ -40,8 +40,8 @@ export function LoadingScreen({ diagnostics }: { diagnostics?: () => unknown }) 
         <div className="animate-in fade-in flex max-w-xs flex-col items-center gap-3 text-center duration-(--duration-standard) motion-reduce:animate-none">
           <LogoMark name={brand.name} />
           <div className="flex flex-col gap-1">
-            <p className="text-foreground text-sm font-medium">This is taking longer than usual</p>
-            <p className="text-muted-foreground text-sm">
+            <p className="text-foreground text-lg font-medium">This is taking longer than usual</p>
+            <p className="text-text-secondary text-sm text-pretty">
               {brand.name} is still waiting for the server. Reloading usually sorts it out.
             </p>
           </div>

@@ -82,10 +82,11 @@ export function ChoiceCards<T extends string>({
           <label
             key={choice.value}
             className={cn(
-              "group border-border relative flex cursor-default items-center gap-3 rounded-lg border px-3.5 py-3",
+              "group border-border bg-surface relative flex cursor-default items-center gap-3.5 rounded-lg border px-4 py-3.5",
               "transition-[background-color,border-color] duration-(--duration-instant)",
-              "hover:bg-accent has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
-              checked && "border-border-strong bg-gray-2 hover:bg-gray-2",
+              "hover:border-border-strong has-[:focus-visible]:outline-ring has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2",
+              checked &&
+                "bg-selected border-[color-mix(in_oklab,var(--accent)_45%,transparent)] hover:border-[color-mix(in_oklab,var(--accent)_45%,transparent)]",
             )}
           >
             <input
@@ -100,25 +101,18 @@ export function ChoiceCards<T extends string>({
               }
               className="sr-only"
             />
-            <span
-              className={cn(
-                "border-border bg-background flex size-8 shrink-0 items-center justify-center rounded-md border",
-                checked ? "text-foreground" : "text-muted-foreground",
-              )}
+            <Icon
+              className={cn("size-4.5 shrink-0", checked ? "text-link" : "text-text-secondary")}
               aria-hidden
-            >
-              <Icon className="size-4" />
-            </span>
+            />
             <span className="flex min-w-0 flex-1 flex-col">
               <span className="text-foreground text-sm font-medium">{choice.label}</span>
-              <span className="text-muted-foreground text-xs">{choice.description}</span>
+              <span className="text-text-secondary text-sm">{choice.description}</span>
             </span>
             <span
               className={cn(
                 "flex size-4 shrink-0 items-center justify-center rounded-full border",
-                checked
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "border-border-strong",
+                checked ? "border-brand bg-brand text-primary-foreground" : "border-border-strong",
               )}
               aria-hidden
             >

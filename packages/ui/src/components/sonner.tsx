@@ -32,18 +32,19 @@ function Toaster({ ...props }: ToasterProps) {
           "--normal-bg": "var(--popover)",
           "--normal-text": "var(--popover-foreground)",
           "--normal-border": "var(--border)",
-          "--border-radius": "var(--radius-lg)",
+          "--border-radius": "var(--radius-control)",
           "--font-family": "var(--font-body)",
         } as React.CSSProperties
       }
       toastOptions={{
         classNames: {
-          toast: "pantry-toast gap-2.5! px-3! py-2.5! text-sm! shadow-overlay! border-0! font-sans",
+          toast: "pantry-toast gap-2.5! px-3.5! py-3! text-sm! shadow-overlay! border-0! font-sans",
           title: "font-medium!",
           description: "text-xs! text-muted-foreground!",
           actionButton:
-            "h-6! rounded-sm! bg-primary! px-2! text-xs! font-medium! text-primary-foreground!",
-          cancelButton: "h-6! rounded-sm! bg-secondary! px-2! text-xs! text-secondary-foreground!",
+            "h-7! rounded-sm! bg-primary! px-2.5! text-xs! font-medium! text-primary-foreground!",
+          cancelButton:
+            "h-7! rounded-sm! bg-secondary! px-2.5! text-xs! text-secondary-foreground!",
         },
       }}
       {...props}

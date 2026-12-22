@@ -16,6 +16,7 @@ import { toast } from "sonner";
 import { NewSpaceDialog } from "../components/new-space-dialog";
 import { NewIssueDialog, type NewIssueDefaults } from "../issues/new-issue-dialog";
 import { CommandPalette } from "../palette/command-palette";
+import { parseFilters, slug } from "../issues/filters";
 import { routes, useNavigation } from "../navigation";
 import { useShortcut, useShortcutListener } from "../use-shortcuts";
 import type { WorkspaceData } from "./app-shell";
@@ -43,6 +44,31 @@ export function useAppCommands(): AppCommands {
   const value = useContext(AppCommandsContext);
   if (!value) throw new Error("useAppCommands must be used inside <AppShell>");
   return value;
+}
+
+/**
+ * What a new issue starts with, from where you are: on My issues it's yours; on a list or board filtered to
+ * exactly one project it's in that project.
+ */
+function defaultsFor({
+  pathname,
+  search,
+  data,
+}: {
+  pathname: string;
+  search: string;
+  data: WorkspaceData;
+}): NewIssueRequest {
+  if (pathname === routes.myIssues) return { assigneeId: data.me._id };
+  const space = data.spaces.find((row) => row.key === spaceKeyFromPath(pathname));
+  if (!space) return {};
+  if (pathname !== routes.space(space.key) && pathname !== routes.board(space.key)) return {};
+  const [only, ...more] = parseFilters(search).project;
+  const project =
+    only !== undefined && more.length === 0
+      ? data.projects.find((row) => row.spaceId === space._id && slug(row.name) === only)
+      : undefined;
+  return project ? { projectId: project._id } : {};
 }
 
 /**
@@ -80,9 +106,11 @@ export function AppCommandsProvider({
         });
         return;
       }
-      setCreating(request);
+      setCreating(
+        request.space ? request : { ...defaultsFor({ pathname, search, data }), ...request },
+      );
     },
-    [currentSpace, data.workspace],
+    [currentSpace, data, pathname, search],
   );
 
   const goToSpace = (view: "list" | "board") => {

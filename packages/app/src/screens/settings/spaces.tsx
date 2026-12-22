@@ -32,10 +32,7 @@ export function SpacesSettings({ data }: { data: WorkspaceData }) {
         </Button>
       }
     >
-      <SettingsGroup
-        title="Active"
-        hint={<span className="tabular font-mono">{data.spaces.length}</span>}
-      >
+      <SettingsGroup title="Active" hint={<span className="tabular">{data.spaces.length}</span>}>
         {data.spaces.length === 0 ? (
           <SettingsEmpty>Nothing here yet.</SettingsEmpty>
         ) : (
@@ -58,7 +55,7 @@ export function SpacesSettings({ data }: { data: WorkspaceData }) {
                   </span>
                   <IssueKey value={space.key} />
                   <span
-                    className="text-muted-foreground tabular font-mono text-xs"
+                    className="text-muted-foreground tabular text-xs"
                     title="Issues created so far"
                   >
                     {space.nextIssueNumber - 1} issues

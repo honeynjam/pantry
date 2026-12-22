@@ -31,24 +31,16 @@ type Comment = Doc<"comments">;
 /** Agent writes show as the token's owner plus this tag (spec §6). */
 export function ViaMcp() {
   return (
-    <Badge
-      variant="outline"
-      className="text-2xs h-4 px-1.5"
-      title="Made by an agent through MCP, acting as this person"
-    >
+    <Badge variant="outline" title="Made by an agent through MCP, acting as this person">
       via MCP
     </Badge>
   );
 }
 
-/** Rows an import wrote (Settings → Import and Export), so they don't read as typed in by hand. */
+/** Rows an import wrote (Settings → Import and export), so they don't read as typed in by hand. */
 export function ViaImport() {
   return (
-    <Badge
-      variant="outline"
-      className="text-2xs h-4 px-1.5"
-      title="Brought in by an import, run by this person"
-    >
+    <Badge variant="outline" title="Brought in by an import, run by this person">
       via import
     </Badge>
   );
@@ -218,7 +210,7 @@ export function Timeline({
 function ActivityItem({ row, lookups }: { row: Activity; lookups: Lookups }) {
   const actor = lookups.member(row.actorId);
   return (
-    <li className="text-muted-foreground flex min-h-7 items-center gap-2 py-0.5 pl-1 text-xs">
+    <li className="text-muted-foreground flex min-h-8 items-center gap-2 py-0.5 pl-1 text-xs">
       <PersonAvatar
         person={{ name: actor?.displayName ?? "?", avatarUrl: actor?.avatarUrl }}
         size="xs"
@@ -273,12 +265,12 @@ function CommentItem({ comment, lookups }: { comment: Comment; lookups: Lookups 
       id={anchor}
       ref={item}
       className={cn(
-        "border-border bg-background my-1.5 scroll-mt-16 rounded-lg border transition-opacity duration-(--duration-fast)",
+        "border-border bg-surface my-1.5 scroll-mt-16 rounded-lg border transition-opacity duration-(--duration-fast)",
         sending && "opacity-70",
       )}
       aria-busy={sending || undefined}
     >
-      <div className="flex h-9 items-center gap-2 px-3 text-xs">
+      <div className="flex h-10 items-center gap-2 pr-2 pl-3.5 text-xs">
         <PersonAvatar
           person={{ name: author?.displayName ?? "?", avatarUrl: author?.avatarUrl }}
           size="xs"
@@ -327,7 +319,7 @@ function CommentItem({ comment, lookups }: { comment: Comment; lookups: Lookups 
         )}
       </div>
       {editing ? (
-        <div className="flex flex-col gap-2 px-3 pb-2.5">
+        <div className="flex flex-col gap-2 px-3.5 pb-3">
           <MarkdownEditor
             ref={editor}
             value={comment.body}
@@ -351,7 +343,7 @@ function CommentItem({ comment, lookups }: { comment: Comment; lookups: Lookups 
           </div>
         </div>
       ) : (
-        <MarkdownEditor value={comment.body} editable={false} contentClassName="px-3 pb-2.5" />
+        <MarkdownEditor value={comment.body} editable={false} contentClassName="px-3.5 pb-3" />
       )}
       <ConfirmDialog
         open={deleting}
@@ -395,14 +387,14 @@ export function CommentComposer({ issueId }: { issueId: Doc<"issues">["_id"] }) 
   }
 
   return (
-    <div className="border-border bg-background focus-within:border-border-strong mt-2 rounded-lg border transition-colors duration-(--duration-instant)">
+    <div className="border-border-strong bg-surface focus-within:border-brand mt-2 rounded-lg border transition-colors duration-(--duration-fast)">
       <MarkdownEditor
         ref={editor}
         value=""
         placeholder="Leave a comment…"
         aria-label="New comment"
         onSubmit={(body) => void post(body)}
-        contentClassName="min-h-16 px-3 pt-2.5 pb-1"
+        contentClassName="min-h-16 px-3.5 pt-3 pb-1"
       />
       <div className="flex items-center justify-end gap-2 px-2 pb-2">
         <span className="text-muted-foreground flex items-center gap-1 text-xs">
