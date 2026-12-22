@@ -24,7 +24,7 @@
     "@pantry/mcp": "workspace:*",
     "@pantry/ui": "workspace:*",
     "better-auth": "~1.6.33",
-    "convex": "^1.48.0",
+    "convex": "^1.52.0",
     "mcp-handler": "^2.3.0",
     "next": "16.4.6",
     "react": "^19.3.1",

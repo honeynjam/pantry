@@ -12,6 +12,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Next.js 16.4.6**, up from 16.4.3, which npm lists seven moderate security advisories for. You get this once you merge
   this update and redeploy.
+- **Other packages with advisories are updated too:** Convex 1.51 (with a fixed `ws`), Vite, Papa Parse, Hono and their
+  dependencies. What's left needs Better Auth 1.7, which Convex's Better Auth component doesn't support yet; the serious
+  ones there are in the Magic Link, OAuth Proxy and device login plugins, which Pantry doesn't use.
 
 ## [0.1.34] - 2026-11-07
 

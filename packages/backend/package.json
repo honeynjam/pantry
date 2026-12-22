@@ -32,12 +32,12 @@
     "convex-test": "0.0.65",
     "eslint": "^10.13.0",
     "typescript": "~6.0.3",
-    "vite": "^8.3.5",
+    "vite": "^8.4.4",
     "vitest": "^5.0.5"
   },
   "dependencies": {
     "@convex-dev/better-auth": "0.12.6",
     "better-auth": "~1.6.33",
-    "convex": "^1.48.0"
+    "convex": "^1.52.0"
   }
 }
