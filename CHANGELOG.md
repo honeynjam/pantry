@@ -8,6 +8,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Security
+
+- **Next.js 16.4.6**, up from 16.4.3, which npm lists seven moderate security advisories for. You get this once you merge
+  this update and redeploy.
+
 ## [0.1.34] - 2026-11-07
 
 ### Changed
