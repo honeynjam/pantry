@@ -17,6 +17,9 @@ trap 'rm -rf "$work"' EXIT
 
 pass() { printf '  \033[32m✔\033[0m %s\n' "$*"; }
 fail() { printf '  \033[31m✖ %s\033[0m\n' "$*"; exit 1; }
+# Pipe into this, not into `grep -q`: -q stops reading at the first match, the writer then dies of SIGPIPE, and with
+# pipefail a match counts as a failure every so often.
+has() { [[ -n "$(grep "$@")" ]]; }
 section() { printf '\n\033[1m%s\033[0m\n' "$*"; }
 
 # --- The workflow ---------------------------------------------------------------------------------
@@ -269,20 +272,20 @@ grep -q "would not auto-merge: it's the first update of this copy" "$work/out" \
 section "4. Real run, auto-merge on: opens the first-update PR and never auto-merges it"
 calls=$(ncalls)
 run_workflow kris/my-pantry false
-branches | grep -qx "sync-upstream/v0.2.0" && pass "pushed branch sync-upstream/v0.2.0 to the copy" || fail "no branch"
-pr_body 1 | grep -q "base=main head=sync-upstream/v0.2.0 title=Update Pantry to v0.2.0" \
+branches | has -x "sync-upstream/v0.2.0" && pass "pushed branch sync-upstream/v0.2.0 to the copy" || fail "no branch"
+pr_body 1 | has "base=main head=sync-upstream/v0.2.0 title=Update Pantry to v0.2.0" \
   && pass "gh pr create: base main, head sync-upstream/v0.2.0, title \"Update Pantry to v0.2.0\"" || fail "PR not created"
 echo "    PR body:"
 sed 's/^/    │ /' "$state/body-1.md"
 [[ -z "$(calls_since "$calls")" ]] && pass "no merge or auto-merge call" || fail "touched merging: $(calls_since "$calls")"
-pr_body 1 | grep -q "Not merging automatically:\*\* it's the first update of this copy" \
+pr_body 1 | has "Not merging automatically:\*\* it's the first update of this copy" \
   && pass "the PR body says why it won't merge by itself" || fail "body doesn't explain"
 g() { git --git-dir="$work/origin.git" "$@"; }
 [[ "$(g rev-parse 'sync-upstream/v0.2.0^{tree}')" == "$(git --git-dir="$work/upstream.git" rev-parse 'v0.2.0^{tree}')" ]] \
   && pass "branch has exactly v0.2.0's files (legacy.txt removed, desktop.txt added)" || fail "branch tree differs from v0.2.0"
 [[ "$(g rev-list --parents -n1 sync-upstream/v0.2.0 | wc -w | tr -d ' ')" == "3" ]] && g merge-base --is-ancestor main sync-upstream/v0.2.0 \
   && pass "commit has both histories as parents; PR diff is against main" || fail "parents wrong"
-g log --format='%s' main | grep -q "Update Pantry" && fail "main changed: something merged" || pass "main untouched"
+g log --format='%s' main | has "Update Pantry" && fail "main changed: something merged" || pass "main untouched"
 
 section "5. Run again while that PR exists"
 run_workflow kris/my-pantry false
@@ -299,7 +302,7 @@ calls=$(ncalls)
 run_workflow kris/my-pantry false
 grep -q "merge, branch sync-upstream/v0.3.0" "$work/out" && pass "now a normal merge (histories are linked)" || fail "expected merge mode"
 [[ -z "$(calls_since "$calls")" ]] && pass "auto-merge off: no merge call" || fail "merged without opt-in"
-pr_body 2 | grep -q "Nothing changes until you merge" && pass "body: nothing changes until you merge" || fail "body wrong"
+pr_body 2 | has "Nothing changes until you merge" && pass "body: nothing changes until you merge" || fail "body wrong"
 owner_merge v0.3.0
 grep -q "Our team tracker" "$work/owner/README.md" && grep -q "web v3" "$work/owner/apps/web.txt" \
   && pass "merging the PR is clean and keeps the owner's README change" || fail "merge lost changes"
@@ -317,10 +320,10 @@ AUTO=true
 release v0.4.0 apps/api.txt "api v4"
 calls=$(ncalls)
 run_workflow kris/my-pantry false
-calls_since "$calls" | grep -q "^merge --auto 3 .*--auto --merge" && pass "gh pr merge --auto --merge on the new PR" \
+calls_since "$calls" | has "^merge --auto 3 .*--auto --merge" && pass "gh pr merge --auto --merge on the new PR" \
   || fail "auto-merge not requested: $(calls_since "$calls")"
 grep -q "Auto-merge is on for https://github.com/kris/my-pantry/pull/3" "$work/out" && pass "reports auto-merge on" || fail "no notice"
-pr_body 3 | grep -q "GitHub.s auto-merge is on" && pass "the PR body says it merges by itself" || fail "body doesn't say"
+pr_body 3 | has "GitHub.s auto-merge is on" && pass "the PR body says it merges by itself" || fail "body doesn't say"
 run_workflow kris/my-pantry false
 grep -q "Auto-merge is already on" "$work/out" && [[ "$(pr_count)" == 3 ]] && pass "a re-run changes nothing" || fail "re-run acted"
 owner_merge v0.4.0
@@ -336,8 +339,8 @@ release v0.5.0 apps/api.txt "api v5" "Pantry-Review: manual
 calls=$(ncalls)
 run_workflow kris/my-pantry false
 [[ -z "$(calls_since "$calls")" ]] && pass "no auto-merge for a manual-review release" || fail "auto-merged: $(calls_since "$calls")"
-pr_body 4 | grep -q "Review before merging.\*\* The Pantry maintainers marked this release for review" \
-  && pr_body 4 | grep -q "Not merging automatically:\*\* the Pantry maintainers marked v0.5.0 for review" \
+pr_body 4 | has "Review before merging.\*\* The Pantry maintainers marked this release for review" \
+  && pr_body 4 | has "Not merging automatically:\*\* the Pantry maintainers marked v0.5.0 for review" \
   && pass "the PR body says to review it, and why it won't merge by itself" || fail "body doesn't explain"
 owner_merge v0.5.0
 
@@ -348,7 +351,7 @@ calls=$(ncalls)
 run_workflow kris/my-pantry false
 grep -q "Conflicts: true" "$work/out" && [[ -z "$(calls_since "$calls")" ]] && pass "detected the conflict; no auto-merge" \
   || fail "conflict not handled: $(calls_since "$calls")"
-pr_body 5 | grep -q "Not merging automatically:\*\* it conflicts with changes in your repo" && pass "the PR body says why" || fail "body"
+pr_body 5 | has "Not merging automatically:\*\* it conflicts with changes in your repo" && pass "the PR body says why" || fail "body"
 owner_merge v0.6.0 theirs
 
 section "12. v0.7.0: GitHub refuses auto-merge (not allowed), so it falls back to merging after CI"
@@ -387,7 +390,7 @@ release v0.11.0 apps/api.txt "api v11"
 rm "$state/notes/v0.11.0"
 calls=$(ncalls)
 run_workflow kris/my-pantry false
-[[ -z "$(calls_since "$calls")" ]] && pr_body 10 | grep -q "release notes of v0.11.0 couldn't be read" \
+[[ -z "$(calls_since "$calls")" ]] && pr_body 10 | has "release notes of v0.11.0 couldn't be read" \
   && pass "no auto-merge when it can't tell whether a review is needed" || fail "auto-merged blind"
 
 section "15. An unmerged manual-review release is carried by the next one"
@@ -400,13 +403,13 @@ calls=$(ncalls)
 run_workflow kris/my-pantry false
 [[ -z "$(calls_since "$calls")" ]] && pass "v0.13.0 isn't auto-merged while it brings unmerged v0.12.0" \
   || fail "auto-merged past a manual-review release: $(calls_since "$calls")"
-pr_body 12 | grep -q "This update includes \[Pantry v0.12.0\]" \
-  && pr_body 12 | grep -q "marked v0.12.0, which this update includes, for review" && pass "the PR body names v0.12.0" || fail "body"
+pr_body 12 | has "This update includes \[Pantry v0.12.0\]" \
+  && pr_body 12 | has "marked v0.12.0, which this update includes, for review" && pass "the PR body names v0.12.0" || fail "body"
 owner_merge v0.13.0
 release v0.14.0 apps/api.txt "api v14"
 calls=$(ncalls)
 run_workflow kris/my-pantry false
-calls_since "$calls" | grep -q "^merge --auto 13" && pass "once that's merged, v0.14.0 auto-merges again" || fail "still blocked"
+calls_since "$calls" | has "^merge --auto 13" && pass "once that's merged, v0.14.0 auto-merges again" || fail "still blocked"
 
 # --- Self-merge (GitHub Free, private repo: no auto-merge, no required checks) ----------------------
 self_merge() { # self_merge <repo> <sha> → output in $work/out (what sync-upstream-merge.yml runs)
@@ -426,7 +429,7 @@ release v0.15.0 apps/api.txt "api v15"
 calls=$(ncalls)
 run_workflow kris/my-pantry false
 sha="$(sha_of v0.15.0)"; n=14
-calls_since "$calls" | grep -q "^merge --auto" && fail "tried GitHub's auto-merge where it's off" || pass "skips GitHub's auto-merge (allow_auto_merge is false)"
+calls_since "$calls" | has "^merge --auto" && fail "tried GitHub's auto-merge where it's off" || pass "skips GitHub's auto-merge (allow_auto_merge is false)"
 grep -qF "<!-- pantry-sync:self-merge sha=$sha -->" "$state/body-$n.md" \
   && grep -q "not available in this repo (on GitHub Free it isn't, for private repos)" "$state/body-$n.md" \
   && pass "PR body: merges once CI passes, says why, and carries the marker for $sha" || fail "body"

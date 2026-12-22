@@ -43,7 +43,7 @@ if [ -z "$pr" ]; then
 fi
 
 comment_once() { # comment_once <key> <text>: one comment per reason (hidden marker)
-  if gh pr view "$pr" --repo "$repo" --json comments --jq '.comments[].body' | grep -qF "<!-- pantry-sync:$1 -->"; then
+  if grep -qF "<!-- pantry-sync:$1 -->" <<<"$(gh pr view "$pr" --repo "$repo" --json comments --jq '.comments[].body')"; then
     return 0
   fi
   printf '%s\n\n<!-- pantry-sync:%s -->\n' "$2" "$1" >"$err.comment"
@@ -51,8 +51,8 @@ comment_once() { # comment_once <key> <text>: one comment per reason (hidden mar
 }
 
 body="$(gh pr view "$pr" --repo "$repo" --json body --jq .body)"
-if ! printf '%s\n' "$body" | grep -qF "<!-- pantry-sync:self-merge sha=$sha -->"; then
-  if printf '%s\n' "$body" | grep -qF "<!-- pantry-sync:self-merge sha="; then
+if ! grep -qF "<!-- pantry-sync:self-merge sha=$sha -->" <<<"$body"; then
+  if grep -qF "<!-- pantry-sync:self-merge sha=" <<<"$body"; then
     comment_once human-push "Someone pushed to this branch after Sync upstream opened it, so it won't merge by itself any more. Merge it yourself when you're happy with it."
     echo "$pr: the head ($short) isn't the commit Sync upstream pushed; not merging."
   else
@@ -76,7 +76,7 @@ if [ -z "$runs" ]; then
   echo "CI hasn't started on $short yet; this runs again when it completes."
   exit 0
 fi
-if printf '%s\n' "$runs" | grep -qv "^completed "; then
+if grep -qv "^completed " <<<"$runs"; then
   echo "CI is still running on $short; this runs again when it completes."
   exit 0
 fi
