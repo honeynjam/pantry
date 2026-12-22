@@ -62,14 +62,15 @@ stays put, with a note saying why.
 Right-click an issue (in a list, on the board, in My issues or in an issue's sub-issues) for its menu:
 
 - **Status, Priority, Assignee, Labels, Project** and **Due date**, each a submenu with the current value ticked;
+- **Select**, in a list or on the board, to change several issues at once;
 - **Open in new tab** and **Add sub-issue**;
 - **Copy link**, **Copy key** and **Copy title**;
 - **Delete issue…**, after the same confirmation as on the issue page.
 
 If you right-click an issue you've selected, the menu acts on the whole selection and says how many issues
 ("3 issues"). Right-click any other issue and it acts on that issue only. With the menu open, the letter keys
-work as they do in a list: `S` opens the status picker, `P` priority, `A` assignee, `L` labels, `D` due date and
-`I` assigns to you.
+work as they do in a list: `S` opens the status picker, `P` priority, `A` assignee, `L` labels, `D` due date,
+`I` assigns to you and `X` selects the issue.
 
 From the keyboard, press `Shift+F10` (or the menu key) on the focused issue. Text fields and selected text keep
 your browser's own menu.

@@ -148,7 +148,8 @@ function Consent({ requestId }: { requestId: string }) {
             )}
           </Fact>
           <Fact label="Sends you to">
-            <span className="text-foreground truncate">{request.redirectHost}</span>
+            {/* Never cut short: the end of a host is the part that says who owns it. */}
+            <span className="text-foreground break-all">{request.redirectHost}</span>
           </Fact>
           <Fact label="Acts as">
             <span className="text-foreground truncate">{request.memberName}</span>

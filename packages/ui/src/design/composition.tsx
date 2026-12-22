@@ -118,7 +118,7 @@ function IssueList() {
       aria-activedescendant={`${baseId}-${ordered[active]?.number}`}
       tabIndex={0}
       onKeyDown={onKeyDown}
-      className="bg-page flex flex-col gap-3 rounded-xl focus-visible:outline-offset-4"
+      className="bg-page flex flex-col gap-3 rounded-xl [--focus-outline-offset:4px]"
     >
       {GROUPS.map((group) => {
         const issues = ordered.filter((issue) => issue.status === group);

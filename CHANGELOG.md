@@ -19,6 +19,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The docs have search and dark mode:** press `/` or `⌘K` to find a page, a section or an MCP tool. An outline follows
   what you're reading, and any page copies as Markdown to hand to an agent.
 - **Issues are easier to read on a phone:** the description, properties and activity are one page that scrolls together.
+- **Select several issues from the menu:** right-click an issue in a list or on the board and choose **Select**.
 - **A few design files aren't MIT:** two stylesheets and part of the sidebar come from Arc Pro. You can run and change
   them as part of Pantry, but not reuse them on their own. See [NOTICE.md](NOTICE.md).
 
@@ -26,7 +27,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - **Next.js 16.4.6**, up from 16.4.3, which npm lists seven moderate security advisories for. You get this once you merge
   this update and redeploy.
-- **Other packages with advisories are updated too:** Convex 1.51 (with a fixed `ws`), Vite, Papa Parse, Hono and their
+- **Other packages with advisories are updated too:** Convex 1.52 (with a fixed `ws`), Vite, Papa Parse, Hono and their
   dependencies. What's left needs Better Auth 1.7, which Convex's Better Auth component doesn't support yet; the serious
   ones there are in the Magic Link, OAuth Proxy and device login plugins, which Pantry doesn't use.
 

@@ -73,7 +73,7 @@ function TabsTrigger({ className, ...props }: TabsPrimitive.Tab.Props) {
         "group-data-[variant=line]/tabs-list:px-0.5",
         "group-data-vertical/tabs:w-full group-data-vertical/tabs:justify-start",
         "disabled:text-faint-foreground disabled:pointer-events-none aria-disabled:pointer-events-none",
-        "focus-visible:outline-offset-0",
+        "[--focus-outline-offset:0px]",
         "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
         className,
       )}

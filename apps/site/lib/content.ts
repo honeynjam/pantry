@@ -170,13 +170,13 @@ export const faq = {
     {
       question: "What can an agent do in my workspace?",
       answer:
-        "What a member can, with a few exceptions. It can’t delete spaces, comments or labels, manage people or create tokens. To delete an issue it has to repeat the issue’s key, and it’s told to ask you first.",
+        "What a member can, with a few exceptions. It can’t archive or delete spaces, delete comments or labels, add or remove statuses, manage people or create tokens. To delete an issue it has to repeat the issue’s key, and it’s told to ask you first.",
       link: { label: "Connect an agent", href: "/docs/agents" },
     },
     {
       question: "Can I bring my issues with me?",
       answer:
-        "Yes. Import a CSV from Linear, Asana, Shortcut, Jira or a spreadsheet and check the result before anything is written. Asana, Shortcut and Jira imports are in beta. You can export everything as JSON or CSV at any time.",
+        "Yes. Import a CSV from Linear, Asana, Shortcut, Jira or a spreadsheet and check the result before anything is written. Asana, Shortcut and Jira imports are in beta. You can export everything as JSON, or your issues as CSV, at any time.",
       link: { label: "Import and export", href: "/docs/import-export" },
     },
     {
@@ -198,7 +198,7 @@ export const faq = {
       question: "Which licence does it use?",
       answer:
         "MIT, apart from a few design files that come from Arc UI Pro and keep their own licence. The notice lists them.",
-      link: { label: "Read the notice", href: `${repo}/blob/main/NOTICE.md` },
+      link: { label: "Read the notice", href: links.notice },
     },
   ] satisfies Question[],
 };
@@ -226,7 +226,7 @@ export const footer = {
         { label: "GitHub", href: repo },
         { label: "Setup guide", href: "/docs/deploy" },
         { label: "Changelog", href: "/docs/changelog" },
-        { label: "Licence", href: `${repo}/blob/main/LICENSE` },
+        { label: "Licence", href: links.licence },
       ],
     },
   ],

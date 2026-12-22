@@ -408,7 +408,7 @@ function Facet({
         <DropdownMenuTrigger
           className={cn(
             "flex h-full max-w-64 cursor-default items-center gap-2 rounded-[12px]! px-2.5 text-sm font-medium transition-colors duration-(--duration-instant)",
-            "hover:bg-accent aria-expanded:bg-accent focus-visible:-outline-offset-2",
+            "hover:bg-accent aria-expanded:bg-accent [--focus-outline-offset:-2px]",
             "[&>svg]:size-4 [&>svg]:shrink-0",
             on ? "text-link pr-1.5" : "text-foreground [&>svg]:text-text-secondary",
           )}
@@ -433,7 +433,7 @@ function Facet({
           type="button"
           onClick={onClear}
           aria-label={`Clear the ${label.toLowerCase()} filter`}
-          className="text-link hover:bg-accent mr-1 flex size-6 items-center justify-center rounded-xs focus-visible:-outline-offset-2"
+          className="text-link hover:bg-accent mr-1 flex size-6 items-center justify-center rounded-xs [--focus-outline-offset:-2px]"
         >
           <XIcon className="size-3.5" />
         </button>

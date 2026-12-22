@@ -53,7 +53,7 @@ import { useStable } from "../lib/stable";
 import { routes, useNavigation } from "../navigation";
 import { LoadingScreen } from "../screens/loading";
 import { AppCommandsProvider, useAppCommands } from "./app-commands";
-import { groupSpaces, KIND_LABEL, modeOf } from "../lib/vocabulary";
+import { groupSpaces, KIND_LABEL, modeOf, type Kind } from "../lib/vocabulary";
 import { projectColor } from "./space-color";
 import { SidebarContextMenu } from "./sidebar-menu";
 import { UserMenu } from "./user-menu";
@@ -61,12 +61,21 @@ import { UserMenu } from "./user-menu";
 export type WorkspaceData = FunctionReturnType<typeof api.workspace.current>;
 
 const SIDEBAR_KEY = `${brand.name.toLowerCase()}-sidebar-open`;
+const groupKey = (kind: Kind) => `${brand.name.toLowerCase()}-sidebar-${kind}-open`;
 
-function readSidebarOpen(): boolean {
+/** What's folded in the sidebar is remembered per device; open is the default. */
+function readOpen(key: string): boolean {
   try {
-    return localStorage.getItem(SIDEBAR_KEY) !== "false";
+    return localStorage.getItem(key) !== "false";
   } catch {
     return true;
+  }
+}
+function saveOpen(key: string, open: boolean) {
+  try {
+    localStorage.setItem(key, String(open));
+  } catch {
+    // Storage can be unavailable; the choice still applies until the next page.
   }
 }
 
@@ -206,6 +215,7 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             icon={<SearchIcon />}
             label="Search"
             meta={<Keycap keys="mod+k" />}
+            aria-keyshortcuts="Meta+K Control+K"
             onClick={openPalette}
           />
           <SidebarItem
@@ -227,6 +237,8 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             <SidebarSection
               key={group.kind}
               label={group.heading}
+              defaultExpanded={readOpen(groupKey(group.kind))}
+              onExpandedChange={(expanded) => saveOpen(groupKey(group.kind), expanded)}
               action={
                 <SidebarSectionAction
                   aria-label={`New ${KIND_LABEL[group.kind].one.toLowerCase()}`}
@@ -315,7 +327,7 @@ export function AppShell({
 }) {
   // Stable: a change to one space or member doesn't hand every screen new statuses, labels, members.
   const data = useStable(useQuery(api.workspace.current));
-  const [open, setOpen] = useState(readSidebarOpen);
+  const [open, setOpen] = useState(() => readOpen(SIDEBAR_KEY));
   const { navigate } = useNavigation();
   // C opens the new-issue dialog from anywhere: have its editor ready by then.
   useEffect(() => whenIdle(preloadMarkdownEditor), []);
@@ -335,11 +347,7 @@ export function AppShell({
       open={open}
       onOpenChange={(next) => {
         setOpen(next);
-        try {
-          localStorage.setItem(SIDEBAR_KEY, String(next));
-        } catch {
-          // Storage can be unavailable; the choice still applies for this session.
-        }
+        saveOpen(SIDEBAR_KEY, next);
       }}
     >
       <AppCommandsProvider data={data}>

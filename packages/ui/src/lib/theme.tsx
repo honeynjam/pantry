@@ -66,7 +66,9 @@ export function ThemeProvider({
   defaultTheme?: Theme;
   storageKey?: string;
 }) {
-  const [theme, setThemeState] = useState<Theme>(defaultTheme);
+  // Null until the stored choice is read, so the default is never applied over what the inline script set.
+  const [stored, setThemeState] = useState<Theme | null>(null);
+  const theme = stored ?? defaultTheme;
   const systemDark = useSyncExternalStore(subscribeSystem, getSystemDark, getServerSystemDark);
 
   // Read the stored choice after mount (the inline script already applied it to <html>).
@@ -77,9 +79,10 @@ export function ThemeProvider({
 
   const resolvedTheme: ResolvedTheme = theme === "system" ? (systemDark ? "dark" : "light") : theme;
 
+  const ready = stored !== null;
   useEffect(() => {
-    applyTheme(resolvedTheme);
-  }, [resolvedTheme]);
+    if (ready) applyTheme(resolvedTheme);
+  }, [ready, resolvedTheme]);
 
   // Follow changes made in other tabs/windows.
   useEffect(() => {

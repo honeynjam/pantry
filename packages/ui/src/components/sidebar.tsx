@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import { mergeProps } from "@base-ui/react/merge-props";
 import { useRender } from "@base-ui/react/use-render";
 import { ChevronDownIcon, MenuIcon, PanelLeftIcon } from "lucide-react";
 import { Button } from "@pantry/ui/components/button";
@@ -179,6 +178,19 @@ function SidebarWorkspace({
 }) {
   const { open, isSheet, toggleSidebar, setSheetOpen } = useSidebar();
   const rail = !open && !isSheet;
+  const top = React.useRef<HTMLDivElement>(null);
+  const toggledHere = React.useRef(false);
+  // The button that was pressed goes away with the fold: focus moves to the one that undoes it.
+  React.useEffect(() => {
+    if (!toggledHere.current) return;
+    toggledHere.current = false;
+    const next = rail ? top.current?.firstElementChild : top.current?.lastElementChild;
+    if (next instanceof HTMLElement) next.focus({ preventScroll: true });
+  }, [rail]);
+  const toggle = () => {
+    toggledHere.current = true;
+    toggleSidebar();
+  };
   const content = (
     <>
       <span className={arc.workspaceMark}>
@@ -194,17 +206,15 @@ function SidebarWorkspace({
   const rowClass = cn(arc.workspace, "cursor-default", className);
   const row = useRender({
     defaultTagName: "div",
-    render: rail ? <button type="button" /> : render,
-    props: mergeProps<"div">(
-      {
-        className: rowClass,
-        children: content,
-      },
-      rail ? { onClick: toggleSidebar, "aria-label": "Unfold the sidebar" } : {},
+    render: rail ? (
+      <button type="button" aria-label="Unfold the sidebar" onClick={toggle} />
+    ) : (
+      render
     ),
+    props: { className: rowClass, children: content },
   });
   return (
-    <div className={arc.top} data-slot="sidebar-workspace">
+    <div ref={top} className={arc.top} data-slot="sidebar-workspace">
       {row}
       <Button
         variant="ghost"
@@ -214,7 +224,7 @@ function SidebarWorkspace({
         aria-keyshortcuts="["
         title={isSheet ? undefined : "Fold the sidebar ( [ )"}
         tabIndex={rail ? -1 : undefined}
-        onClick={() => (isSheet ? setSheetOpen(false) : toggleSidebar())}
+        onClick={() => (isSheet ? setSheetOpen(false) : toggle())}
       >
         <PanelLeftIcon />
       </Button>
@@ -293,6 +303,7 @@ function SidebarItem({
   itemClassName,
   onClick,
   children,
+  "aria-keyshortcuts": keyShortcuts,
   ...props
 }: Omit<React.ComponentProps<"li">, "onClick"> & {
   render?: React.ReactElement;
@@ -314,10 +325,12 @@ function SidebarItem({
       onClick,
       className: cn(
         arc.item,
-        "cursor-default group-data-menu-open/item:bg-(--ss-hover)",
+        // Only this row, not the rows nested under it.
+        "cursor-default [li[data-menu-open]>div>&]:bg-(--ss-hover)",
         itemClassName,
       ),
       "aria-current": active ? "page" : undefined,
+      "aria-keyshortcuts": keyShortcuts,
       children: (
         <>
           <span aria-hidden className={cn(arc.itemMarker, arc.itemIcon, "[&>svg]:size-4")}>
@@ -332,7 +345,7 @@ function SidebarItem({
     },
   });
   return (
-    <li data-slot="sidebar-item" className={cn("group/item min-w-0", className)} {...props}>
+    <li data-slot="sidebar-item" className={cn("min-w-0", className)} {...props}>
       <div className="relative">
         <RailTooltip label={label}>{row}</RailTooltip>
         {action}
@@ -402,15 +415,19 @@ function SidebarSubNav({
 function SidebarSection({
   label,
   action,
+  defaultExpanded = true,
+  onExpandedChange,
   children,
   className,
 }: {
   label: string;
   action?: React.ReactNode;
+  defaultExpanded?: boolean;
+  onExpandedChange?: (expanded: boolean) => void;
   children: React.ReactNode;
   className?: string;
 }) {
-  const [expanded, setExpanded] = React.useState(true);
+  const [expanded, setExpanded] = React.useState(defaultExpanded);
   const { open, isSheet } = useSidebar();
   const reduceMotion = usePrefersReducedMotion();
   const rail = !open && !isSheet;
@@ -429,7 +446,10 @@ function SidebarSection({
           className={cn(arc.sectionToggle, "cursor-default")}
           aria-expanded={expanded}
           aria-controls={id}
-          onClick={() => setExpanded((value) => !value)}
+          onClick={() => {
+            setExpanded(!expanded);
+            onExpandedChange?.(!expanded);
+          }}
         >
           <span className={arc.sectionText}>{label}</span>
           <ChevronDownIcon

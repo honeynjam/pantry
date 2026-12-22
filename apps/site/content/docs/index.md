@@ -1,6 +1,6 @@
 Pantry is a fast, keyboard-first issue tracker for one to three people who build with AI coding agents. It's
-open source (MIT), and it runs on your own Vercel and Convex accounts: there's no hosted plan, and your data
-never touches ours.
+open source (MIT, apart from [a few design files](https://github.com/honeynjam/pantry/blob/main/NOTICE.md)), and it
+runs on your own Vercel and Convex accounts: there's no hosted plan, and your data never touches ours.
 
 ## How it fits together
 

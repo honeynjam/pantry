@@ -280,8 +280,8 @@ jobs:
 
           # Comments once per reason (a hidden marker), so daily re-runs don't repeat themselves.
           comment_once() {
-            if grep -qF "<!-- pantry-sync:$1 -->" \
-              <<<"$(gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body')"; then
+            if gh pr view "$pr" --repo "$GITHUB_REPOSITORY" --json comments --jq '.comments[].body' \
+              | grep -qF "<!-- pantry-sync:$1 -->"; then
               return 0
             fi
             printf '%s\n\n<!-- pantry-sync:%s -->\n' "$2" "$1" >"$err.comment"

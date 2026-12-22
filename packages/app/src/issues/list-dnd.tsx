@@ -80,7 +80,7 @@ type DropState = { target: Target | null; activeId: Id<"issues"> | null; order: 
 const DropContext = createContext<DropState>({ target: null, activeId: null, order: "manual" });
 
 /** The row height (tokens: --row-height); keyboard drags move one row per arrow press. */
-const ROW = 32;
+const ROW = 40;
 
 /** Arrow keys move the lifted row a row at a time; Space picks it up and drops it, Esc cancels. */
 const rowCoordinates: KeyboardCoordinateGetter = (event, { currentCoordinates }) => {

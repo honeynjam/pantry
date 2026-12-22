@@ -449,7 +449,13 @@ function Board({ issues, lookups, space, newIssue, groupBy }: BoardProps) {
   );
 
   return (
-    <IssueContextMenu issues={ordered} selected={selected} lookups={lookups} actions={actions}>
+    <IssueContextMenu
+      issues={ordered}
+      selected={selected}
+      onToggle={toggle}
+      lookups={lookups}
+      actions={actions}
+    >
       <DndContext
         sensors={sensors}
         autoScroll={AUTO_SCROLL}

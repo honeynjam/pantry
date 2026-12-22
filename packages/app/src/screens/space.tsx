@@ -356,7 +356,13 @@ export function IssueList({
       members={lookups.data.members}
       me={lookups.data.me}
     >
-      <IssueContextMenu issues={ordered} selected={selected} lookups={lookups} actions={actions}>
+      <IssueContextMenu
+        issues={ordered}
+        selected={selected}
+        onToggle={toggle}
+        lookups={lookups}
+        actions={actions}
+      >
         <ListDragAndDrop
           groups={dropGroups}
           ordered={ordered}

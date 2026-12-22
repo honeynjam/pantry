@@ -31,6 +31,7 @@ import {
   MinusIcon,
   PlusIcon,
   SignalIcon,
+  SquareCheckIcon,
   TagIcon,
   TextIcon,
   Trash2Icon,
@@ -80,13 +81,14 @@ function propertyIcon(kind: QuickEditKind, targets: ReadonlyArray<ListIssue>, lo
 }
 
 /** Letter keys inside the open menu do what they do in the list: open that property's picker. */
-const LETTERS: Record<string, QuickEditKind | "assignToMe" | "newSubIssue"> = {
+const LETTERS: Record<string, QuickEditKind | "assignToMe" | "newSubIssue" | "select"> = {
   s: "status",
   p: "priority",
   a: "assignee",
   l: "labels",
   d: "dueDate",
   i: "assignToMe",
+  x: "select",
   C: "newSubIssue",
 };
 
@@ -107,6 +109,7 @@ function Shortcut({ id }: { id: ShortcutId }) {
 export function IssueContextMenu({
   issues,
   selected,
+  onToggle,
   lookups,
   actions,
   children,
@@ -114,6 +117,8 @@ export function IssueContextMenu({
   /** The issues on screen, in on-screen order (a multi-selection keeps that order). */
   issues: ReadonlyArray<ListIssue>;
   selected?: ReadonlySet<Id<"issues">>;
+  /** Views with a multi-selection offer Select, the way into it without a hover or the X key. */
+  onToggle?: (id: Id<"issues">) => void;
   lookups: Lookups;
   actions: IssueActions;
   children: ReactNode;
@@ -164,12 +169,15 @@ export function IssueContextMenu({
     if (!(event.target instanceof Node) || !event.currentTarget.contains(event.target)) return;
     if (event.metaKey || event.ctrlKey || event.altKey) return;
     const action = LETTERS[event.key];
-    if (!action || targets.length === 0) return;
+    if (!action || targets.length === 0 || (action === "select" && !(onToggle && only))) return;
     event.preventDefault();
+    // Closing the menu hands the keys back to the list, which would act on this same press.
+    event.stopPropagation();
     (event as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
     setOpen(false);
     if (action === "assignToMe") assignToMe(targets, lookups, actions);
     else if (action === "newSubIssue") newSubIssue();
+    else if (action === "select") toggleOnly();
     else quickEdit.open(action, targets);
   }
 
@@ -179,6 +187,7 @@ export function IssueContextMenu({
       (space) => space._id === issue.spaceId || space.key === issue.key.split("-")[0],
     );
   const only = targets.length === 1 ? targets[0] : undefined;
+  const toggleOnly = () => only && onToggle?.(only._id);
   const parentSpace = only ? spaceOf(only) : undefined;
   const canAddSubIssue =
     only !== undefined && only.parentId === undefined && parentSpace?.archivedAt === undefined;
@@ -218,6 +227,8 @@ export function IssueContextMenu({
               projects={projectsFor(targets, lookups)}
               canAddSubIssue={canAddSubIssue}
               onNewSubIssue={newSubIssue}
+              isSelected={only !== undefined && selected?.has(only._id) === true}
+              onSelect={onToggle && toggleOnly}
               onCustomDate={() => quickEdit.open("dueDate", targets)}
               onDelete={() => setDeleting(targets.map((issue) => issue._id))}
             />
@@ -275,6 +286,8 @@ function IssueMenuItems({
   projects,
   canAddSubIssue,
   onNewSubIssue,
+  isSelected,
+  onSelect,
   onCustomDate,
   onDelete,
 }: {
@@ -284,6 +297,8 @@ function IssueMenuItems({
   projects: Project[] | null;
   canAddSubIssue: boolean;
   onNewSubIssue: () => void;
+  isSelected: boolean;
+  onSelect?: () => void;
   onCustomDate: () => void;
   onDelete: () => void;
 }) {
@@ -331,6 +346,13 @@ function IssueMenuItems({
       </ContextMenuGroup>
       <ContextMenuSeparator />
       <ContextMenuGroup>
+        {only && onSelect && (
+          <ContextMenuItem onClick={onSelect}>
+            <SquareCheckIcon />
+            {isSelected ? "Deselect" : "Select"}
+            <Shortcut id="select" />
+          </ContextMenuItem>
+        )}
         {only && (
           <ContextMenuItem onClick={() => openInNewTab(routes.issue(only.key))}>
             <ExternalLinkIcon />

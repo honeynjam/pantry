@@ -13,7 +13,7 @@ export const segmentedFrame =
 export const segmentedItem = [
   "relative flex h-full cursor-default items-center justify-center gap-1.5 rounded-sm px-2.5 text-sm font-medium whitespace-nowrap select-none",
   "text-muted-foreground hover:text-foreground transition-colors duration-(--duration-fast)",
-  "focus-visible:outline-offset-0",
+  "[--focus-outline-offset:0px]",
   "[&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-3.5",
 ].join(" ");
 /** Where you are, in a link row: the same raised surface and blue ink as a chosen option. */
