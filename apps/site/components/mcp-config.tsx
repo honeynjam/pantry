@@ -1,12 +1,8 @@
 "use client";
 
-import * as React from "react";
-import { AnimatePresence, motion } from "motion/react";
-import { Check, Copy } from "lucide-react";
-import { Button } from "@pantry/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pantry/ui/components/tabs";
-import { spring, useMotionTransition } from "@pantry/ui/lib/motion";
 import { mcp } from "@/lib/content";
+import { CopyButton } from "./copy-button";
 
 /** The MCP setup snippet per client, with copy. */
 export function McpConfig() {
@@ -34,40 +30,5 @@ export function McpConfig() {
         </TabsContent>
       ))}
     </Tabs>
-  );
-}
-
-function CopyButton({ text, className }: { text: string; className?: string }) {
-  const [copied, setCopied] = React.useState(false);
-  const swap = useMotionTransition(spring.snappy);
-  React.useEffect(() => {
-    if (!copied) return;
-    const timer = window.setTimeout(() => setCopied(false), 1600);
-    return () => window.clearTimeout(timer);
-  }, [copied]);
-
-  return (
-    <Button
-      variant="ghost"
-      size="icon-sm"
-      className={className}
-      aria-label={copied ? "Copied" : "Copy to clipboard"}
-      onClick={() => {
-        void navigator.clipboard.writeText(text).then(() => setCopied(true));
-      }}
-    >
-      <AnimatePresence mode="popLayout" initial={false}>
-        <motion.span
-          key={copied ? "copied" : "copy"}
-          initial={{ opacity: 0, scale: 0.6 }}
-          animate={{ opacity: 1, scale: 1 }}
-          exit={{ opacity: 0, scale: 0.6 }}
-          transition={swap}
-          className="flex"
-        >
-          {copied ? <Check /> : <Copy />}
-        </motion.span>
-      </AnimatePresence>
-    </Button>
   );
 }

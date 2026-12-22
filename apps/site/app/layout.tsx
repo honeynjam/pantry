@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import type { ReactNode } from "react";
 import { brandName, hero } from "@/lib/content";
+import { docsThemeScript } from "@/lib/docs/theme";
 import { siteUrl } from "@/lib/site-url";
 import "./globals.css";
 
@@ -23,10 +24,16 @@ export const viewport: Viewport = {
   colorScheme: "light dark",
 };
 
-/** Each section sets its own theme (light or dark bands); the root is light. */
+/**
+ * The landing page sets a theme per section (light or dark bands) on a light root. The docs follow the
+ * reader's system or choice, which the inline script applies before the first paint.
+ */
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en">
+    <html lang="en" suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: docsThemeScript }} />
+      </head>
       <body className="text-body">{children}</body>
     </html>
   );

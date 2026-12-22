@@ -16,9 +16,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   `packages/ui` and `packages/app`.
 - **Home shows your work first:** what's open, due in the next seven days and overdue, then the issues to look at first,
   then your products and clients.
+- **The docs have search and dark mode:** press `/` or `⌘K` to find a page, a section or an MCP tool. An outline follows
+  what you're reading, and any page copies as Markdown to hand to an agent.
 - **Issues are easier to read on a phone:** the description, properties and activity are one page that scrolls together.
-- **Two pieces of Pantry aren't MIT:** a stylesheet and part of the sidebar come from Arc Pro. You can run and change them
-  as part of Pantry, but not reuse them on their own. See [NOTICE.md](NOTICE.md).
+- **A few design files aren't MIT:** two stylesheets and part of the sidebar come from Arc Pro. You can run and change
+  them as part of Pantry, but not reuse them on their own. See [NOTICE.md](NOTICE.md).
 
 ### Security
 

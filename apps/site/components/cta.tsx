@@ -5,10 +5,10 @@ import { cn } from "@pantry/ui/lib/utils";
 import { hero, links } from "@/lib/content";
 import { ConvexLogo, GitHubLogo, VercelLogo } from "./logos";
 
-/** Marketing-size buttons on the app's button variants. Monochrome primary, like the app. */
+/** The app's buttons, with a taller one for the landing page. */
 const sizes = {
-  sm: "h-8 rounded-full px-3.5 text-sm",
-  lg: "h-11 rounded-full px-5 text-[0.9375rem] [&_svg:not([class*='size-'])]:size-4",
+  sm: "",
+  lg: "h-11 px-5 text-[0.9375rem] [&_svg:not([class*='size-'])]:size-4",
 };
 
 export function DeployButton({

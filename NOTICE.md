@@ -1,7 +1,7 @@
 # Notices
 
-Pantry is MIT licensed (see [LICENSE](LICENSE)), except for the Arc Pro files below. The same list, file by file, is
-in [packages/ui/src/arc/README.md](packages/ui/src/arc/README.md).
+Pantry is MIT licensed (see [LICENSE](LICENSE)), except for the Arc Pro files below. More on the
+app's files in [packages/ui/src/arc/README.md](packages/ui/src/arc/README.md).
 
 ## Arc Pro: not covered by Pantry's MIT license
 
@@ -10,6 +10,7 @@ Copyright (c) Elia Kuratli, [uiarc.dev](https://uiarc.dev). Used under the
 
 - `packages/ui/src/arc/screen-shell.module.css`
 - the parts of `packages/ui/src/components/sidebar.tsx` adapted from the same screen shell
+- `apps/site/app/docs/docs.css`, adapted from the docs site screen
 
 You can run, change and self-host Pantry with these files in it. Don't take them out to use in another project, or
 share them as a component library, UI kit or template: for that, get Arc Pro.

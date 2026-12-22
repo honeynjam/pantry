@@ -272,6 +272,6 @@ What changed in each release: [CHANGELOG.md](CHANGELOG.md).
 
 ## Licence
 
-MIT, see [LICENSE](LICENSE). The exception is a stylesheet and part of the sidebar from
+MIT, see [LICENSE](LICENSE). The exception is a few pieces of the design from
 [Arc Pro](https://uiarc.dev), which you can run and change as part of Pantry but not reuse on their own: see
 [NOTICE.md](NOTICE.md).
