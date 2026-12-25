@@ -36,7 +36,9 @@ Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/sit
 - Files marked Arc Pro (listed in NOTICE.md) aren't MIT: keep their notice, and list any new one there. Never commit an
   Arc token or registry.
 - Animate only with the motion tokens in packages/ui, and give every animation a reduced-motion branch.
-- Do not build: GitHub PR integration of any kind, agents as members/assignees or agents running inside the app,
+- Chefs (spec "Chefs"): an agent with a name, an owner and its own token. It's a kind of member, so it can be an
+  assignee and claim work. It always runs outside Pantry: no model calls, no runners, no agent processes in the app.
+- Do not build: GitHub PR integration of any kind, agents running inside the app,
   a public REST API, webhooks, saved views UI, cycles, AI helpers, appearance themes,
   local mode, the Mac app beyond the existing apps/desktop spike (v0.2), a hosted plan, Cloudflare deploy,
   or anything on the spec's "Never" list.

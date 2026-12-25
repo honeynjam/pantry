@@ -16,7 +16,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 
 ## 2. Principles
 - **MVP first.** v0.1 ships only what two people need to leave Linear.
-- **Agents stay outside the tool.** They connect over MCP and act as the user who owns the token.
+- **Agents run outside the tool.** They connect over MCP and act as the person who owns the token, or as a chef: an agent with its own name, limits and token (see "Chefs" in §3).
 - **Keyboard first, instant UI.** Realtime Convex queries + optimistic mutations; every core action has a shortcut.
 - **One backend, thin surfaces.** All logic lives in Convex functions; web UI, Mac app and MCP are adapters over it.
 - **Self-host in minutes.** Your own Convex backend + one small Vercel app.
@@ -71,7 +71,20 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 
 ### Removed by Kris (not planned; don't build)
 - **GitHub PR integration of any kind:** no PR links, webhooks, branch or commit parsing, or automatic status moves. GitHub only hosts the repo, README, Releases and CI.
-- **Agents inside the tool:** no agents as members or assignees, no claiming work, no agents running in the app. Agents stay outside and use MCP as the token's owner.
+- **Agents running inside the tool:** no model calls, no runners, no agent processes in the app. Agents run somewhere else and use MCP. (Until 25 Dec 2026 this also ruled out agents as members, as assignees and claiming work. Kris lifted that part for chefs, below.)
+
+### Chefs (Kris, 25 Dec 2026)
+A chef is an agent with a name, a job and limits that looks after a stream of work in one or more spaces. For everyone running Pantry; nothing about chefs shows until a workspace creates its first one.
+- **A kind of member** (`members.chef`): a mascot, a job, an owner (a person), how many issues it may hold at once, paused, retired. It can be an assignee and shows under its own name. It has its own API token (one at a time) and can't sign in to the app.
+- **Works or reviews.** A working chef takes issues, does them and hands them over. A reviewing chef checks what's In Review.
+- **Station** (`chefStations`), per space: the status and labels it may pick up from, a brief, and what it must always ask about. Only people change these, in the app.
+- **Claiming** is one transaction: it succeeds only if the issue is in the chef's station (or assigned to it by hand), nobody else has it, the chef has room and isn't paused. Work waiting for review or for an answer doesn't count as held.
+- **Runs** (`runs`): one claim is one run: its state, worker thread, branch, preview, links and a summary. Plain text and URLs the agent fills in; Pantry doesn't read GitHub. No cost or usage.
+- **Decisions** (`decisions`): a question on an issue, for a person, with optional choices. The issue shows as waiting until a person answers in the app; agents can ask and withdraw, never answer. Works without chefs.
+- **Agent review:** a reviewing chef approves or asks for changes. After a set number of rounds (default 2, per space) the issue goes to the person whatever the verdict.
+- **Needs you:** one list per person across spaces: decisions for them, issues waiting for their review, and chefs that are stuck. Approving records the OK; it doesn't merge or change status.
+- **A chef can't** delete issues, change spaces, statuses or context docs, change its own settings, change issues in spaces it doesn't work in, or mark anything Done.
+- The issue lists carry small copies (`issues.run`, `issues.openDecisions`, `issues.review`) so lists and boards never read the new tables.
 
 ## 4. Core screens and shortcuts
 | Screen | Purpose |
@@ -692,7 +705,7 @@ Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
   The Spaces release ships a TRANSITIONAL schema; read rows through convex/lib/model.ts, never raw.
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
-- Do not build: GitHub PR integration of any kind, agents as members/assignees or agents running inside the app,
+- Do not build: GitHub PR integration of any kind, agents running inside the app,
   a public REST API, webhooks, saved views UI, cycles, AI helpers, appearance themes,
   local mode, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
 
