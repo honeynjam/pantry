@@ -6,6 +6,9 @@ and update your issues. There are two ways to connect, and both act as you:
 - **API token** (Claude Code, Cursor and other clients that let you set a header): create a token and paste a
   snippet.
 
+For an agent that works by itself on a schedule, create a [chef](/docs/chefs) instead: it gets its own name, token and
+limits.
+
 ## Connect Claude (claude.ai, Desktop, mobile)
 
 1. In Claude, open **Customize → Connectors** and click **+ → Add custom connector**.
@@ -61,6 +64,10 @@ Tell the agent "work on PAN-12". It calls `get_issue`, then `get_space_context` 
 that doc. It moves the issue to In Progress with `update_issue` when it starts and to In Review when it's done,
 posts notes with `add_comment` and files follow-ups with `create_sub_issue`. Nothing changes status by itself.
 
+When it needs a call only you can make, it asks with `ask_decision`. The issue shows "Needs an answer" and the question
+waits for you under **Needs you** in the sidebar. Answer it there, and the agent sees it the next time it reads the
+issue.
+
 ## Organise work
 
 Agents can set things up too: "set up a space for Acme with Website and Launch projects and file these issues"
@@ -73,13 +80,15 @@ The agent acts as you, inside your workspace only, and can do what a member can 
 
 - delete spaces, comments or labels, or archive spaces;
 - add or remove statuses;
-- manage invites, members or API tokens.
+- answer a question it or another agent asked you;
+- manage invites, members, chefs or API tokens.
 
 It can delete an issue only by repeating its key (`delete_issue` with `confirm`), and is told to ask you first.
 
 ## Tokens and connected apps
 
-Everything an agent does shows under your name, tagged "via MCP". **Settings → API tokens** lists both your tokens
+Everything an agent does with your token shows under your name, tagged "via MCP". A chef's work shows under the chef's
+name instead, and its token is on its own page. **Settings → API tokens** lists both your tokens
 and your **Connected apps** (the ones you signed in to). Revoking a token or disconnecting an app stops it at once:
 its next call gets a 401. Use one token per machine or agent, so you can revoke one without the others.
 

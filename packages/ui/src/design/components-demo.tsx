@@ -21,9 +21,10 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AvatarStack, PersonAvatar } from "@pantry/ui/components/avatar-stack";
-import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
+import { ChefAvatar, PantryAvatar } from "@pantry/ui/components/pantry-avatar";
 import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import {
+  AVATAR_COLORS,
   PANTRY_SHAPE_NAMES,
   pickPantryAvatar,
   type PantryAvatarValue,
@@ -92,6 +93,7 @@ import {
   PopoverTrigger,
 } from "@pantry/ui/components/popover";
 import { LogoMark } from "@pantry/ui/components/logo-mark";
+import { SpaceTile } from "@pantry/ui/components/space-tile";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import {
@@ -258,7 +260,7 @@ function BadgesAndAvatars() {
           <AvatarStack people={PEOPLE.slice(0, 2)} size="sm" />
         </Specimen>
       </SubSection>
-      <SubSection title="Pantry avatar" hint="seeded by space key · 16 / 20 / 24 / 32 / 48">
+      <SubSection title="Pantry avatar" hint="seeded · 16 / 20 / 24 / 32 / 48">
         <Specimen>
           {PANTRY_SHAPE_NAMES.map((shape) => (
             <PantryAvatar key={shape} seed={shape} shape={shape} size="lg" />
@@ -274,9 +276,63 @@ function BadgesAndAvatars() {
           <AvatarPickerDemo />
         </Specimen>
       </SubSection>
+      <SubSection title="Chef" hint="a pantry avatar in a hat · eyes show the mood">
+        <Specimen>
+          {PANTRY_SHAPE_NAMES.map((shape) => (
+            <ChefAvatar
+              key={shape}
+              seed={shape}
+              look={{ shape, color: pickPantryAvatar(shape).color }}
+              size="xl"
+            />
+          ))}
+        </Specimen>
+        <Specimen>
+          {CHEF_MOODS.map(({ mood, label }) => (
+            <span key={label} className="flex flex-col items-center gap-1.5">
+              <ChefAvatar
+                seed="Toast"
+                look={{ shape: "toast", color: "blue" }}
+                mood={mood}
+                size="xl"
+              />
+              <span className="text-muted-foreground text-xs">{label}</span>
+            </span>
+          ))}
+          <span className="bg-border mx-1 h-6 w-px" />
+          {(["xs", "sm", "default", "lg"] as const).map((size) => (
+            <PersonAvatar
+              key={size}
+              person={{ name: "Toast", chef: { shape: "toast", color: "blue" } }}
+              size={size}
+              mood="asking"
+            />
+          ))}
+        </Specimen>
+      </SubSection>
+      <SubSection title="Space tile" hint="16 / 20 / 24 / 32">
+        <Specimen>
+          {(["xs", "sm", "default", "lg"] as const).map((size) => (
+            <SpaceTile key={size} name="Storefront" color="violet" size={size} />
+          ))}
+          <span className="bg-border mx-1 h-6 w-px" />
+          {AVATAR_COLORS.map((color) => (
+            <SpaceTile key={color} name={color} color={color} />
+          ))}
+        </Specimen>
+      </SubSection>
     </div>
   );
 }
+
+const CHEF_MOODS = [
+  { mood: undefined, label: "Neutral" },
+  { mood: "off", label: "Off shift" },
+  { mood: "working", label: "Working" },
+  { mood: "asking", label: "Asking" },
+  { mood: "stuck", label: "Stuck" },
+  { mood: "done", label: "Done" },
+] as const;
 
 function AvatarPickerDemo() {
   const [avatar, setAvatar] = React.useState<PantryAvatarValue>(() => {

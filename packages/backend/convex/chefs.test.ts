@@ -186,11 +186,24 @@ describe("a chef's token", () => {
     const update = (change: object) =>
       messageOf(s.t.mutation(api.mcp.updateIssue, { token, key, ...change }));
     expect(await update({ assignee: "me" })).toMatch(/claim_issue/);
-    expect(await update({ assignee: "Egg" })).toMatch(/Only a person can assign/);
+    await hire(s, "Jam");
+    expect(await update({ assignee: "Jam" })).toMatch(/Only a person can assign/);
     for (const status of ["In Progress", "In Review", "Done"])
       expect(await update({ status })).toMatch(/Chefs don't move issues/);
     await s.t.mutation(api.mcp.updateIssue, { token, key, status: "Backlog", priority: 2 });
     expect(await issueRow(s.t, key)).toMatchObject({ statusCategory: "backlog", priority: 2 });
+  });
+
+  it("can't mark work ready for itself", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const { key } = await mcpIssue(s, "Not yet");
+    const calls = [
+      s.t.mutation(api.mcp.updateIssue, { token, key, addLabels: ["Bug"] }),
+      s.t.mutation(api.mcp.createIssue, { token, space: "PAN", title: "x", labels: ["bug"] }),
+    ];
+    for (const call of calls) expect(await messageOf(call)).toMatch(/how a person marks work/);
+    await s.t.mutation(api.mcp.updateIssue, { token, key, addLabels: ["Feature"] });
   });
 
   it("gives a person's token a clear way in", async () => {
@@ -280,6 +293,16 @@ describe("claiming", () => {
     ).toMatch(/Toast doesn't work in Website/);
     await s.as.mutation(api.chefs.retire, { chefId: toast.chefId });
     expect(await messageOf(mcpIssue(s, "x", { assignee: "Toast" }))).toMatch(/No member called/);
+  });
+
+  it("isn't given to a chef that only reviews", async () => {
+    const s = await setUp();
+    const egg = await hire(s, "Egg", "review");
+    const { key } = await mcpIssue(s, "x");
+    const issueId = (await issueRow(s.t, key))!._id;
+    expect(
+      await messageOf(s.as.mutation(api.issues.update, { issueId, assigneeId: egg.chefId })),
+    ).toMatch(/only reviews/);
   });
 
   it("stops at a pause, but finishes what it has", async () => {
@@ -553,6 +576,26 @@ describe("agent review", () => {
     await deliver();
     await s.as.mutation(api.chefs.update, { chefId: egg.chefId, paused: true });
     expect((await inbox(s)).reviews).toHaveLength(1);
+  });
+
+  it("goes straight to a person when the reviewer doesn't take that kind of issue", async () => {
+    const { s, egg, deliver } = await kitchen();
+    await s.as.mutation(api.chefs.setStation, {
+      chefId: egg.chefId,
+      spaceId: s.spaceId,
+      allLabelIds: [s.bugId],
+    });
+    await deliver();
+    expect((await checkIn(s, egg.token)).ready).toEqual([]);
+    expect((await inbox(s)).reviews).toHaveLength(1);
+  });
+
+  it("isn't up for a person while a chef is reviewing it", async () => {
+    const { s, egg, key, deliver } = await kitchen();
+    await deliver();
+    await claim(s, egg.token, key);
+    await s.as.mutation(api.chefs.update, { chefId: egg.chefId, paused: true });
+    expect((await inbox(s)).reviews).toEqual([]);
   });
 
   it("keeps each chef to its own finish", async () => {

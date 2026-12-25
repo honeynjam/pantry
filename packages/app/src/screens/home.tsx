@@ -9,7 +9,7 @@ import { cn } from "@pantry/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { EntryGate } from "../entry";
 import { statusColor, type ListIssue } from "../issues/lookups";
 import { byUrgency } from "../issues/urgency";
@@ -20,6 +20,7 @@ import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { NotMemberScreen } from "./not-member";
+import { people, personOf } from "../lib/people";
 
 /** How many of my issues Home lists before "All my issues". */
 const SHOWN = 8;
@@ -59,20 +60,13 @@ function WorkspaceHome({ data }: { data: WorkspaceData }) {
               Your open issues and the {spaceNoun(groups)} they belong to.
             </p>
           </div>
-          {data.members.length > 1 && (
+          {people(data.members).length > 1 && (
             <Link
               href={routes.settings("members")}
               className="rounded-full max-sm:hidden"
-              aria-label={`${data.members.length} members`}
+              aria-label={`${people(data.members).length} members`}
             >
-              <AvatarStack
-                people={data.members.map((member) => ({
-                  id: member._id,
-                  name: member.displayName,
-                  avatarUrl: member.avatarUrl,
-                }))}
-                max={4}
-              />
+              <AvatarStack people={people(data.members).map(personOf)} max={4} />
             </Link>
           )}
         </div>
@@ -153,7 +147,7 @@ function WorkspaceHome({ data }: { data: WorkspaceData }) {
                 return (
                   <li key={space._id}>
                     <HomeRow href={routes.space(space.key)}>
-                      <SpaceAvatar space={space} size="sm" />
+                      <SpaceIcon space={space} size="sm" />
                       <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
                       {projects.length > 0 && (
                         <span className="text-muted-foreground tabular text-sm max-sm:hidden">
@@ -220,7 +214,7 @@ function HomeIssue({ issue, data }: { issue: ListIssue; data: WorkspaceData }) {
         <span className="text-muted-foreground tabular w-16 shrink-0 text-right text-sm max-sm:hidden">
           {issue.key}
         </span>
-        {space && <SpaceAvatar space={space} size="sm" />}
+        {space && <SpaceIcon space={space} size="sm" />}
       </HomeRow>
     </li>
   );

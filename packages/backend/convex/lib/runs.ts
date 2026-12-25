@@ -6,7 +6,7 @@ import { withdrawDecisionsOf } from "./decisions";
 import { fail } from "./errors";
 import { changeStatus, firstStatus } from "./issues";
 import { issueSpaceId } from "./model";
-import { reviewRoundsOf, type Chef } from "./rules";
+import { matchesLabels, reviewRoundsOf, type Chef } from "./rules";
 import { stopRun } from "./runMarkers";
 import { getSpace } from "./spaces";
 
@@ -70,11 +70,6 @@ export type Blocker =
   | { why: "inReview" | "notInReview" | "reviewed" | "ownWork" | "full" }
   | { why: "held" | "assigned"; by: Id<"members"> };
 
-const hasLabels = (issue: Pick<Doc<"issues">, "labelIds">, station: Doc<"chefStations">) =>
-  station.allLabelIds.every((id) => issue.labelIds.includes(id)) &&
-  (station.anyLabelIds.length === 0 ||
-    station.anyLabelIds.some((id) => issue.labelIds.includes(id)));
-
 /**
  * The one rule for what a chef may claim, used by `claim` and by the list of what's ready. An issue a
  * person assigned to the chef by hand skips the station's filter, never the limit.
@@ -97,12 +92,12 @@ export function blockerFor(desk: Desk, issue: Doc<"issues">): Blocker | null {
     if (issue.statusCategory !== "review") return { why: "notInReview" };
     if (mine) return { why: "ownWork" };
     if (issue.review && issue.review.state !== "waiting") return { why: "reviewed" };
-    if (!hasLabels(issue, station)) return { why: "notInStation" };
+    if (!matchesLabels(issue, station)) return { why: "notInStation" };
   } else {
     if (issue.statusCategory === "review") return { why: "inReview" };
     if (!mine) {
       if (issue.assigneeId) return { why: "assigned", by: issue.assigneeId };
-      if (issue.statusId !== station.statusId || !hasLabels(issue, station))
+      if (issue.statusId !== station.statusId || !matchesLabels(issue, station))
         return { why: "notInStation" };
     }
   }

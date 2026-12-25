@@ -21,15 +21,25 @@ export const TOKEN_PLACEHOLDER = "<your-token>";
 /** The MCP endpoint of the instance the app is served from. */
 export const mcpUrl = (origin: string) => `${origin.replace(/\/+$/, "")}/api/mcp`;
 
-export function claudeCodeSnippet(url: string, token = TOKEN_PLACEHOLDER) {
-  return `claude mcp add --transport http ${MCP_SERVER_NAME} ${url} --header "Authorization: Bearer ${token}"`;
+/** `server`: a chef's own entry (`pantry-toast`), so it never shares one with you or another chef. */
+export function claudeCodeSnippet(
+  url: string,
+  token = TOKEN_PLACEHOLDER,
+  server = MCP_SERVER_NAME,
+) {
+  return `claude mcp add --transport http ${server} ${url} --header "Authorization: Bearer ${token}"`;
 }
 
-export function cursorSnippet(url: string) {
+/** Codex reads the token from an environment variable (checked against its CLI, 25 Dec 2026). */
+export function codexSnippet(url: string, server: string, tokenVar: string) {
+  return `codex mcp add ${server} --url ${url} --bearer-token-env-var ${tokenVar}`;
+}
+
+export function cursorSnippet(url: string, server = MCP_SERVER_NAME, tokenVar = TOKEN_ENV_VAR) {
   return JSON.stringify(
     {
       mcpServers: {
-        [MCP_SERVER_NAME]: { url, headers: { Authorization: `Bearer \${env:${TOKEN_ENV_VAR}}` } },
+        [server]: { url, headers: { Authorization: `Bearer \${env:${tokenVar}}` } },
       },
     },
     null,
@@ -37,8 +47,8 @@ export function cursorSnippet(url: string) {
   );
 }
 
-export function cursorEnvSnippet(token = TOKEN_PLACEHOLDER) {
-  return `export ${TOKEN_ENV_VAR}=${token}`;
+export function cursorEnvSnippet(token = TOKEN_PLACEHOLDER, tokenVar = TOKEN_ENV_VAR) {
+  return `export ${tokenVar}=${token}`;
 }
 
 /** The steps for apps that connect with just the URL and a sign-in (MCP OAuth). */

@@ -1,6 +1,6 @@
 /**
- * Pantry avatars: pantry items cut from thick felt card, with a pair of eyes, for projects and
- * workspaces.
+ * Pantry avatars: pantry items cut from thick felt card, with a pair of eyes. They're the faces of
+ * chefs (agents with a name), who wear a hat, and of the brand; spaces have a plain letter tile.
  *
  * Plain data on a 32×32 grid so the React component and any static renderer draw the same thing.
  * A shape is one silhouette (`d`, even-odd, so holes show the edge behind them) drawn twice: a dark
@@ -19,6 +19,8 @@ export type AvatarShape = {
   creaseWidth?: number;
   /** Where the eyes sit (the point between them) and how big they are. */
   face: { x: number; y: number; scale?: number };
+  /** Where a chef's hat sits: the middle of its band, how far it leans and how big it is. */
+  hat: { x: number; y: number; tilt?: number; scale?: number };
 };
 
 export type EyeMark =
@@ -41,18 +43,21 @@ export const PANTRY_SHAPES = {
     creases:
       "M8.4 26.6V12.1C6.3 11.5 5.4 10.4 5.4 9.2c0-2 2.1-3.4 4.8-3.4h11.6c2.7 0 4.8 1.4 4.8 3.4 0 1.2-.9 2.3-3 2.9v14.5z",
     face: { x: 15.4, y: 16.5 },
+    hat: { x: 15.6, y: 5 },
   },
   loaf: {
     name: "Loaf",
     d: "M3.5 26v-7c0-3.4 1.4-6 3.8-7.3C8.4 9.2 10.4 8 12.4 8.5c1.3-1.8 3.2-2.4 5-1.7 1.9-.6 3.8.5 4.6 2.5 2.3-.3 4.4 1.3 5.1 3.7 1.1 1.6 1.4 3.6 1.4 6v7c0 1.4-1.1 2.5-2.5 2.5H6C4.6 28.5 3.5 27.4 3.5 26z",
     creases: "M9.6 12.4l1.4-1.7M14.8 10.6l1.4-1.7M20 11.8l1.4-1.7",
     face: { x: 15.4, y: 19.5 },
+    hat: { x: 16, y: 9 },
   },
   jam: {
     name: "Jam jar",
     d: "M9.7 3.5h12.6c.7 0 1.2.5 1.2 1.2V7c0 .6-.4 1-.9 1.1v1.3c2.4.4 3.9 2.2 3.9 5.1v10c0 2.5-2 4.5-4.5 4.5H10c-2.5 0-4.5-2-4.5-4.5v-10c0-2.9 1.5-4.7 3.9-5.1V8.1c-.5-.1-.9-.5-.9-1.1V4.7c0-.7.5-1.2 1.2-1.2z",
     creases: "M9.4 9.4h13.2",
     face: { x: 15.4, y: 19 },
+    hat: { x: 16, y: 4.6 },
   },
   honey: {
     name: "Honey pot",
@@ -60,11 +65,13 @@ export const PANTRY_SHAPES = {
     creases:
       "M7.4 11.6c1.6.4 1.9 3 3 3s1.3-2.2 2.6-2.2 1.6 3.9 3.1 3.9 1.6-3.6 3-3.6 1.4 1.6 2.5 1.6 1.4-2 2.9-2.7",
     face: { x: 15.4, y: 20 },
+    hat: { x: 16, y: 6.6 },
   },
   egg: {
     name: "Egg",
     d: "M16 3c5.8 0 11 8.6 11 16 0 6.4-4.9 10.5-11 10.5S5 25.4 5 19C5 11.6 10.2 3 16 3z",
     face: { x: 15.4, y: 18.5 },
+    hat: { x: 15.8, y: 6.6 },
   },
   cookie: {
     name: "Cookie",
@@ -72,36 +79,42 @@ export const PANTRY_SHAPES = {
     creases: "M9.6 10.4h.01M7.4 19h.01M12.4 25.4h.01M21.2 24.6h.01M25 19.4h.01",
     creaseWidth: 2,
     face: { x: 14.6, y: 17.5 },
+    hat: { x: 12.6, y: 6.4, tilt: -12 },
   },
   cheese: {
     name: "Cheese",
     d: "M4 15 22 5.5c1-.5 2.2-.3 2.8.6L28 11v15.5c0 1.1-.9 2-2 2H6c-1.1 0-2-.9-2-2zM24.3 14a1.5 1.5 0 1 0 0 3 1.5 1.5 0 1 0 0-3zM8.2 22.6a1.7 1.7 0 1 0 0 3.4 1.7 1.7 0 1 0 0-3.4zM24.6 23.4a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 1 0 0-2.2z",
     creases: "M4.6 15 27.4 11",
     face: { x: 15, y: 20.5 },
+    hat: { x: 21.4, y: 7.6, tilt: -16, scale: 0.92 },
   },
   milk: {
     name: "Milk carton",
     d: "M8 12.5 11.6 6.2H14V4c0-.6.4-1 1-1h2c.6 0 1 .4 1 1v2.2h2.4L24 12.5V28c0 .8-.7 1.5-1.5 1.5h-13C8.7 29.5 8 28.8 8 28z",
     creases: "M8.6 12.5h14.8",
     face: { x: 15.6, y: 20.5 },
+    hat: { x: 16, y: 5.4, scale: 0.92 },
   },
   muffin: {
     name: "Muffin",
     d: "M5.8 19c-.9-.2-1.3-.8-1.3-1.6 0-6.5 5.1-10.9 11.5-10.9s11.5 4.4 11.5 10.9c0 .8-.4 1.4-1.3 1.6l-2.6 8.7c-.2.8-.9 1.3-1.7 1.3H10.1c-.8 0-1.5-.5-1.7-1.3z",
     creases: "M6.6 19h18.8M12.2 21.4l.6 5.4M16 21.4v5.4M19.8 21.4l-.6 5.4",
     face: { x: 15.4, y: 13.4, scale: 0.9 },
+    hat: { x: 15.8, y: 8.8 },
   },
   sack: {
     name: "Flour sack",
     d: "M10.6 9.6C8.2 12.8 5 16.8 5 22.2c0 5.2 3 7.3 11 7.3s11-2.1 11-7.3c0-5.4-3.2-9.4-5.6-12.6.6-.3.9-.8.7-1.4 1.4-2-.1-4.8-2.7-4-1.2-1.6-5.6-1.6-6.8 0-2.6-.8-4.1 2-2.7 4-.2.6.1 1.1.7 1.4z",
     creases: "M11 9.1h10",
     face: { x: 15.4, y: 20 },
+    hat: { x: 16, y: 5.4, scale: 0.95 },
   },
   bottle: {
     name: "Bottle",
     d: "M13.5 3h5c.5 0 .8.4.8.8v1.7c0 .4-.3.7-.7.8v3.9c3.8 1.4 5.9 4.2 5.9 7.8v9c0 1.4-1.1 2.5-2.5 2.5H10c-1.4 0-2.5-1.1-2.5-2.5v-9c0-3.6 2.1-6.4 5.9-7.8V6.3c-.4-.1-.7-.4-.7-.8V3.8c0-.4.3-.8.8-.8z",
     creases: "M13.4 6.3h5.2",
     face: { x: 15.4, y: 20 },
+    hat: { x: 16, y: 4.6, scale: 0.82 },
   },
 } satisfies Record<string, AvatarShape>;
 
@@ -194,6 +207,24 @@ export type AvatarColor = (typeof AVATAR_COLORS)[number];
 
 /** How far the edge layer sits behind the face layer, in grid units. */
 export const AVATAR_DEPTH = { x: 1.4, y: 1.7 };
+
+/** The chef's hat, on the same grid: its band's middle at 0,0, growing up. */
+export const CHEF_HAT = {
+  d: "M-5.6 0V-4.4C-9.4-4.8-9.9-10-6-10.8-4.7-14 4.7-14 6-10.8 9.9-10 9.4-4.8 5.6-4.4V0z",
+  creases: "M-5.3-3.4h10.6M-2.4-5.4v-2.8M2.2-5.4v-2.8",
+  face: "oklch(0.965 0.012 85)",
+  edge: "oklch(0.74 0.025 80)",
+};
+
+/** What a chef is up to. Its eyes say so; always pair them with the words. */
+export type ChefMood = "off" | "working" | "asking" | "stuck" | "done";
+export const MOOD_EXPRESSION: Record<ChefMood, PantryExpression> = {
+  off: "sleepy",
+  working: "dots",
+  asking: "surprised",
+  stuck: "grumpy",
+  done: "happy",
+};
 
 function hash(seed: string): number {
   let value = 0;

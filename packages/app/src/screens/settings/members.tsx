@@ -16,23 +16,24 @@ import { fullDate, timeAgo } from "../../lib/format";
 import type { WorkspaceData } from "../../shell/app-shell";
 import { describeError, FormError } from "../form-error";
 import { SettingsEmpty, SettingsGroup, SettingsList, SettingsPanel, SettingsRow } from "./parts";
+import { people, personOf } from "../../lib/people";
 
 export function MembersSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
   return (
     <SettingsPanel
       title="Members"
-      description="People in this workspace. Agents aren't members: they work over MCP as the person whose token they use."
+      description="People in this workspace. An agent works over MCP as the person whose token it uses, or as a chef with a name of its own (Settings → Chefs)."
     >
       {isOwner && <InviteForm />}
-      <SettingsGroup title="Members" hint={<span className="tabular">{data.members.length}</span>}>
+      <SettingsGroup
+        title="Members"
+        hint={<span className="tabular">{people(data.members).length}</span>}
+      >
         <SettingsList>
-          {data.members.map((member) => (
+          {people(data.members).map((member) => (
             <SettingsRow key={member._id}>
-              <PersonAvatar
-                person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-                size="sm"
-              />
+              <PersonAvatar person={personOf(member)} size="sm" />
               <span className="text-foreground min-w-0 flex-1 truncate">
                 {member.displayName}
                 {member._id === data.me._id && (

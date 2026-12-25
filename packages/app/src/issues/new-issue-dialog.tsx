@@ -17,7 +17,8 @@ import { ChevronRightIcon } from "lucide-react";
 import { useRef, useState, type FormEvent, type RefObject } from "react";
 import { toast } from "sonner";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../components/markdown-editor";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
+import { assignees } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useShortcutScope } from "../use-shortcuts";
 import { useAutoHeight } from "../lib/auto-height";
@@ -165,7 +166,7 @@ function NewIssueForm({
       className="flex flex-col"
     >
       <div className="text-text-secondary flex items-center gap-1.5 px-5 pt-4.5 text-sm">
-        <SpaceAvatar space={space} size="sm" />
+        <SpaceIcon space={space} size="sm" />
         <span className="text-foreground">{space.name}</span>
         <ChevronRightIcon className="text-muted-foreground size-3.5" aria-hidden />
         {defaults.parent ? (
@@ -221,6 +222,7 @@ function NewIssueForm({
         <PriorityPicker value={priority} onChange={setPriority} variant="chip" />
         <AssigneePicker
           members={data.members}
+          options={assignees(data.members, data.chefSpaces, space._id)}
           me={data.me}
           value={assigneeId}
           onChange={(id) => setAssigneeId(id ?? undefined)}

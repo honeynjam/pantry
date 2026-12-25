@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { hasReviewer } from "./lib/chefs";
+import { reviewStations } from "./lib/chefs";
 import { decisionsOf } from "./lib/decisions";
 import { notFound } from "./lib/errors";
 import {
@@ -15,7 +15,7 @@ import {
   updateIssue,
 } from "./lib/issues";
 import { isProject } from "./lib/model";
-import { isTerminal, OPEN_CATEGORIES } from "./lib/rules";
+import { isTerminal, matchesLabels, OPEN_CATEGORIES } from "./lib/rules";
 import { searchIssues } from "./lib/search";
 import { getProject } from "./lib/spaces";
 import { priority } from "./schema";
@@ -178,8 +178,10 @@ export const get = query({
       /** Oldest first. Withdrawn ones are only in the activity. */
       decisions: decisions.filter((row) => row.state !== "withdrawn"),
       runs: runs.reverse(),
-      /** Whether a chef checks issues in this space before a person does. */
-      hasReviewer: issue.spaceId ? await hasReviewer(ctx, issue.spaceId) : false,
+      /** Whether a chef will check this issue before a person does. */
+      hasReviewer: issue.spaceId
+        ? (await reviewStations(ctx, issue.spaceId)).some((row) => matchesLabels(issue, row))
+        : false,
     };
   },
 });

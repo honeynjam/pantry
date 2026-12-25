@@ -11,9 +11,10 @@ import { cn } from "@pantry/ui/lib/utils";
 import { InboxIcon, KanbanIcon, ListIcon, SettingsIcon } from "lucide-react";
 import type { ComponentType } from "react";
 import { EmptyState } from "../components/empty-state";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { routes, useNavigation } from "../navigation";
 import { PageTitle, type WorkspaceData } from "../shell/app-shell";
+import { people, personOf } from "../lib/people";
 
 export type SpaceView = "list" | "board" | "settings";
 
@@ -33,7 +34,7 @@ export function SpaceTitle({ data, spaceKey }: { data: WorkspaceData; spaceKey: 
   const space = data.spaces.find((row) => row.key === spaceKey);
   return (
     <>
-      <PageTitle icon={<SpaceAvatar space={space ?? { key: spaceKey }} size="sm" />}>
+      <PageTitle icon={<SpaceIcon space={space ?? { key: spaceKey }} size="sm" />}>
         {space?.name ?? spaceKey}
       </PageTitle>
       <IssueKey value={spaceKey} className="max-sm:hidden" />
@@ -57,15 +58,7 @@ export function SpaceActions({
   const carry = (id: SpaceView) => (id === "settings" ? "" : search);
   return (
     <>
-      <AvatarStack
-        people={data.members.map((member) => ({
-          id: member._id,
-          name: member.displayName,
-          avatarUrl: member.avatarUrl,
-        }))}
-        max={4}
-        className="max-md:hidden"
-      />
+      <AvatarStack people={people(data.members).map(personOf)} max={4} className="max-md:hidden" />
       <nav aria-label="Space views" className={segmentedFrame}>
         {VIEWS.map(({ id, label, href, icon: Icon }) => (
           <Link

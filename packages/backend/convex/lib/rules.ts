@@ -40,8 +40,9 @@ export const isRetired = (chef: Chef) => chef.chef.retiredAt !== undefined;
 /** A chef that hasn't been retired: it can be assigned and use its token. */
 export const isActiveChef = (member: Member): member is Chef =>
   isChef(member) && member.chef.retiredAt === undefined;
-/** Everyone who can be given an issue: people and active chefs. */
-export const isAssignable = (member: Member) => isPerson(member) || isActiveChef(member);
+/** Everyone who can be given an issue: people, and active chefs that do work rather than review it. */
+export const isAssignable = (member: Member) =>
+  isPerson(member) || (isActiveChef(member) && member.chef.does === "work");
 
 /** A run with no sign of life for this long shows as stuck. Chefs are told to check in more often. */
 export const STALE_RUN_MS = 2 * 60 * 60 * 1000;
@@ -55,16 +56,25 @@ export const DEFAULT_REVIEW_ROUNDS = 2;
 export const reviewRoundsOf = (space: { reviewRounds?: number }) =>
   space.reviewRounds ?? DEFAULT_REVIEW_ROUNDS;
 
+/** Whether an issue has the labels a chef's station asks for: all of one set, any of the other. */
+export const matchesLabels = (
+  issue: Pick<Doc<"issues">, "labelIds">,
+  station: Pick<Doc<"chefStations">, "allLabelIds" | "anyLabelIds">,
+) =>
+  station.allLabelIds.every((id) => issue.labelIds.includes(id)) &&
+  (station.anyLabelIds.length === 0 ||
+    station.anyLabelIds.some((id) => issue.labelIds.includes(id)));
+
 /**
- * Whether an issue in In Review is waiting for a person rather than for a reviewing chef: there's no
- * chef reviewing in its space, one approved it, it ran out of rounds, or the reviewer gave it back.
+ * Whether an issue in In Review is waiting for a person rather than for a reviewing chef: no chef will
+ * review it, one approved it, or it ran out of rounds.
  */
 export function needsPersonReview(
   issue: Pick<Doc<"issues">, "statusCategory" | "review" | "run">,
   space: { hasReviewer: boolean; rounds: number },
 ): boolean {
   if (issue.statusCategory !== "review" || issue.review?.state === "accepted") return false;
-  if (issue.run?.state === "givenBack") return false; // listed as stuck instead
+  if (issue.run) return false; // being reviewed right now, or given back (listed as stuck instead)
   if (!space.hasReviewer) return true;
   if (!issue.review) return false;
   return (

@@ -31,11 +31,13 @@ import {
 import type { FunctionReturnType } from "convex/server";
 import { useQuery } from "convex/react";
 import { Keycap } from "@pantry/ui/components/keycap";
+import { ChefAvatar } from "@pantry/ui/components/pantry-avatar";
 import { RollingNumber } from "@pantry/ui/components/rolling-number";
 import {
   CircleUserRoundIcon,
   FileUpIcon,
   HouseIcon,
+  InboxIcon,
   LoaderCircleIcon,
   PlusIcon,
   SearchIcon,
@@ -46,10 +48,14 @@ import {
 import type { Doc } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { useEffect, useState, type ReactNode } from "react";
+import { useNeedsYou } from "../chefs/needs-you";
+import { chefStatus } from "../chefs/status";
+import { useNow } from "../chefs/use-now";
 import { preloadMarkdownEditor, whenIdle } from "../components/markdown-editor";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { parseFilters, slug } from "../issues/filters";
 import { useStable } from "../lib/stable";
+import { activeChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { LoadingScreen } from "../screens/loading";
 import { AppCommandsProvider, useAppCommands } from "./app-commands";
@@ -61,6 +67,7 @@ import { UserMenu } from "./user-menu";
 export type WorkspaceData = FunctionReturnType<typeof api.workspace.current>;
 
 const SIDEBAR_KEY = `${brand.name.toLowerCase()}-sidebar-open`;
+const CHEFS_KEY = `${brand.name.toLowerCase()}-sidebar-chefs-open`;
 const groupKey = (kind: Kind) => `${brand.name.toLowerCase()}-sidebar-${kind}-open`;
 
 /** What's folded in the sidebar is remembered per device; open is the default. */
@@ -98,7 +105,7 @@ function SpaceNavItem({ space, projects }: { space: Doc<"spaces">; projects: Pro
     <SidebarItem
       data-space-id={space._id}
       render={<Link href={list} />}
-      icon={<SpaceAvatar space={space} size="xs" />}
+      icon={<SpaceIcon space={space} size="xs" />}
       label={space.name}
       meta={space.key}
       active={
@@ -198,11 +205,62 @@ function NewIssueButton() {
   );
 }
 
+/** The workspace's chefs and what each is doing. Not there at all until the first one is created. */
+function ChefsSection({ data }: { data: WorkspaceData }) {
+  const { pathname, Link } = useNavigation();
+  const { newChef } = useAppCommands();
+  const chefs = activeChefs(data.members);
+  const activity = useQuery(api.chefs.list, chefs.length > 0 ? {} : "skip");
+  const now = useNow();
+  if (chefs.length === 0) return null;
+  return (
+    <SidebarSection
+      label="Chefs"
+      defaultExpanded={readOpen(CHEFS_KEY)}
+      onExpandedChange={(expanded) => saveOpen(CHEFS_KEY, expanded)}
+      action={
+        <SidebarSectionAction aria-label="New chef" title="New chef" onClick={() => newChef()}>
+          <PlusIcon />
+        </SidebarSectionAction>
+      }
+    >
+      <SidebarNav aria-label="Chefs">
+        {chefs.map((chef) => {
+          const status = chefStatus(
+            chef,
+            activity?.find((row) => row.chefId === chef._id),
+            now,
+          );
+          return (
+            <SidebarItem
+              key={chef._id}
+              render={<Link href={routes.chef(chef._id)} />}
+              icon={
+                <ChefAvatar
+                  seed={chef.displayName}
+                  look={chef.chef.avatar}
+                  mood={activity ? status.mood : undefined}
+                  // Bigger than an icon, in an icon's place: the eyes have to be readable.
+                  className="-m-1 size-6!"
+                />
+              }
+              label={chef.displayName}
+              meta={activity ? status.short : undefined}
+              active={pathname === routes.chef(chef._id)}
+            />
+          );
+        })}
+      </SidebarNav>
+    </SidebarSection>
+  );
+}
+
 function AppSidebar({ data }: { data: WorkspaceData }) {
   const { pathname, search, Link } = useNavigation();
   const { openPalette, newSpace } = useAppCommands();
   const { setSheetOpen } = useSidebar();
   const mine = useQuery(api.issues.listMine);
+  const needsYou = useNeedsYou();
   // On a phone the sidebar is a sheet: going somewhere closes it.
   useEffect(() => setSheetOpen(false), [pathname, search, setSheetOpen]);
   return (
@@ -230,6 +288,13 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             label="My issues"
             meta={mine === undefined ? undefined : <RollingNumber value={mine.length} />}
             active={pathname === routes.myIssues}
+          />
+          <SidebarItem
+            render={<Link href={routes.needsYou} />}
+            icon={<InboxIcon />}
+            label="Needs you"
+            meta={needsYou?.count ? <RollingNumber value={needsYou.count} /> : undefined}
+            active={pathname === routes.needsYou}
           />
         </SidebarNav>
         <SidebarContextMenu data={data}>
@@ -261,6 +326,7 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             </SidebarSection>
           ))}
         </SidebarContextMenu>
+        <ChefsSection data={data} />
       </SidebarContent>
       <SidebarFooter>
         <SidebarNav aria-label="Settings">

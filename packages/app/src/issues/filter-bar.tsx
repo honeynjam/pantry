@@ -1,5 +1,6 @@
 "use client";
 
+import { isAssignable } from "@pantry/backend/rules";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import {
@@ -42,6 +43,7 @@ import {
 } from "./filters";
 import { projectColor } from "../shell/space-color";
 import { statusColor, type Lookups } from "./lookups";
+import { personOf } from "../lib/people";
 
 const URL_DEBOUNCE_MS = 250;
 
@@ -229,25 +231,15 @@ export function FilterBar({
               {
                 value: "me",
                 name: "Me",
-                icon: (
-                  <PersonAvatar
-                    person={{ name: data.me.displayName, avatarUrl: data.me.avatarUrl }}
-                    size="xs"
-                  />
-                ),
+                icon: <PersonAvatar person={personOf(data.me)} size="xs" />,
               },
               { value: "none", name: "No assignee", icon: <UserRoundIcon /> },
               ...data.members
-                .filter((member) => member._id !== data.me._id)
+                .filter((member) => member._id !== data.me._id && isAssignable(member))
                 .map((member) => ({
                   value: member._id as AssigneeFilter,
                   name: member.displayName,
-                  icon: (
-                    <PersonAvatar
-                      person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-                      size="xs"
-                    />
-                  ),
+                  icon: <PersonAvatar person={personOf(member)} size="xs" />,
                 })),
             ] satisfies { value: AssigneeFilter; name: string; icon: ReactNode }[]
           ).map((option) => (

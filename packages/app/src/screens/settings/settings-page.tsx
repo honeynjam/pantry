@@ -4,6 +4,7 @@ import { cn } from "@pantry/ui/lib/utils";
 import { motion, spring, useMotionTransition } from "@pantry/ui/lib/motion";
 import {
   ArrowDownUpIcon,
+  ChefHatIcon,
   CircleDashedIcon,
   FolderIcon,
   KeyRoundIcon,
@@ -18,6 +19,7 @@ import { routes, useNavigation, type SettingsSection } from "../../navigation";
 import { AppShell, PageTitle, type WorkspaceData } from "../../shell/app-shell";
 import { NotMemberScreen } from "../not-member";
 import { modeOf, vocabulary } from "../../lib/vocabulary";
+import { ChefsSettings } from "./chefs";
 import { GeneralSettings } from "./general";
 import { ImportExportSettings } from "./import-export";
 import { LabelsSettings } from "./labels";
@@ -49,6 +51,13 @@ const SECTIONS: SectionDef[] = [
     icon: UsersIcon,
     group: "Workspace",
     render: (data) => <MembersSettings data={data} />,
+  },
+  {
+    id: "chefs",
+    label: "Chefs",
+    icon: ChefHatIcon,
+    group: "Workspace",
+    render: (data) => <ChefsSettings data={data} />,
   },
   {
     id: "spaces",
@@ -90,7 +99,7 @@ const SECTIONS: SectionDef[] = [
 const GROUPS = ["Workspace", "Account"] as const;
 
 /**
- * Workspace settings (members and invites, spaces, labels, statuses, import and export) and my API
+ * Workspace settings (members and invites, chefs, spaces, labels, statuses, import and export) and my API
  * tokens (spec §4, §6).
  */
 export function SettingsPage({ section }: { section: string }) {

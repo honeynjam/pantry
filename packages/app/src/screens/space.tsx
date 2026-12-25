@@ -339,6 +339,13 @@ export function IssueList({
     [issues, groupBy, lookups.data.statuses, projects],
   );
   const ordered = useMemo(() => groups.flatMap((group) => group.issues), [groups]);
+  // In a space's list, only the chefs that work there can be picked; My issues spans spaces.
+  const options = useMemo(() => {
+    const spaceId = issues[0]?.spaceId;
+    return lookups.assignees(
+      issues.every((issue) => issue.spaceId === spaceId) ? spaceId : undefined,
+    );
+  }, [issues, lookups]);
   const selection = useIssueSelection({ ordered, lookups, actions, container });
   const { cursor, selected, setCursor, toggle } = selection.value;
   const dropGroups = useMemo<DropGroup[]>(
@@ -358,11 +365,7 @@ export function IssueList({
   );
 
   return (
-    <RowPickers
-      statuses={lookups.data.statuses}
-      members={lookups.data.members}
-      me={lookups.data.me}
-    >
+    <RowPickers statuses={lookups.data.statuses} members={options} me={lookups.data.me}>
       <IssueContextMenu
         issues={ordered}
         selected={selected}

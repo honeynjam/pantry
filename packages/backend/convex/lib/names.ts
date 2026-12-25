@@ -73,8 +73,8 @@ export async function resolveLabelsByName(
 }
 
 /**
- * An assignee: `"me"` (who the token acts as), `"none"` (null) or the display name of a person or an
- * active chef. People's names can repeat, so two matches are an error too.
+ * An assignee: `"me"` (who the token acts as), `"none"` (null) or the display name of a person or a
+ * working chef. People's names can repeat, so two matches are an error too.
  */
 export async function resolveAssignee(
   ctx: QueryCtx,

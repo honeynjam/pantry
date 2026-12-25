@@ -18,8 +18,12 @@ const MAX_ANSWER = 4_000;
 const MAX_OPEN = 10;
 const ACTIVITY_TEXT = 140;
 
+/** For the history: one short line, without the markdown for bold and code. */
 const oneLine = (text: string) => {
-  const line = text.trim().replace(/\s+/g, " ");
+  const line = text
+    .replace(/\*\*|__|`/g, "")
+    .trim()
+    .replace(/\s+/g, " ");
   return line.length > ACTIVITY_TEXT ? `${line.slice(0, ACTIVITY_TEXT - 1).trimEnd()}…` : line;
 };
 

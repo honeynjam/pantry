@@ -5,17 +5,21 @@ import type { ComponentProps, ReactNode } from "react";
 export function SettingsPanel({
   title,
   description,
+  lead,
   actions,
   children,
 }: {
   title: string;
   description?: ReactNode;
+  /** Beside the title: a chef's face. */
+  lead?: ReactNode;
   actions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex w-full max-w-2xl flex-col gap-8">
-      <div className="flex items-start gap-4">
+      <div className={cn("flex gap-4", lead ? "items-center" : "items-start")}>
+        {lead}
         <div className="flex min-w-0 flex-1 flex-col gap-1">
           <h2 className="text-foreground text-lg">{title}</h2>
           {description && <p className="text-text-secondary text-sm text-pretty">{description}</p>}

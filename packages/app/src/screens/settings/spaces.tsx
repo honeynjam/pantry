@@ -5,7 +5,7 @@ import { Button } from "@pantry/ui/components/button";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useState } from "react";
 import { NewSpaceDialog } from "../../components/new-space-dialog";
-import { SpaceAvatar } from "../../components/space-avatar";
+import { SpaceIcon } from "../../components/space-icon";
 import { routes, useNavigation } from "../../navigation";
 import type { WorkspaceData } from "../../shell/app-shell";
 import { KIND_LABEL, kindOf, modeOf, vocabulary } from "../../lib/vocabulary";
@@ -43,7 +43,7 @@ export function SpacesSettings({ data }: { data: WorkspaceData }) {
                   href={routes.spaceSettings(space.key)}
                   className="group h-row hover:bg-accent flex items-center gap-3 px-3 text-sm transition-colors duration-(--duration-instant)"
                 >
-                  <SpaceAvatar space={space} size="sm" />
+                  <SpaceIcon space={space} size="sm" />
                   <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
                   {(words.asksKind || kindOf(space) !== words.defaultKind) && (
                     <span className="text-muted-foreground text-xs">

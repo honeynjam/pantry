@@ -6,9 +6,17 @@ import {
   AvatarGroupCount,
   AvatarImage,
 } from "@pantry/ui/components/avatar";
+import { ChefAvatar } from "@pantry/ui/components/pantry-avatar";
+import type { ChefMood, PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
 import { cn } from "@pantry/ui/lib/utils";
 
-export type AvatarPerson = { id?: string; name: string; avatarUrl?: string };
+export type AvatarPerson = {
+  id?: string;
+  name: string;
+  avatarUrl?: string;
+  /** Set for a chef: it shows as its mascot in a hat instead of a round photo or initials. */
+  chef?: Pick<PantryAvatarValue, "shape" | "color">;
+};
 
 /** "Kris Example" → "KE"; "kris" → "K". */
 export function initials(name: string): string {
@@ -30,12 +38,26 @@ export function personTone(name: string): (typeof TONES)[number] {
 function PersonAvatar({
   person,
   size = "default",
+  mood,
   className,
 }: {
   person: AvatarPerson;
   size?: React.ComponentProps<typeof Avatar>["size"];
+  /** What a chef is doing, for its eyes. Ignored for people. */
+  mood?: ChefMood;
   className?: string;
 }) {
+  if (person.chef) {
+    return (
+      <ChefAvatar
+        seed={person.name}
+        look={person.chef}
+        mood={mood}
+        size={size}
+        className={className}
+      />
+    );
+  }
   return (
     <Avatar size={size} className={className}>
       {person.avatarUrl && <AvatarImage src={person.avatarUrl} alt="" />}

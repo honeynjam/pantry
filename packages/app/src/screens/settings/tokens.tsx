@@ -152,7 +152,7 @@ export function CreateToken({
   );
 }
 
-function Snippet({ text, label }: { text: string; label: string }) {
+export function Snippet({ text, label }: { text: string; label: string }) {
   return (
     <div className="bg-surface-muted flex items-start gap-1 rounded-md p-1.5 pl-3">
       <pre className="text-foreground min-w-0 flex-1 py-1 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap">

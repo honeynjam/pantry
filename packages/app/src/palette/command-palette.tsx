@@ -37,9 +37,13 @@ import {
   SunIcon,
   TagIcon,
   UsersIcon,
+  ChefHatIcon,
+  InboxIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
-import { SpaceAvatar } from "../components/space-avatar";
+import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
+import { activeChefs, personOf } from "../lib/people";
+import { SpaceIcon } from "../components/space-icon";
 import { KIND_LABEL, kindOf, modeOf, vocabulary } from "../lib/vocabulary";
 import { statusColor } from "../issues/lookups";
 import { routes, useNavigation, type SettingsSection } from "../navigation";
@@ -188,7 +192,7 @@ function PaletteBody({
         group: "Spaces",
         description: row.kind === "client" ? "Client" : undefined,
         keywords: [row.key],
-        icon: <SpaceAvatar space={row} size="xs" />,
+        icon: <SpaceIcon space={row} size="xs" />,
         run: () => navigate(routes.space(row.key)),
       })),
       // Projects open their space's list filtered to them.
@@ -226,6 +230,24 @@ function PaletteBody({
         shortcut: "goMyIssues",
         run: () => navigate(routes.myIssues),
       },
+      {
+        id: "nav:needs-you",
+        label: "Go to Needs you",
+        group: "Navigation",
+        keywords: ["inbox", "review", "decisions", "questions", "waiting"],
+        icon: <InboxIcon />,
+        shortcut: "goNeedsYou",
+        run: () => navigate(routes.needsYou),
+      },
+      ...activeChefs(data.members).map<Row>((chef) => ({
+        id: `chef:${chef._id}`,
+        label: chef.displayName,
+        group: "Navigation",
+        description: chef.chef.job,
+        keywords: ["chef", "agent"],
+        icon: <PersonAvatar person={personOf(chef)} size="xs" />,
+        run: () => navigate(routes.chef(chef._id)),
+      })),
       ...(space
         ? [
             {
@@ -258,6 +280,7 @@ function PaletteBody({
           ]
         : []),
       settings("members", "Members and invites", <UsersIcon />, ["invite", "people"]),
+      settings("chefs", "Chefs", <ChefHatIcon />, ["agents", "claude", "codex", "automation"]),
       settings("spaces", words.many, <FolderIcon />, ["spaces", "archive", "products", "clients"]),
       settings("labels", "Labels", <TagIcon />, ["tags", "colours", "colors"]),
       settings("statuses", "Statuses", <CogIcon />, ["workflow", "columns"]),
@@ -279,6 +302,14 @@ function PaletteBody({
         run: () => commands.newIssue(),
       },
       ...screenActions(),
+      {
+        id: "action:new-chef",
+        label: "New chef",
+        group: "Actions",
+        keywords: ["create", "add", "agent", "hire"],
+        icon: <ChefHatIcon />,
+        run: () => commands.newChef(),
+      },
       {
         id: "action:new-space",
         label: words.newLabel,

@@ -59,6 +59,8 @@ async function getAssignee(
   if (!member || member.workspaceId !== workspaceId) return notFound("Member");
   if (isChef(member)) {
     if (isRetired(member)) fail("RETIRED", `${member.displayName} is retired.`);
+    if (member.chef.does === "review")
+      fail("ONLY_REVIEWS", `${member.displayName} only reviews, so it can't take an issue.`);
     if (!(await worksIn(ctx, member._id, spaceId))) {
       const space = await getSpace(ctx, workspaceId, spaceId);
       fail(

@@ -1,5 +1,6 @@
 "use client";
 
+import { isAssignable, isChef } from "@pantry/backend/rules";
 import type { Id } from "@pantry/backend/dataModel";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import {
@@ -24,6 +25,7 @@ import { highlightRuns, rank } from "../palette/rank";
 import { useShortcutScope } from "../use-shortcuts";
 import type { IssueActions } from "./actions";
 import { statusColor, type Lookups, type ListIssue } from "./lookups";
+import { personOf } from "../lib/people";
 
 /** The properties `S`, `A`, `L`, `P` and `D` edit. */
 export type QuickEditKind = "status" | "assignee" | "labels" | "priority" | "dueDate";
@@ -157,7 +159,23 @@ export function buildOptions(
         },
       }));
     case "assignee": {
-      const people = [data.me, ...data.members.filter((member) => member._id !== data.me._id)];
+      // Chefs are offered when every issue is in a space they work in.
+      const spaceIds = new Set(targets.map((issue) => issue.spaceId));
+      const people = [
+        data.me,
+        ...data.members
+          .filter(isAssignable)
+          .filter(
+            (member) =>
+              member._id !== data.me._id &&
+              (!isChef(member) ||
+                [...spaceIds].every((spaceId) =>
+                  data.chefSpaces.some(
+                    (row) => row.chefId === member._id && row.spaceId === spaceId,
+                  ),
+                )),
+          ),
+      ];
       const assign = (memberId: Id<"members"> | null, name: string) => {
         const changing = targets.filter((issue) => (issue.assigneeId ?? null) !== memberId);
         for (const issue of changing) void actions.update(issue._id, { assigneeId: memberId });
@@ -180,12 +198,7 @@ export function buildOptions(
           id: member._id,
           label: member._id === data.me._id ? `${member.displayName} (you)` : member.displayName,
           keywords: member._id === data.me._id ? ["me", "myself"] : [],
-          icon: (
-            <PersonAvatar
-              person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-              size="xs"
-            />
-          ),
+          icon: <PersonAvatar person={personOf(member)} size="xs" />,
           checked: shared(targets, (issue) => issue.assigneeId ?? null, member._id),
           apply: () => assign(member._id, member.displayName),
         })),

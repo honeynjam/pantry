@@ -31,7 +31,7 @@ import {
   XIcon,
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { PriorityPicker, StatusPicker } from "../issues/pickers";
 import { routes, useNavigation } from "../navigation";
 import { describeError, FormError } from "../screens/form-error";
@@ -59,6 +59,7 @@ import {
 import { CSV_FIELDS } from "./other";
 import type { Adapter, SourceFile, SourceSettings } from "./source";
 import { adapterFor, detectSource } from "./sources";
+import { people } from "../lib/people";
 
 /**
  * Import from another tracker: pick the export, review what will happen (nothing is written yet),
@@ -376,7 +377,7 @@ function workspaceInfo(data: WorkspaceData): WorkspaceInfo {
     spaces: data.spaces,
     labels: data.labels,
     projects: data.projects,
-    members: data.members,
+    members: people(data.members),
   };
 }
 
@@ -1068,7 +1069,7 @@ function TeamRow({
             }
           >
             {space ? (
-              <SpaceAvatar space={space} size="xs" />
+              <SpaceIcon space={space} size="xs" />
             ) : (
               <PlusIcon className="text-muted-foreground" />
             )}
@@ -1097,7 +1098,7 @@ function TeamRow({
                 {data.spaces.length > 0 && <DropdownMenuSeparator />}
                 {data.spaces.map((row) => (
                   <DropdownMenuRadioItem key={row._id} value={row._id} closeOnClick>
-                    <SpaceAvatar space={row} size="xs" />
+                    <SpaceIcon space={row} size="xs" />
                     <span className="min-w-0 flex-1 truncate">{row.name}</span>
                     <span className="text-muted-foreground tabular text-xs">{row.key}</span>
                   </DropdownMenuRadioItem>

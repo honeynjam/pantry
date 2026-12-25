@@ -2,6 +2,7 @@
 
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
+import { isAssignable } from "@pantry/backend/rules";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import {
@@ -28,12 +29,14 @@ import {
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { PRIORITY_LABEL, resolveLabelColor, type Priority } from "@pantry/ui/lib/issue-meta";
+import type { ChefMood } from "@pantry/ui/lib/pantry-avatars";
 import { cn } from "@pantry/ui/lib/utils";
 import { CalendarIcon, LayersIcon, TagIcon, UserRoundIcon } from "lucide-react";
 import { createContext, useContext, useId, useState, type ReactNode } from "react";
 import { addDays, formatDay, today } from "../lib/format";
 import { projectColor } from "../shell/space-color";
 import { statusColor } from "./lookups";
+import { personOf } from "../lib/people";
 
 /**
  * Property pickers shared by list rows ("icon": a 24px glyph button), the issue's properties panel
@@ -91,6 +94,7 @@ export function RowPickers({
   children,
 }: {
   statuses: Doc<"statuses">[];
+  /** Who can be picked: `lookups.assignees(spaceId)`. */
   members: Doc<"members">[];
   me: Doc<"members">;
   children: ReactNode;
@@ -318,10 +322,7 @@ function AssigneeMenu({
           </DropdownMenuRadioItem>
           {ordered.map((member) => (
             <DropdownMenuRadioItem key={member._id} value={member._id} closeOnClick>
-              <PersonAvatar
-                person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-                size="xs"
-              />
+              <PersonAvatar person={personOf(member)} size="xs" />
               <span className="truncate">
                 {member.displayName}
                 {member._id === me._id && <span className="text-muted-foreground"> (you)</span>}
@@ -336,14 +337,21 @@ function AssigneeMenu({
 
 export function AssigneePicker({
   members,
+  options = members.filter(isAssignable),
   me,
+  mood,
   value,
   onChange,
   variant = "icon",
   className,
 }: {
+  /** Everyone, retired chefs included, to name whoever has it now. */
   members: Doc<"members">[];
+  /** Who can be picked (`lookups.assignees(spaceId)`); inside RowPickers, the list's own. */
+  options?: Doc<"members">[];
   me: Doc<"members">;
+  /** What the chef it's assigned to is doing (`moodOf(issue)`). */
+  mood?: ChefMood;
   value: Id<"members"> | undefined;
   onChange: (memberId: Id<"members"> | null) => void;
   variant?: PickerVariant;
@@ -358,10 +366,7 @@ export function AssigneePicker({
     children: (
       <>
         {current ? (
-          <PersonAvatar
-            person={{ name: current.displayName, avatarUrl: current.avatarUrl }}
-            size="sm"
-          />
+          <PersonAvatar person={personOf(current)} size="sm" mood={mood} />
         ) : variant === "icon" ? (
           <span
             className="border-border-strong size-5 rounded-full border border-dashed"
@@ -391,7 +396,7 @@ export function AssigneePicker({
     <DropdownMenu>
       <DropdownMenuTrigger {...trigger} />
       <AssigneeMenu
-        members={members}
+        members={options}
         me={me}
         value={value}
         onChange={onChange}

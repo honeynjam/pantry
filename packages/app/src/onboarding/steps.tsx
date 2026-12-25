@@ -7,7 +7,7 @@ import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { useTheme, type Theme } from "@pantry/ui/lib/theme";
 import { MonitorIcon, MoonIcon, SunIcon, UserIcon, UsersIcon } from "lucide-react";
 import { useState } from "react";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { groupSpaces, modeOf, type Mode } from "../lib/vocabulary";
 import { InviteForm } from "../screens/settings/members";
 import { mcpUrl } from "../screens/settings/mcp-snippets";
@@ -16,6 +16,7 @@ import type { WorkspaceData } from "../shell/app-shell";
 import { shortcut } from "../shortcuts";
 import { ContinueButton, Step, StepHeader } from "./frame";
 import { ChoiceCards, MODE_CHOICES, type Choice } from "./mode-choice";
+import { people, personOf } from "../lib/people";
 
 /** Step 1 (owner): what the workspace works on. Sets the words and the default kind of spaces. */
 export function WorkStep({
@@ -76,7 +77,7 @@ export function TeamStep({
   onBack: () => void;
   onNext: () => void;
 }) {
-  const others = data.members.filter((member) => member._id !== data.me._id);
+  const others = people(data.members).filter((member) => member._id !== data.me._id);
   const [team, setTeam] = useState<Team | null>(others.length > 0 ? "team" : null);
   return (
     <Step
@@ -112,11 +113,7 @@ export function TeamStep({
             <div className="text-muted-foreground flex items-center gap-2 text-xs">
               <span className="flex -space-x-1">
                 {others.slice(0, 5).map((member) => (
-                  <PersonAvatar
-                    key={member._id}
-                    person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-                    size="sm"
-                  />
+                  <PersonAvatar key={member._id} person={personOf(member)} size="sm" />
                 ))}
               </span>
               Already here: {others.map((member) => member.displayName).join(", ")}
@@ -266,7 +263,7 @@ export function MemberWelcomeStep({ data, onNext }: { data: WorkspaceData; onNex
           <ul className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
             {group.spaces.map((space) => (
               <li key={space._id} className="h-row flex items-center gap-3 px-4 text-sm">
-                <SpaceAvatar space={space} size="sm" />
+                <SpaceIcon space={space} size="sm" />
                 <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
                 <span className="text-muted-foreground tabular text-xs">{space.key}</span>
               </li>
@@ -277,12 +274,9 @@ export function MemberWelcomeStep({ data, onNext }: { data: WorkspaceData; onNex
       <section className="flex flex-col gap-2" aria-label="People">
         <h2 className="text-text-secondary text-sm tracking-normal">People</h2>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          {data.members.map((member) => (
+          {people(data.members).map((member) => (
             <span key={member._id} className="flex items-center gap-2 text-sm">
-              <PersonAvatar
-                person={{ name: member.displayName, avatarUrl: member.avatarUrl }}
-                size="sm"
-              />
+              <PersonAvatar person={personOf(member)} size="sm" />
               <span className="text-foreground">
                 {member.displayName}
                 {member._id === data.me._id && (

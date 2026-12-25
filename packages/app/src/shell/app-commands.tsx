@@ -13,6 +13,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { NewChefDialog } from "../chefs/new-chef-dialog";
 import { NewSpaceDialog } from "../components/new-space-dialog";
 import { NewIssueDialog, type NewIssueDefaults } from "../issues/new-issue-dialog";
 import { CommandPalette } from "../palette/command-palette";
@@ -35,6 +36,8 @@ export type AppCommands = {
   newIssue: (request?: NewIssueRequest) => void;
   /** The new-space dialog, starting on `kind` (the sidebar's per-group "+"). */
   newSpace: (kind?: Kind) => void;
+  /** The new-chef dialog, starting with the given space ticked. */
+  newChef: (space?: Doc<"spaces">) => void;
   toggleSidebar: () => void;
 };
 
@@ -89,6 +92,7 @@ export function AppCommandsProvider({
   const [helpOpen, setHelpOpen] = useState(false);
   const [creating, setCreating] = useState<NewIssueRequest | null>(null);
   const [creatingSpace, setCreatingSpace] = useState<{ kind?: Kind } | null>(null);
+  const [creatingChef, setCreatingChef] = useState<{ space?: Doc<"spaces"> } | null>(null);
 
   const keyOnScreen = spaceKeyFromPath(pathname);
   useEffect(() => rememberSpace(keyOnScreen), [keyOnScreen]);
@@ -128,6 +132,7 @@ export function AppCommandsProvider({
   useShortcut("sidebar", "global", () => toggleSidebar());
   useShortcut("newIssue", "global", () => newIssue());
   useShortcut("goMyIssues", "global", () => navigate(routes.myIssues));
+  useShortcut("goNeedsYou", "global", () => navigate(routes.needsYou));
   useShortcut("goSpace", "global", () => goToSpace("list"));
   useShortcut("goBoard", "global", () => goToSpace("board"));
   // Shift+F10: the right-click menu of whatever has focus (a row, a card, a sidebar item).
@@ -145,6 +150,7 @@ export function AppCommandsProvider({
       openHelp: () => setHelpOpen(true),
       newIssue,
       newSpace: (kind?: Kind) => setCreatingSpace({ kind }),
+      newChef: (space?: Doc<"spaces">) => setCreatingChef({ space }),
       toggleSidebar,
     }),
     [data, currentSpace, newIssue, toggleSidebar],
@@ -160,6 +166,12 @@ export function AppCommandsProvider({
         onOpenChange={(open) => !open && setCreatingSpace(null)}
         mode={modeOf(data.workspace)}
         kind={creatingSpace?.kind}
+      />
+      <NewChefDialog
+        open={creatingChef !== null}
+        onOpenChange={(open) => !open && setCreatingChef(null)}
+        data={data}
+        space={creatingChef?.space ?? currentSpace}
       />
       <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       {space && (

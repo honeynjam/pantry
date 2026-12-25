@@ -79,6 +79,11 @@ export const DOCS_NAV: DocSection[] = [
         description: "Give Claude Code, Cursor or any MCP client access to your issues.",
       },
       {
+        slug: "chefs",
+        title: "Chefs",
+        description: "Agents with their own name and limits that pick up issues, ask you things and hand work back.",
+      },
+      {
         slug: "context-docs",
         title: "Writing context docs",
         description: "The brief every agent reads before it starts work in a space.",

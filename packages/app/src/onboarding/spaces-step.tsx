@@ -11,7 +11,7 @@ import { useMutation } from "convex/react";
 import { PlusIcon, XIcon } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { suggestKey } from "../components/new-space-dialog";
 import { KIND_LABEL, kindOf, vocabulary, type Kind, type Mode } from "../lib/vocabulary";
 import { describeError, FormError } from "../screens/form-error";
@@ -198,7 +198,7 @@ export function SpacesStep({
           <ul className="divide-border-subtle border-border bg-surface flex flex-col divide-y rounded-lg border">
             {existing.map((space) => (
               <li key={space._id} className="h-row flex items-center gap-3 px-4 text-sm">
-                <SpaceAvatar space={space} size="sm" />
+                <SpaceIcon space={space} size="sm" />
                 <span className="text-foreground min-w-0 flex-1 truncate">{space.name}</span>
                 {(words.asksKind || kindOf(space) !== words.defaultKind) && (
                   <span className="text-muted-foreground text-xs">

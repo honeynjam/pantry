@@ -25,6 +25,7 @@ import {
   CornerLeftUpIcon,
   FolderIcon,
   LinkIcon,
+  MessageCircleQuestionMarkIcon,
   MoreHorizontalIcon,
   PlusIcon,
   SearchXIcon,
@@ -33,9 +34,12 @@ import {
 } from "lucide-react";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
+import { AskDecisionDialog } from "../chefs/decision-card";
+import { IssueChefStatus } from "../chefs/issue-status";
+import { moodOf } from "../chefs/status";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
-import { SpaceAvatar } from "../components/space-avatar";
+import { SpaceIcon } from "../components/space-icon";
 import { EmptyState } from "../components/empty-state";
 import { EntryGate } from "../entry";
 import { useIssueActions, type IssueActions } from "../issues/actions";
@@ -53,6 +57,7 @@ import { useIssueQuickEdit } from "../issues/selection";
 import { SubIssueProgress } from "../issues/sub-issue-progress";
 import { CommentComposer, Timeline } from "../issues/timeline";
 import { fullDate, timeAgo } from "../lib/format";
+import { personOf } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
@@ -97,7 +102,7 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
             href={routes.space(space.key)}
             className="text-text-secondary hover:text-foreground flex min-w-0 items-center gap-2 rounded-xs text-sm transition-colors duration-(--duration-instant)"
           >
-            <SpaceAvatar space={space} size="xs" />
+            <SpaceIcon space={space} size="xs" />
             <span className="truncate">{space.name}</span>
           </Link>
           <ChevronRightIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
@@ -207,6 +212,7 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
           <div className="flex flex-col gap-2">
             {parent && <ParentLink parent={parent} lookups={lookups} />}
             <TitleField issue={issue} actions={actions} />
+            <IssueChefStatus result={result} lookups={lookups} actions={actions} />
             <MarkdownEditor
               value={issue.description}
               placeholder="Add a description…"
@@ -242,7 +248,12 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
             <h2 id="activity" className="text-foreground mb-1.5 text-sm tracking-normal">
               Activity
             </h2>
-            <Timeline activity={activity} comments={comments} lookups={lookups} />
+            <Timeline
+              activity={activity}
+              comments={comments}
+              runs={result.runs}
+              lookups={lookups}
+            />
             <CommentComposer issueId={issue._id} />
           </section>
         </article>
@@ -353,7 +364,9 @@ function SubIssueList({
             </Link>
             <AssigneePicker
               members={lookups.data.members}
+              options={lookups.assignees(sub.spaceId)}
               me={lookups.data.me}
+              mood={moodOf(sub)}
               value={sub.assigneeId}
               onChange={(assigneeId) => void actions.update(sub._id, { assigneeId })}
             />
@@ -405,7 +418,7 @@ function PropertiesPanel({
     >
       <div className="flex items-center gap-1">
         <IssueKey value={issue.key} className="text-foreground" />
-        <IssueMenu issue={issue} subIssueCount={subIssueCount} />
+        <IssueMenu issue={issue} subIssueCount={subIssueCount} lookups={lookups} />
       </div>
       <div className="flex flex-col gap-0.5">
         <PropertyRow label="Status">
@@ -426,7 +439,9 @@ function PropertiesPanel({
         <PropertyRow label="Assignee">
           <AssigneePicker
             members={data.members}
+            options={lookups.assignees(issue.spaceId)}
             me={data.me}
+            mood={moodOf(issue)}
             value={issue.assigneeId}
             onChange={(assigneeId) => void actions.update(issue._id, { assigneeId })}
             variant="full"
@@ -471,7 +486,7 @@ function PropertiesPanel({
       </div>
       <div className="border-border-subtle text-muted-foreground flex flex-col gap-1.5 border-t pt-4 text-xs">
         <span className="flex items-center gap-1.5">
-          <PersonAvatar person={{ name: creator?.displayName ?? "?" }} size="xs" />
+          <PersonAvatar person={personOf(creator)} size="xs" />
           Created by {creator?.displayName ?? "someone"}{" "}
           <span title={fullDate(issue._creationTime)}>{timeAgo(issue._creationTime)}</span>
         </span>
@@ -602,7 +617,17 @@ function ParentPicker({
   );
 }
 
-function IssueMenu({ issue, subIssueCount }: { issue: Doc<"issues">; subIssueCount: number }) {
+function IssueMenu({
+  issue,
+  subIssueCount,
+  lookups,
+}: {
+  issue: Doc<"issues">;
+  subIssueCount: number;
+  lookups: Lookups;
+}) {
+  const [asking, setAsking] = useState(false);
+  const closed = issue.statusCategory === "done" || issue.statusCategory === "canceled";
   const remove = useMutation(api.issues.remove);
   const { navigate } = useNavigation();
   const [deleting, setDeleting] = useState(false);
@@ -629,6 +654,12 @@ function IssueMenu({ issue, subIssueCount }: { issue: Doc<"issues">; subIssueCou
             <LinkIcon />
             Copy link
           </DropdownMenuItem>
+          {!closed && (
+            <DropdownMenuItem onClick={() => setAsking(true)}>
+              <MessageCircleQuestionMarkIcon />
+              Ask for a decision…
+            </DropdownMenuItem>
+          )}
           <DropdownMenuSeparator />
           <DropdownMenuItem onClick={() => setDeleting(true)}>
             <Trash2Icon />
@@ -636,6 +667,13 @@ function IssueMenu({ issue, subIssueCount }: { issue: Doc<"issues">; subIssueCou
           </DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      <AskDecisionDialog
+        open={asking}
+        onOpenChange={setAsking}
+        issue={issue}
+        members={lookups.data.members}
+        me={lookups.data.me}
+      />
       <ConfirmDialog
         open={deleting}
         onOpenChange={setDeleting}

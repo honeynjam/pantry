@@ -4,7 +4,7 @@ import * as React from "react";
 import { CheckIcon, DicesIcon } from "lucide-react";
 import { motion } from "motion/react";
 import { Button } from "@pantry/ui/components/button";
-import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
+import { ChefAvatar, PantryAvatar } from "@pantry/ui/components/pantry-avatar";
 import { Popover, PopoverContent, PopoverTrigger } from "@pantry/ui/components/popover";
 import { labelColorVar } from "@pantry/ui/lib/issue-meta";
 import { spring, useMotionTransition } from "@pantry/ui/lib/motion";
@@ -30,10 +30,12 @@ function Preview({
   value,
   seed,
   size,
+  chef,
 }: {
   value: PantryAvatarValue;
   seed: string;
   size: "lg" | "xl";
+  chef: boolean;
 }) {
   const transition = useMotionTransition(spring.snappy);
   return (
@@ -44,14 +46,19 @@ function Preview({
       animate={{ scale: 1, opacity: 1 }}
       transition={transition}
     >
-      <PantryAvatar seed={seed} {...value} size={size} />
+      {chef ? (
+        <ChefAvatar seed={seed} look={value} size={size} />
+      ) : (
+        <PantryAvatar seed={seed} {...value} size={size} />
+      )}
     </motion.span>
   );
 }
 
 /**
  * The avatar as a button that opens a picker: shape, colour and eyes, plus a shuffle. Controlled;
- * `seed` keeps the avatar's tilt and blink steady while its look changes.
+ * `seed` keeps the avatar's tilt and blink steady while its look changes. With `chef` it wears the hat and has
+ * no eyes to pick: a chef's eyes show what it's doing.
  */
 function PantryAvatarPicker({
   value,
@@ -59,6 +66,7 @@ function PantryAvatarPicker({
   seed,
   label = "Avatar",
   size = "lg",
+  chef = false,
   className,
 }: {
   value: PantryAvatarValue;
@@ -66,6 +74,7 @@ function PantryAvatarPicker({
   seed: string;
   label?: string;
   size?: "lg" | "xl";
+  chef?: boolean;
   className?: string;
 }) {
   const set = (patch: Partial<PantryAvatarValue>) => onChange({ ...value, ...patch });
@@ -79,16 +88,18 @@ function PantryAvatarPicker({
           className,
         )}
       >
-        <Preview value={value} seed={seed} size={size} />
+        <Preview value={value} seed={seed} size={size} chef={chef} />
       </PopoverTrigger>
       <PopoverContent align="start" className="w-[21rem] gap-3">
         <div className="flex items-center gap-3">
-          <Preview value={value} seed={seed} size="xl" />
+          <Preview value={value} seed={seed} size="xl" chef={chef} />
           <div className="flex min-w-0 flex-1 flex-col">
             <span className="text-foreground font-medium">{PANTRY_SHAPES[value.shape].name}</span>
-            <span className="text-muted-foreground text-xs">
-              {AVATAR_EXPRESSIONS[value.expression].name}
-            </span>
+            {!chef && (
+              <span className="text-muted-foreground text-xs">
+                {AVATAR_EXPRESSIONS[value.expression].name}
+              </span>
+            )}
           </div>
           <Button
             type="button"
@@ -147,24 +158,26 @@ function PantryAvatarPicker({
           </div>
         </Group>
 
-        <Group label="Eyes">
-          <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-8 gap-0.5">
-            {PANTRY_EXPRESSION_NAMES.map((expression) => (
-              <button
-                key={expression}
-                type="button"
-                role="radio"
-                aria-checked={expression === value.expression}
-                aria-label={AVATAR_EXPRESSIONS[expression].name}
-                title={AVATAR_EXPRESSIONS[expression].name}
-                onClick={() => set({ expression })}
-                className={cn(option, "size-9")}
-              >
-                <PantryAvatar seed={seed} {...value} expression={expression} size="lg" />
-              </button>
-            ))}
-          </div>
-        </Group>
+        {!chef && (
+          <Group label="Eyes">
+            <div role="radiogroup" aria-label="Eyes" className="grid grid-cols-8 gap-0.5">
+              {PANTRY_EXPRESSION_NAMES.map((expression) => (
+                <button
+                  key={expression}
+                  type="button"
+                  role="radio"
+                  aria-checked={expression === value.expression}
+                  aria-label={AVATAR_EXPRESSIONS[expression].name}
+                  title={AVATAR_EXPRESSIONS[expression].name}
+                  onClick={() => set({ expression })}
+                  className={cn(option, "size-9")}
+                >
+                  <PantryAvatar seed={seed} {...value} expression={expression} size="lg" />
+                </button>
+              ))}
+            </div>
+          </Group>
+        )}
       </PopoverContent>
     </Popover>
   );

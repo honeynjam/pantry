@@ -71,6 +71,9 @@ import { projectColor } from "../shell/space-color";
 import { NotMemberScreen } from "./not-member";
 import { SpaceIssues, useIssueFamily, type BoardProps } from "./space";
 import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
+import { IssueFlag } from "../chefs/issue-flags";
+import { moodOf } from "../chefs/status";
+import { personOf } from "../lib/people";
 
 /** A space's board (spec §4): a column per status, drag to move; optional project swimlanes. */
 export function BoardPage({ spaceKey }: { spaceKey: string }) {
@@ -1039,7 +1042,7 @@ function CardBody({
         )}
         <span className="ml-auto flex shrink-0">
           {assignee ? (
-            <PersonAvatar person={{ name: assignee.displayName, avatarUrl: assignee.avatarUrl }} />
+            <PersonAvatar person={personOf(assignee)} mood={moodOf(issue)} />
           ) : (
             <span
               className="border-border-strong block size-6 rounded-full border border-dashed"
@@ -1051,6 +1054,7 @@ function CardBody({
       <span className="text-foreground mt-1 line-clamp-2 text-sm leading-5 font-medium text-pretty">
         {issue.title}
       </span>
+      <IssueFlag issue={issue} className="mt-2 w-fit" />
       {meta && (
         <div className="text-muted-foreground mt-2.5 flex h-[1.375rem] min-w-0 items-center gap-2 overflow-hidden text-xs whitespace-nowrap">
           {issue.priority !== 0 && (

@@ -2,6 +2,7 @@
 
 import { api } from "@pantry/backend/api";
 import { Button } from "@pantry/ui/components/button";
+import { ColorPicker } from "@pantry/ui/components/color-picker";
 import {
   Dialog,
   DialogContent,
@@ -12,13 +13,13 @@ import {
 } from "@pantry/ui/components/dialog";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pantry/ui/components/field";
 import { Input } from "@pantry/ui/components/input";
-import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
-import { randomPantryAvatar } from "@pantry/ui/lib/pantry-avatars";
+import { AVATAR_COLORS, randomPantryAvatar, type AvatarColor } from "@pantry/ui/lib/pantry-avatars";
 import { useMutation } from "convex/react";
 import { useRef, useState, type FormEvent } from "react";
 import { routes, useNavigation } from "../navigation";
 import { describeError, FormError } from "../screens/form-error";
+import { SpaceIcon } from "./space-icon";
 import { KIND_LABEL, vocabulary, type Kind, type Mode } from "../lib/vocabulary";
 
 /** "Web app" → "WEB"; "2nd brain" → "ND" (keys start with a letter). */
@@ -105,13 +106,15 @@ export function NewSpaceDialog({
             <Field>
               <FieldLabel htmlFor="new-space-name">Name</FieldLabel>
               <div className="flex items-center gap-2">
-                <PantryAvatarPicker
-                  value={avatar}
-                  onChange={setAvatar}
-                  seed="new-space"
-                  label={`${KIND_LABEL[kind].one} avatar`}
-                  className="-my-1 -ml-1"
-                />
+                <ColorPicker
+                  label={`${KIND_LABEL[kind].one} colour`}
+                  value={avatar.color}
+                  colors={AVATAR_COLORS}
+                  onChange={(color) => setAvatar({ ...avatar, color: color as AvatarColor })}
+                  className="-ml-1 size-9"
+                >
+                  <SpaceIcon space={{ key: shownKey || "?", name, avatar }} size="lg" />
+                </ColorPicker>
                 <Input
                   ref={nameField}
                   id="new-space-name"

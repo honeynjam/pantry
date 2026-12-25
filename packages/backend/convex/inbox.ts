@@ -3,12 +3,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { hasReviewer } from "./lib/chefs";
+import { reviewStations } from "./lib/chefs";
 import { addComment } from "./lib/comments";
 import { fail } from "./lib/errors";
 import { changeStatus, firstStatus, getIssue } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
-import { isChef, needsPersonReview, personFor, reviewRoundsOf } from "./lib/rules";
+import { isChef, matchesLabels, needsPersonReview, personFor, reviewRoundsOf } from "./lib/rules";
 import { requeue, takeBack } from "./lib/runs";
 
 /**
@@ -85,14 +85,14 @@ export const list = query({
             )
           ).flat();
           if (issues.length === 0) return [];
-          const rule = {
-            hasReviewer: await hasReviewer(ctx, space._id),
-            rounds: reviewRoundsOf(space),
-          };
+          const reviewers = await reviewStations(ctx, space._id);
+          const rounds = reviewRoundsOf(space);
           return issues.filter(
             (issue) =>
-              needsPersonReview(issue, rule) &&
-              personFor(issue, (id) => memberById.get(id)) === me._id,
+              needsPersonReview(issue, {
+                hasReviewer: reviewers.some((station) => matchesLabels(issue, station)),
+                rounds,
+              }) && personFor(issue, (id) => memberById.get(id)) === me._id,
           );
         }),
       )

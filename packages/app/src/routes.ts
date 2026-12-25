@@ -4,6 +4,7 @@
 export const SETTINGS_SECTIONS = [
   "general",
   "members",
+  "chefs",
   "spaces",
   "labels",
   "statuses",
@@ -18,6 +19,9 @@ export const routes = {
   signUp: "/sign-up",
   setup: "/setup",
   myIssues: "/my-issues",
+  /** What waits on me: questions, reviews and stuck chefs, across spaces. */
+  needsYou: "/needs-you",
+  chef: (id: string) => `/chefs/${encodeURIComponent(id)}`,
   /** Onboarding. `again` walks the steps with the current values (Workspace settings, user menu). */
   welcome: "/welcome",
   welcomeAgain: "/welcome?again=1",

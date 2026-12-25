@@ -3,6 +3,7 @@
 import { api } from "@pantry/backend/api";
 import type { Doc } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
+import { reviewRoundsOf, type Chef } from "@pantry/backend/rules";
 import { Button } from "@pantry/ui/components/button";
 import { IssueKey } from "@pantry/ui/components/issue-key";
 import { Keycap } from "@pantry/ui/components/keycap";
@@ -18,8 +19,8 @@ import {
   usePrefersReducedMotion,
 } from "@pantry/ui/lib/motion";
 import { cn } from "@pantry/ui/lib/utils";
-import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
-import type { PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
+import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
+import { AVATAR_COLORS, type AvatarColor } from "@pantry/ui/lib/pantry-avatars";
 import {
   ArchiveIcon,
   ArchiveRestoreIcon,
@@ -33,10 +34,12 @@ import { toast } from "sonner";
 import { MarkdownEditor } from "../components/markdown-editor";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { InlineInput } from "../components/inline-input";
-import { spaceAvatar } from "../components/space-avatar";
+import { SpaceIcon, spaceColor, spaceLook } from "../components/space-icon";
 import { EntryGate } from "../entry";
 import { fullDate, timeAgo } from "../lib/format";
+import { activeChefs, personOf } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
+import { useAppCommands } from "../shell/app-commands";
 import { AppShell } from "../shell/app-shell";
 import { projectColor } from "../shell/space-color";
 import { KIND_LABEL, kindOf, modeOf, vocabulary, type Mode } from "../lib/vocabulary";
@@ -51,7 +54,7 @@ import {
   SettingsRow,
 } from "./settings/parts";
 
-/** Space settings (spec §4): name, avatar, key, kind, projects, context doc, archive. */
+/** Space settings (spec §4): name, colour, key, kind, projects, context doc, chefs, archive. */
 export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
   return (
     <EntryGate allow={["ready", "not-member"]}>
@@ -71,6 +74,12 @@ export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
                   <SpaceSettings
                     space={space}
                     projects={data.projects.filter((row) => row.spaceId === space._id)}
+                    chefs={activeChefs(data.members).filter((chef) =>
+                      data.chefSpaces.some(
+                        (row) => row.chefId === chef._id && row.spaceId === space._id,
+                      ),
+                    )}
+                    hasChefs={activeChefs(data.members).length > 0}
                     mode={modeOf(data.workspace)}
                   />
                 </div>
@@ -86,10 +95,16 @@ export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
 function SpaceSettings({
   space,
   projects,
+  chefs,
+  hasChefs,
   mode,
 }: {
   space: Doc<"spaces">;
   projects: Project[];
+  /** The chefs that work here. */
+  chefs: Chef[];
+  /** Whether the workspace has any chefs: without one, nothing here mentions them. */
+  hasChefs: boolean;
   mode: Mode;
 }) {
   // A product or client workspace doesn't ask; a space of the other kind still shows (and can fix) it.
@@ -98,8 +113,9 @@ function SpaceSettings({
   const update = useMutation(api.spaces.update);
   const archive = useMutation(api.spaces.archive);
   const saveAvatar = useMutation(api.spaces.setAvatar);
-  // Shown at once while the save is in flight, so clicking through looks feels instant.
-  const [pendingAvatar, setPendingAvatar] = useState<PantryAvatarValue | null>(null);
+  // Shown at once while the save is in flight, so clicking through colours feels instant.
+  const [pendingColor, setPendingColor] = useState<AvatarColor | null>(null);
+  const shownColor = pendingColor ?? spaceColor(space);
   const { navigate } = useNavigation();
   const [archiving, setArchiving] = useState(false);
   const save = async (patch: { name?: string; kind?: "product" | "client" }) => {
@@ -130,23 +146,26 @@ function SpaceSettings({
             />
           </div>
           <div className="min-h-row flex items-center gap-3 py-1 pr-2 pl-4 text-sm">
-            <span className="text-text-secondary w-24 shrink-0">Avatar</span>
-            <PantryAvatarPicker
-              value={pendingAvatar ?? spaceAvatar(space)}
-              seed={space.key}
-              label={`${noun} avatar`}
-              className="-my-0.5 -ml-1"
-              onChange={async (avatar) => {
-                setPendingAvatar(avatar);
+            <span className="text-text-secondary w-24 shrink-0">Colour</span>
+            <ColorPicker
+              label={`${noun} colour`}
+              value={shownColor}
+              colors={AVATAR_COLORS}
+              className="-ml-1"
+              onChange={async (next) => {
+                const color = next as AvatarColor;
+                setPendingColor(color);
                 try {
-                  await saveAvatar({ spaceId: space._id, avatar });
+                  await saveAvatar({ spaceId: space._id, avatar: { ...spaceLook(space), color } });
                 } catch (err) {
-                  toast.error(describeError(err, "Couldn't change the avatar."));
+                  toast.error(describeError(err, "Couldn't change the colour."));
                 } finally {
-                  setPendingAvatar((shown) => (shown === avatar ? null : shown));
+                  setPendingColor((shown) => (shown === color ? null : shown));
                 }
               }}
-            />
+            >
+              <SpaceIcon space={{ ...space, avatar: { ...spaceLook(space), color: shownColor } }} />
+            </ColorPicker>
           </div>
           {showKind && (
             <div className="min-h-row flex items-center gap-3 px-4 py-1.5 text-sm">
@@ -177,6 +196,7 @@ function SpaceSettings({
       </SettingsGroup>
       <ProjectsSettings space={space} projects={projects} />
       <ContextDoc space={space} />
+      {hasChefs && <SpaceChefs space={space} chefs={chefs} />}
       <SettingsGroup title="Archive">
         <div className="border-border bg-surface flex items-center gap-4 rounded-lg border p-4">
           <p className="text-text-secondary flex-1 text-sm">
@@ -205,6 +225,65 @@ function SpaceSettings({
         }}
       />
     </SettingsPanel>
+  );
+}
+
+/** Who works here, and how long a reviewing chef may keep sending work back. */
+function SpaceChefs({ space, chefs }: { space: Doc<"spaces">; chefs: Chef[] }) {
+  const { Link } = useNavigation();
+  const commands = useAppCommands();
+  const setReviewRounds = useMutation(api.spaces.setReviewRounds);
+  const reviews = chefs.some((chef) => chef.chef.does === "review");
+  return (
+    <SettingsGroup
+      title="Chefs"
+      actions={
+        <Button size="sm" variant="ghost" onClick={() => commands.newChef(space)}>
+          <PlusIcon />
+          New chef
+        </Button>
+      }
+    >
+      {chefs.length === 0 ? (
+        <SettingsEmpty>No chef works here. Add this space on a chef&apos;s page.</SettingsEmpty>
+      ) : (
+        <SettingsList>
+          {chefs.map((chef) => (
+            <li key={chef._id}>
+              <Link
+                href={routes.chef(chef._id)}
+                className="group hover:bg-accent flex min-h-12 items-center gap-3 px-4 py-1.5 text-sm transition-colors duration-(--duration-instant)"
+              >
+                <PersonAvatar person={personOf(chef)} />
+                <span className="text-foreground min-w-0 flex-1 truncate">{chef.displayName}</span>
+                <span className="text-muted-foreground text-xs">{chef.chef.job}</span>
+                <ChevronRightIcon className="text-faint-foreground size-3.5" aria-hidden />
+              </Link>
+            </li>
+          ))}
+          {reviews && (
+            <SettingsRow className="flex-wrap">
+              <span className="text-text-secondary flex-1 basis-60 text-pretty">
+                Review rounds before it comes to you anyway
+              </span>
+              <SegmentedControl
+                size="sm"
+                aria-label="Review rounds"
+                value={String(reviewRoundsOf(space))}
+                onValueChange={async (rounds) => {
+                  try {
+                    await setReviewRounds({ spaceId: space._id, rounds: Number(rounds) });
+                  } catch (err) {
+                    toast.error(describeError(err, "Couldn't change the rounds."));
+                  }
+                }}
+                options={["1", "2", "3"].map((value) => ({ value, label: value }))}
+              />
+            </SettingsRow>
+          )}
+        </SettingsList>
+      )}
+    </SettingsGroup>
   );
 }
 

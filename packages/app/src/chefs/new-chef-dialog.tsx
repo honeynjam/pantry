@@ -1,0 +1,248 @@
+"use client";
+
+import { api } from "@pantry/backend/api";
+import type { Doc, Id } from "@pantry/backend/dataModel";
+import { Button } from "@pantry/ui/components/button";
+import { Checkbox } from "@pantry/ui/components/checkbox";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@pantry/ui/components/dialog";
+import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pantry/ui/components/field";
+import { Input } from "@pantry/ui/components/input";
+import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
+import { randomPantryAvatar, type PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
+import { focusRing } from "@pantry/ui/lib/styles";
+import { cn } from "@pantry/ui/lib/utils";
+import { useMutation } from "convex/react";
+import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { SpaceIcon, spaceLook } from "../components/space-icon";
+import { activeChefs } from "../lib/people";
+import { modeOf, vocabulary } from "../lib/vocabulary";
+import { routes, useNavigation } from "../navigation";
+import { describeError, FormError } from "../screens/form-error";
+import type { WorkspaceData } from "../shell/app-shell";
+import { useShortcutScope } from "../use-shortcuts";
+import { JOBS, READY_LABEL, SHAPE_NAME, type Job } from "./setup";
+
+/**
+ * A chef in one step: its face and name, its job, and where it works. Everything else (brief, limits, token)
+ * is on its page, which opens next.
+ */
+export function NewChefDialog({
+  open,
+  onOpenChange,
+  data,
+  space,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  data: WorkspaceData;
+  space?: Doc<"spaces">;
+}) {
+  useShortcutScope("overlay", open);
+  const name = useRef<HTMLInputElement>(null);
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent initialFocus={name} className="sm:max-w-lg">
+        {open && (
+          <NewChefForm
+            nameRef={name}
+            data={data}
+            space={space}
+            onDone={() => onOpenChange(false)}
+          />
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+/** The first chef starts from a mascot a space used to have; later ones are a surprise. */
+function firstLook(data: WorkspaceData): PantryAvatarValue {
+  const taken = new Set(activeChefs(data.members).map((chef) => chef.chef.avatar.shape));
+  const chosen = data.spaces.find((row) => row.avatar);
+  if (taken.size === 0 && chosen) return spaceLook(chosen);
+  for (let tries = 0; tries < 20; tries++) {
+    const look = randomPantryAvatar();
+    if (!taken.has(look.shape)) return look;
+  }
+  return randomPantryAvatar();
+}
+
+function NewChefForm({
+  nameRef,
+  data,
+  space,
+  onDone,
+}: {
+  nameRef: RefObject<HTMLInputElement | null>;
+  data: WorkspaceData;
+  space?: Doc<"spaces">;
+  onDone: () => void;
+}) {
+  const create = useMutation(api.chefs.create);
+  const createLabel = useMutation(api.labels.create);
+  const { navigate } = useNavigation();
+  const words = vocabulary(modeOf(data.workspace));
+  const [look, setLook] = useState(() => firstLook(data));
+  const [name, setName] = useState<string | null>(null);
+  const hasDev = activeChefs(data.members).some((chef) => chef.chef.does === "work");
+  const [job, setJob] = useState<Job>(hasDev ? JOBS[1]! : JOBS[0]!);
+  const [title, setTitle] = useState("");
+  const [spaceIds, setSpaceIds] = useState<Id<"spaces">[]>(() =>
+    space ? [space._id] : data.spaces.length === 1 ? [data.spaces[0]!._id] : [],
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  const shownName = name ?? SHAPE_NAME[look.shape];
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      let labelIds: Id<"labels">[] = [];
+      if (job.does === "work") {
+        const ready = data.labels.find(
+          (label) => label.name.toLowerCase() === READY_LABEL.toLowerCase(),
+        );
+        labelIds = [ready?._id ?? (await createLabel({ name: READY_LABEL, color: "green" }))];
+      }
+      const created = await create({
+        name: shownName,
+        job: job.id === "custom" ? title : job.title,
+        does: job.does,
+        avatar: look,
+        spaceIds,
+        labelIds,
+        alwaysAsk: job.alwaysAsk,
+      });
+      onDone();
+      navigate(routes.chef(created.chefId));
+    } catch (err) {
+      setError(describeError(err, "Couldn't create the chef."));
+      setPending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-4">
+      <DialogHeader>
+        <DialogTitle>New chef</DialogTitle>
+        <DialogDescription>
+          An agent with its own name and job. You connect the agent itself in the next step.
+        </DialogDescription>
+      </DialogHeader>
+      <FieldGroup className="gap-4">
+        <div className="flex items-end gap-3">
+          <PantryAvatarPicker
+            value={look}
+            onChange={setLook}
+            seed="new-chef"
+            label="Mascot"
+            size="xl"
+            chef
+            className="-ml-1"
+          />
+          <Field className="flex-1">
+            <FieldLabel htmlFor="chef-name">Name</FieldLabel>
+            <Input
+              ref={nameRef}
+              id="chef-name"
+              value={shownName}
+              onFocus={(event) => event.currentTarget.select()}
+              onChange={(event) => setName(event.target.value)}
+              maxLength={40}
+              required
+              autoComplete="off"
+            />
+          </Field>
+        </div>
+        <Field>
+          <FieldLabel>Job</FieldLabel>
+          <div role="radiogroup" aria-label="Job" className="grid gap-1.5 sm:grid-cols-2">
+            {JOBS.map((option) => (
+              <button
+                key={option.id}
+                type="button"
+                role="radio"
+                aria-checked={option.id === job.id}
+                onClick={() => setJob(option)}
+                className={cn(
+                  "border-border hover:bg-accent aria-checked:border-brand aria-checked:bg-selected flex flex-col gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors duration-(--duration-instant)",
+                  focusRing,
+                )}
+              >
+                <span className="text-foreground text-sm font-medium">{option.title}</span>
+                <span className="text-text-secondary text-xs text-pretty">
+                  {option.description}
+                </span>
+              </button>
+            ))}
+          </div>
+          {job.id === "custom" && (
+            <Input
+              value={title}
+              onChange={(event) => setTitle(event.target.value)}
+              aria-label="What's its job called?"
+              placeholder="What's its job called? e.g. Support"
+              maxLength={40}
+              required
+            />
+          )}
+        </Field>
+        <Field>
+          <FieldLabel>Works in</FieldLabel>
+          {data.spaces.length === 0 ? (
+            <FieldDescription>
+              Add a {words.one} first, then tell the chef about it.
+            </FieldDescription>
+          ) : (
+            <div className="border-border divide-border-subtle max-h-44 divide-y overflow-y-auto rounded-md border">
+              {data.spaces.map((row) => (
+                <label
+                  key={row._id}
+                  className="hover:bg-accent flex h-9 items-center gap-2.5 px-3 text-sm"
+                >
+                  <Checkbox
+                    checked={spaceIds.includes(row._id)}
+                    onCheckedChange={(checked) =>
+                      setSpaceIds(
+                        checked ? [...spaceIds, row._id] : spaceIds.filter((id) => id !== row._id),
+                      )
+                    }
+                  />
+                  <SpaceIcon space={row} size="sm" />
+                  <span className="text-foreground min-w-0 flex-1 truncate">{row.name}</span>
+                </label>
+              ))}
+            </div>
+          )}
+          <FieldDescription>
+            {job.does === "review"
+              ? "It reviews every issue that reaches In Review there, before you see it."
+              : `It only picks up Todo issues you label “${READY_LABEL}”. You can change that on its page.`}
+          </FieldDescription>
+        </Field>
+      </FieldGroup>
+      <FormError message={error} />
+      <DialogFooter>
+        <Button type="button" variant="ghost" onClick={onDone}>
+          Cancel
+        </Button>
+        <Button
+          type="submit"
+          disabled={pending || !shownName.trim() || (job.id === "custom" && !title.trim())}
+        >
+          {pending ? "Creating…" : "Create chef"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}

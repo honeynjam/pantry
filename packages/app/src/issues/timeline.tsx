@@ -18,15 +18,18 @@ import { useMutation } from "convex/react";
 import { MoreHorizontalIcon, PencilIcon, Trash2Icon } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import { RunLinks } from "../chefs/issue-status";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { formatDay, fullDate, timeAgo } from "../lib/format";
 import { describeError } from "../screens/form-error";
 import type { Lookups } from "./lookups";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../components/markdown-editor";
 import { isOptimisticId, optimisticComment } from "./optimistic";
+import { personOf } from "../lib/people";
 
 type Activity = Doc<"activity">;
 type Comment = Doc<"comments">;
+type Run = Doc<"runs">;
 
 /** Agent writes show as the token's owner plus this tag (spec §6). */
 export function ViaMcp() {
@@ -171,34 +174,80 @@ export function describeActivity(row: Activity): ReactNode {
       );
     case "commented":
       return "commented";
+    case "claimed":
+      return row.to === "review" ? "started reviewing this" : "took this on";
+    case "released":
+      // A chef says why; a person takes it from a chef.
+      return row.from ? (
+        <>
+          took this back from <Value>{row.from}</Value>
+        </>
+      ) : (
+        <>
+          gave this back: <Value>{row.to}</Value>
+        </>
+      );
+    case "requeued":
+      return "let chefs try again";
+    case "reviewed":
+      return row.to === "changes"
+        ? `asked for changes${row.from ? ` (round ${row.from})` : ""}`
+        : "approved this";
+    case "decision_asked":
+      return (
+        <>
+          asked: <Value>{row.to}</Value>
+        </>
+      );
+    case "decision_answered":
+      return (
+        <>
+          answered “{row.from}”: <Value>{row.to}</Value>
+        </>
+      );
+    case "decision_withdrawn":
+      return (
+        <>
+          dropped the question <Value>{row.to}</Value>
+        </>
+      );
   }
 }
 
 /**
- * Activity and comments in one chronological stream. `commented` rows are left out because the
- * comment itself is shown.
+ * Activity, comments and what chefs reported in one chronological stream. `commented` rows are left out
+ * because the comment itself is shown.
  */
 export function Timeline({
   activity,
   comments,
+  runs = [],
   lookups,
 }: {
   activity: Activity[];
   comments: Comment[];
+  /** Finished ones show their summary: a handover or review notes. */
+  runs?: Run[];
   lookups: Lookups;
 }) {
   const items = [
     ...activity
-      .filter((row) => row.type !== "commented")
-      .map((row) => ({ kind: "activity" as const, row })),
-    ...comments.map((row) => ({ kind: "comment" as const, row })),
-  ].sort((a, b) => a.row._creationTime - b.row._creationTime);
+      // Shown as cards instead: the comment, and the reviewing chef's notes.
+      .filter((row) => row.type !== "commented" && !(row.type === "reviewed" && row.via === "mcp"))
+      .map((row) => ({ kind: "activity" as const, row, at: row._creationTime })),
+    ...comments.map((row) => ({ kind: "comment" as const, row, at: row._creationTime })),
+    ...runs
+      .filter((row) => row.state === "finished" && row.summary)
+      .map((row) => ({ kind: "run" as const, row, at: row.endedAt ?? row.updatedAt })),
+  ].sort((a, b) => a.at - b.at);
 
   return (
     <ol className="flex flex-col gap-1" aria-label="Activity and comments">
       {items.map((item) =>
         item.kind === "activity" ? (
           <ActivityItem key={item.row._id} row={item.row} lookups={lookups} />
+        ) : item.kind === "run" ? (
+          <RunItem key={item.row._id} run={item.row} lookups={lookups} />
         ) : (
           <CommentItem key={item.row._id} comment={item.row} lookups={lookups} />
         ),
@@ -211,15 +260,12 @@ function ActivityItem({ row, lookups }: { row: Activity; lookups: Lookups }) {
   const actor = lookups.member(row.actorId);
   return (
     <li className="text-muted-foreground flex min-h-8 items-center gap-2 py-0.5 pl-1 text-xs">
-      <PersonAvatar
-        person={{ name: actor?.displayName ?? "?", avatarUrl: actor?.avatarUrl }}
-        size="xs"
-      />
+      <PersonAvatar person={personOf(actor)} size="xs" />
       <span className="min-w-0">
         <span className="text-foreground font-medium">{actor?.displayName ?? "Someone"}</span>{" "}
         {describeActivity(row)}
       </span>
-      {row.via === "mcp" && <ViaMcp />}
+      {row.via === "mcp" && !actor?.chef && <ViaMcp />}
       {row.via === "import" && <ViaImport />}
       <span aria-hidden>·</span>
       <time
@@ -229,6 +275,34 @@ function ActivityItem({ row, lookups }: { row: Activity; lookups: Lookups }) {
       >
         {timeAgo(row._creationTime)}
       </time>
+    </li>
+  );
+}
+
+/** What a chef said when it finished: its handover, or its review. */
+function RunItem({ run, lookups }: { run: Run; lookups: Lookups }) {
+  const chef = lookups.member(run.chefId);
+  const at = run.endedAt ?? run.updatedAt;
+  return (
+    <li className="border-border bg-surface my-1.5 rounded-lg border">
+      <div className="text-muted-foreground flex min-h-10 flex-wrap items-center gap-x-3 gap-y-0.5 py-1.5 pr-3.5 pl-3 text-xs">
+        <span className="flex items-center gap-2">
+          <PersonAvatar person={personOf(chef)} size="sm" />
+          <span>
+            <span className="text-foreground font-medium">{chef?.displayName ?? "A chef"}</span>{" "}
+            {run.kind === "review"
+              ? run.verdict === "changes"
+                ? "asked for changes"
+                : "approved this"
+              : "handed this over"}
+          </span>
+        </span>
+        <time dateTime={new Date(at).toISOString()} title={fullDate(at)}>
+          {timeAgo(at)}
+        </time>
+        <RunLinks run={run} />
+      </div>
+      <MarkdownEditor value={run.summary ?? ""} editable={false} contentClassName="px-3.5 pb-3" />
     </li>
   );
 }
@@ -271,12 +345,9 @@ function CommentItem({ comment, lookups }: { comment: Comment; lookups: Lookups 
       aria-busy={sending || undefined}
     >
       <div className="flex h-10 items-center gap-2 pr-2 pl-3.5 text-xs">
-        <PersonAvatar
-          person={{ name: author?.displayName ?? "?", avatarUrl: author?.avatarUrl }}
-          size="xs"
-        />
+        <PersonAvatar person={personOf(author)} size="xs" />
         <span className="text-foreground font-medium">{author?.displayName ?? "Someone"}</span>
-        {comment.via === "mcp" && <ViaMcp />}
+        {comment.via === "mcp" && !author?.chef && <ViaMcp />}
         {comment.via === "import" && <ViaImport />}
         <time
           dateTime={new Date(comment._creationTime).toISOString()}

@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { findToken, requireChef, requireToken } from "./lib/auth";
-import { peopleOnly, requireOwnSpace } from "./lib/chefs";
+import { checkOwnLabels, peopleOnly, requireOwnSpace } from "./lib/chefs";
 import { addComment as insertComment } from "./lib/comments";
 import { DEFAULT_STATUSES } from "./lib/defaults";
 import {
@@ -490,6 +490,7 @@ export const createIssue = mutation({
       args.assignee !== undefined ? await resolveAssignee(ctx, me, args.assignee) : null;
     checkChefWrite(me, { status, assignee });
     const labels = await resolveLabelsByName(ctx, workspaceId, args.labels ?? []);
+    await checkOwnLabels(ctx, me, labels);
     const { key } = await insertIssue(ctx, asMcp(me), {
       spaceId: space._id,
       projectId: project?._id ?? null,
@@ -617,6 +618,7 @@ export const updateIssue = mutation({
     let labelIds: Id<"labels">[] | undefined;
     if (addLabels !== undefined || removeLabels !== undefined) {
       const add = await resolveLabelsByName(ctx, workspaceId, addLabels ?? []);
+      await checkOwnLabels(ctx, me, add);
       const remove = new Set(
         (await resolveLabelsByName(ctx, workspaceId, removeLabels ?? [])).map((label) => label._id),
       );

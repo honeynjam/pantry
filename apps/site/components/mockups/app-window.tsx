@@ -3,7 +3,7 @@ import { ChevronDown, CircleUser, Columns3, House, List, Plus, Search } from "lu
 import { AvatarStack } from "@pantry/ui/components/avatar-stack";
 import { Kbd } from "@pantry/ui/components/kbd";
 import { LogoMark } from "@pantry/ui/components/logo-mark";
-import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
+import { SpaceTile } from "@pantry/ui/components/space-tile";
 import { cn } from "@pantry/ui/lib/utils";
 import { brandName, spaceKey } from "@/lib/content";
 import { BRAND_AVATAR } from "@/lib/brand-avatar";
@@ -58,18 +58,19 @@ export function AppWindow({
           4
         </NavItem>
         <NavGroup label="Products" />
-        <NavItem icon={<PantryAvatar {...BRAND_AVATAR} size="sm" />} label={brandName} active>
+        <NavItem
+          icon={<SpaceTile name={brandName} color={BRAND_AVATAR.color} size="sm" />}
+          label={brandName}
+          active
+        >
           {spaceKey}
         </NavItem>
-        <NavItem
-          icon={<PantryAvatar seed="WEB" shape="toast" color="violet" size="sm" />}
-          label="Website"
-        >
+        <NavItem icon={<SpaceTile name="Website" color="violet" size="sm" />} label="Website">
           WEB
         </NavItem>
         <NavGroup label="Clients" />
         <NavItem
-          icon={<PantryAvatar seed="FERN" shape="honey" color="orange" size="sm" />}
+          icon={<SpaceTile name="Fern Studio" color="orange" size="sm" />}
           label="Fern Studio"
         >
           FERN
@@ -78,7 +79,7 @@ export function AppWindow({
 
       <div className="bg-page border-border-subtle flex min-w-0 flex-1 flex-col overflow-hidden rounded-xl border">
         <div className="flex h-14 shrink-0 items-center gap-2 px-4 sm:px-5">
-          <PantryAvatar {...BRAND_AVATAR} size="sm" />
+          <SpaceTile name={brandName} color={BRAND_AVATAR.color} size="sm" />
           <span className="text-xl font-medium tracking-tight">{brandName}</span>
           <span className="text-muted-foreground text-xs">{spaceKey}</span>
           <div className="ml-auto flex items-center gap-3">

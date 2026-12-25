@@ -1,0 +1,134 @@
+"use client";
+
+import { api } from "@pantry/backend/api";
+import type { Doc } from "@pantry/backend/dataModel";
+import { Button } from "@pantry/ui/components/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@pantry/ui/components/dialog";
+import { Textarea } from "@pantry/ui/components/textarea";
+import { useMutation } from "convex/react";
+import { useState, type FormEvent } from "react";
+import { toast } from "sonner";
+import { describeError, FormError } from "../screens/form-error";
+import { useShortcutScope } from "../use-shortcuts";
+
+/** Approve or send back an issue in review: on the issue and in Needs you. */
+export function ReviewActions({
+  issue,
+  chefName,
+}: {
+  issue: Pick<Doc<"issues">, "_id" | "key">;
+  /** The chef it's assigned to, which picks it up again when it's sent back. */
+  chefName?: string;
+}) {
+  const approve = useMutation(api.inbox.approve);
+  const [pending, setPending] = useState(false);
+  const [returning, setReturning] = useState(false);
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button size="sm" variant="ghost" onClick={() => setReturning(true)}>
+        Send back
+      </Button>
+      <Button
+        size="sm"
+        variant="secondary"
+        disabled={pending}
+        onClick={async () => {
+          setPending(true);
+          try {
+            await approve({ issueId: issue._id });
+            toast(`Approved ${issue.key}`, {
+              description: "Merge or publish it, then move it to Done.",
+            });
+          } catch (err) {
+            toast.error(describeError(err, "Couldn't approve it."));
+          } finally {
+            setPending(false);
+          }
+        }}
+      >
+        Approve
+      </Button>
+      <SendBackDialog
+        open={returning}
+        onOpenChange={setReturning}
+        issue={issue}
+        chefName={chefName}
+      />
+    </div>
+  );
+}
+
+function SendBackDialog({
+  open,
+  onOpenChange,
+  issue,
+  chefName,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  issue: Pick<Doc<"issues">, "_id" | "key">;
+  chefName?: string;
+}) {
+  const sendBack = useMutation(api.inbox.sendBack);
+  const [comment, setComment] = useState("");
+  const [error, setError] = useState<string | null>(null);
+  const [pending, setPending] = useState(false);
+  useShortcutScope("overlay", open);
+
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    try {
+      await sendBack({ issueId: issue._id, comment });
+      onOpenChange(false);
+      setComment("");
+    } catch (err) {
+      setError(describeError(err, "Couldn't send it back."));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent>
+        <form onSubmit={submit} className="flex flex-col gap-4">
+          <DialogHeader>
+            <DialogTitle>Send {issue.key} back</DialogTitle>
+            <DialogDescription>
+              {chefName
+                ? `It goes back to In Progress, and ${chefName} picks it up again with your comment.`
+                : "It goes back to In Progress with your comment."}
+            </DialogDescription>
+          </DialogHeader>
+          <Textarea
+            value={comment}
+            onChange={(event) => setComment(event.target.value)}
+            aria-label="What has to change"
+            placeholder="What has to change?"
+            autoFocus
+            required
+          />
+          <FormError message={error} />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={pending || !comment.trim()}>
+              {pending ? "Sending…" : "Send back"}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

@@ -18,8 +18,8 @@ A space is one of your products or one client ("Pantry", "Acme Ltd"). It owns:
 - **a context doc**: Markdown your agents read before they start work. See
   [Writing context docs](/docs/context-docs).
 
-Every space gets a felt-card pantry avatar (toast, a jam jar, a cookie…) picked at random. Change it when you
-create the space or later in its settings. Spaces can be archived.
+Every space shows as its first letter in a colour of its own. Change the colour when you create the space or later in
+its settings. Spaces can be archived.
 
 ## Projects
 

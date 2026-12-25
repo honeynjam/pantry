@@ -9,6 +9,8 @@ import { motion, spring, usePrefersReducedMotion } from "@pantry/ui/lib/motion";
 import { cn } from "@pantry/ui/lib/utils";
 import { CornerDownRightIcon } from "lucide-react";
 import { memo } from "react";
+import { IssueFlag } from "../chefs/issue-flags";
+import { moodOf } from "../chefs/status";
 import { routes, useNavigation } from "../navigation";
 import type { IssueActions } from "./actions";
 import { useRowDrag } from "./list-dnd";
@@ -130,6 +132,7 @@ export const IssueRow = memo(function IssueRow({
           {issue.title}
         </Link>
         {subIssues && subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
+        <IssueFlag issue={issue} className="shrink-0" />
       </span>
       <span className="relative z-10 hidden max-w-96 items-center gap-1.5 overflow-hidden md:flex">
         {project && (
@@ -161,6 +164,7 @@ export const IssueRow = memo(function IssueRow({
       <AssigneePicker
         members={data.members}
         me={data.me}
+        mood={moodOf(issue)}
         value={issue.assigneeId}
         onChange={(assigneeId) => void actions.update(issue._id, { assigneeId })}
       />
