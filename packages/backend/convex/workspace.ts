@@ -1,5 +1,9 @@
+import { v } from "convex/values";
 import { mutation, query } from "./_generated/server";
 import { requireMember, requireOwner } from "./lib/auth";
+import { clearPlate } from "./lib/chefs";
+import { workspaceMembers } from "./lib/names";
+import { isActiveChef } from "./lib/rules";
 import { activeProjects, upgradePending } from "./lib/spaces";
 import { workspaceMode } from "./schema";
 
@@ -48,14 +52,33 @@ export const current = query({
       labels,
       /** People and chefs, retired ones included: history still names them. */
       members,
-      /** Which chef works in which space, so pickers only offer the ones that do. */
-      chefSpaces: stations.map(({ chefId, spaceId }) => ({ chefId, spaceId })),
+      /** Which chef works in which space, so pickers only offer the ones that do. Empty when chefs are off. */
+      chefSpaces: (workspace.chefs ? stations : []).map(({ chefId, spaceId }) => ({
+        chefId,
+        spaceId,
+      })),
       spaces: activeSpaces,
       /** M2 data still waiting for `migrations:run` (seconds after a deploy): the app shows a notice. */
       upgrading: await upgradePending(ctx, workspace._id),
       /** Active projects of active spaces, in each space's order. */
       projects,
     };
+  },
+});
+
+/**
+ * Owner only: whether the workspace uses chefs. Turning them off stops every chef at once (their tokens
+ * are refused and what they have is taken off them) but keeps them, so turning it on again picks up where
+ * it left off.
+ */
+export const setChefs = mutation({
+  args: { on: v.boolean() },
+  handler: async (ctx, { on }) => {
+    const me = await requireOwner(ctx);
+    await ctx.db.patch("workspaces", me.workspaceId, { chefs: on });
+    if (on) return;
+    for (const member of await workspaceMembers(ctx, me.workspaceId))
+      if (isActiveChef(member)) await clearPlate(ctx, me, member);
   },
 });
 

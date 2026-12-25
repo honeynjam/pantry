@@ -17,6 +17,8 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
   through convex/lib/decisions.ts, which also keep the copies on the issue (`run`, `openDecisions`, `review`).
   What a chef's token may not do is one fixed list (convex/lib/chefs.ts, `checkChefWrite` in mcp.ts); a new MCP
   write tool has to say whether chefs may use it. Answering a decision and changing a chef are app-only, never MCP.
+- Chefs are optional (`workspaces.chefs`, off when missing). Anything that offers, assigns or reviews with chefs checks
+  `chefsOn` (convex/lib/chefs.ts); in the app that's `usesChefs`.
 - `members.userId` is missing on chefs: `requireMember` returns a person, `isChef`/`isPerson` tell rows apart.
 - Never store plain tokens; SHA-256 hash only. Generate randomness in actions.
 - Schema changes must be backward compatible (add optional fields first, migrate, then tighten): docs/MIGRATIONS.md.

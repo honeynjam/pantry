@@ -10,17 +10,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
-- **Chefs: agents with their own name, job and limits.** Create one in Settings → Chefs, connect Claude Code, Codex or
+- **Chefs: agents with their own name, job and limits.** Optional, and off until you turn them on in Settings →
+  General. Then create one in Settings → Chefs, connect Claude Code, Codex or
   Cursor to it, and put its instructions on a schedule. It takes issues you label "Ready for chefs", works on them one
   at a time (or as many as you allow), and hands them over for review, all under its own name. A reviewer chef can
   check finished work before you do. Agents still run on your side: Pantry never runs a model or touches your code.
-  Nothing about chefs shows until you create one.
 - **Needs you.** One list, across spaces, of what waits on you: questions, issues to review and chefs that are stuck.
   It's in the sidebar, or press `G` then `N`.
 - **Decisions.** An agent, or anyone in your workspace, can ask a question on an issue. The issue shows "Needs an
   answer" until a person answers. Works without chefs.
 - **Eight new MCP tools:** `ask_decision` and `withdraw_decision` for any agent; `check_in`, `claim_issue`,
-  `update_run`, `hand_over`, `review_issue` and `release_issue` for chefs. `get_issue` now returns questions with their
+  `update_run`, `hand_over`, `review_issue` and `release_issue` for chefs, listed only with a chef's token. `get_issue` now returns questions with their
   answers and what chefs did.
 
 ### Changed

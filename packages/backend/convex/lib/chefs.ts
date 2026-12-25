@@ -1,7 +1,10 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { logActivity, type Actor } from "./activity";
+import { withdrawDecisionsOf } from "./decisions";
 import { fail, notFound } from "./errors";
 import { isActiveChef, isChef, type Chef } from "./rules";
+import { stopRun } from "./runMarkers";
 
 /**
  * Chefs (spec "Chefs"): agents as a kind of member. Lookups and the fixed list of things a chef's
@@ -12,6 +15,44 @@ export const MAX_CHEFS = 20;
 export const MAX_LIMIT = 10;
 export const MAX_BRIEF = 20_000;
 export const MAX_ALWAYS_ASK = 500;
+
+/**
+ * Whether the workspace uses chefs (Settings → General). Off until an owner turns it on; while it's off
+ * no chef's token works, none can be assigned and none reviews. The chefs themselves are kept.
+ */
+export async function chefsOn(ctx: QueryCtx, workspaceId: Id<"workspaces">): Promise<boolean> {
+  return (await ctx.db.get("workspaces", workspaceId))?.chefs === true;
+}
+
+export async function requireChefsOn(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
+  if (!(await chefsOn(ctx, workspaceId)))
+    fail(
+      "CHEFS_OFF",
+      "Chefs are turned off here. The owner can turn them on in Settings → General.",
+    );
+}
+
+/**
+ * Takes everything a chef has off it (it's retired, or chefs were turned off). The issues stay where they
+ * are, with nobody on them, and its open questions go.
+ */
+export async function clearPlate(ctx: MutationCtx, person: Doc<"members">, chef: Chef) {
+  const actor: Actor = { member: person, via: "app" };
+  for (const state of ["running", "waiting", "answered", "givenBack"] as const) {
+    const runs = await ctx.db
+      .query("runs")
+      .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", state))
+      .collect();
+    for (const run of runs) {
+      const issue = await ctx.db.get("issues", run.issueId);
+      if (!issue || issue.run?.id !== run._id) continue;
+      await withdrawDecisionsOf(ctx, issue, chef._id);
+      await stopRun(ctx, issue);
+      await ctx.db.patch("issues", issue._id, { updatedAt: Date.now() });
+      await logActivity(ctx, actor, issue, "released", { from: chef.displayName });
+    }
+  }
+}
 
 /** A chef of the workspace, retired or not. */
 export async function getChef(
@@ -49,6 +90,8 @@ export async function worksIn(ctx: QueryCtx, chefId: Id<"members">, spaceId: Id<
  * them takes (`matchesLabels`) goes straight to a person, so nothing waits for a review that never comes.
  */
 export async function reviewStations(ctx: QueryCtx, spaceId: Id<"spaces">) {
+  const space = await ctx.db.get("spaces", spaceId);
+  if (!space || !(await chefsOn(ctx, space.workspaceId))) return [];
   const stations = await ctx.db
     .query("chefStations")
     .withIndex("by_space", (q) => q.eq("spaceId", spaceId))

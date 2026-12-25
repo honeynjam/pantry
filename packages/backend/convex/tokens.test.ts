@@ -178,6 +178,7 @@ describe("lastUsedAt", () => {
       workspaceId,
       userId: owner.subject,
       displayName: "Kris",
+      isChef: false,
       lastUsedAt: null,
       // Personal API tokens never expire and aren't bound to a resource (OAuth tokens are).
       expiresAt: null,

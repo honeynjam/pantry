@@ -7,7 +7,7 @@ import { useQuery } from "convex/react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { chefStatus } from "../../chefs/status";
 import { useNow } from "../../chefs/use-now";
-import { activeChefs, isChef } from "../../lib/people";
+import { activeChefs, isChef, usesChefs } from "../../lib/people";
 import { routes, useNavigation } from "../../navigation";
 import { useAppCommands } from "../../shell/app-commands";
 import type { WorkspaceData } from "../../shell/app-shell";
@@ -23,6 +23,7 @@ const LINE_UP = [
 export function ChefsSettings({ data }: { data: WorkspaceData }) {
   const { newChef } = useAppCommands();
   const chefs = activeChefs(data.members);
+  if (!usesChefs(data)) return <ChefsOff />;
   const retired = data.members.filter(isChef).filter((chef) => chef.chef.retiredAt !== undefined);
   return (
     <SettingsPanel
@@ -75,6 +76,22 @@ export function ChefsSettings({ data }: { data: WorkspaceData }) {
           </SettingsList>
         </SettingsGroup>
       )}
+    </SettingsPanel>
+  );
+}
+
+/** Where an old link to a chef or to these settings lands while chefs are off. */
+export function ChefsOff() {
+  const { Link } = useNavigation();
+  return (
+    <SettingsPanel title="Chefs" description="Chefs are turned off in this workspace.">
+      <p className="text-text-secondary text-sm text-pretty">
+        The owner can turn them on in{" "}
+        <Link href={routes.settings("general")} className="text-link hover:underline">
+          Settings → General
+        </Link>
+        . Chefs you had are kept.
+      </p>
     </SettingsPanel>
   );
 }

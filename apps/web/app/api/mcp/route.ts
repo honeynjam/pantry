@@ -1,11 +1,14 @@
 import { brand } from "@pantry/backend/brand";
 import { SERVER_VERSION } from "@pantry/backend/version";
 import {
+  CHEF_INSTRUCTIONS,
   convexBackend,
   createVerifyToken,
   OAUTH_PATHS,
   registerTools,
   SERVER_INSTRUCTIONS,
+  type Audience,
+  type PantryAuthExtra,
 } from "@pantry/mcp";
 import { createMcpHandler, getPublicOrigin, withMcpAuth } from "mcp-handler";
 import { getConvexUrl } from "@/lib/convex-env";
@@ -25,10 +28,17 @@ let cached: { convexUrl: string; handler: Handler } | undefined;
 function handlerFor(convexUrl: string): Handler {
   if (cached?.convexUrl !== convexUrl) {
     const backend = convexBackend(convexUrl);
-    const mcp = createMcpHandler((server) => registerTools(server, { backend }), {
-      serverInfo: { name: brand.name, version: SERVER_VERSION },
-      instructions: SERVER_INSTRUCTIONS,
-    });
+    // A person's agent and a chef get different tools, so there's a server for each.
+    const serve = (audience: Audience) =>
+      createMcpHandler((server) => registerTools(server, { backend, audience }), {
+        serverInfo: { name: brand.name, version: SERVER_VERSION },
+        instructions: audience === "chefs" ? CHEF_INSTRUCTIONS : SERVER_INSTRUCTIONS,
+      });
+    const people = serve("people");
+    const chefs = serve("chefs");
+    // withMcpAuth has put who's calling on the request by the time this runs.
+    const mcp: Handler = (req) =>
+      (req.auth?.extra as PantryAuthExtra | undefined)?.isChef ? chefs(req) : people(req);
     const verifyToken = createVerifyToken(backend, { appUrl: getPublicOrigin });
     cached = {
       convexUrl,

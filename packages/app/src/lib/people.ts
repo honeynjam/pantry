@@ -18,6 +18,10 @@ export function personOf(member: Member | null | undefined): AvatarPerson {
 /** The people of the workspace, without its chefs. */
 export const people = (members: readonly Member[]) => members.filter(isPerson);
 
+/** Whether the workspace uses chefs (Settings → General). When it doesn't, nothing in the app mentions them. */
+export const usesChefs = (data: { workspace: Pick<Doc<"workspaces">, "chefs"> }) =>
+  data.workspace.chefs === true;
+
 /** The chefs still at work, in the order they were created. */
 export const activeChefs = (members: readonly Member[]): Chef[] => members.filter(isActiveChef);
 
@@ -30,9 +34,11 @@ export function assignees(
   chefSpaces: readonly { chefId: Id<"members">; spaceId: Id<"spaces"> }[],
   spaceId?: Id<"spaces">,
 ): Member[] {
+  // `chefSpaces` is empty while chefs are turned off, so none is offered then.
   const works = (chef: Member) =>
-    spaceId === undefined ||
-    chefSpaces.some((row) => row.chefId === chef._id && row.spaceId === spaceId);
+    chefSpaces.some(
+      (row) => row.chefId === chef._id && (spaceId === undefined || row.spaceId === spaceId),
+    );
   return [
     ...people(members),
     ...activeChefs(members).filter((chef) => chef.chef.does === "work" && works(chef)),

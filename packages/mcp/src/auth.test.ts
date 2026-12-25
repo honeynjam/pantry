@@ -11,6 +11,7 @@ const owner = (lastUsedAt: number | null) => ({
   workspaceId: "ws1",
   userId: "user1",
   displayName: "Kris",
+  isChef: false,
   lastUsedAt,
   expiresAt: null as number | null,
   resource: null as string | null,
@@ -63,6 +64,7 @@ describe("createVerifyToken", () => {
         workspaceId: "ws1",
         userId: "user1",
         displayName: "Kris",
+        isChef: false,
         appUrl: "https://pantry.example.com",
       },
     });

@@ -14,20 +14,20 @@ import { avatarValidator } from "./lib/avatar";
 import { brand } from "./lib/brand";
 import {
   chefStations,
+  clearPlate,
   getChef,
   MAX_ALWAYS_ASK,
   MAX_BRIEF,
   MAX_CHEFS,
   MAX_LIMIT,
   requireChefManager,
+  requireChefsOn,
   revokeChefTokens,
 } from "./lib/chefs";
-import { withdrawDecisionsOf } from "./lib/decisions";
 import { fail } from "./lib/errors";
 import { defaultStatus, getLabels, getStatus } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
 import { isActiveChef, isPerson, isRetired } from "./lib/rules";
-import { stopRun } from "./lib/runMarkers";
 import { getSpace, nameKey } from "./lib/spaces";
 import { randomToken, sha256Hex, TOKEN_PREFIX_LENGTH } from "./lib/tokens";
 import { cleanName } from "./lib/validate";
@@ -78,6 +78,7 @@ export const create = mutation({
   },
   handler: async (ctx, args) => {
     const me = await requireMember(ctx);
+    await requireChefsOn(ctx, me.workspaceId);
     const members = await workspaceMembers(ctx, me.workspaceId);
     if (members.filter(isActiveChef).length >= MAX_CHEFS)
       fail("TOO_MANY", `You can have up to ${MAX_CHEFS} chefs. Retire one first.`);
@@ -158,18 +159,7 @@ export const retire = mutation({
     if (isRetired(chef)) return;
     const now = Date.now();
     await revokeChefTokens(ctx, chef._id, now);
-    for (const state of ["running", "waiting", "answered", "givenBack"] as const) {
-      const runs = await ctx.db
-        .query("runs")
-        .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", state))
-        .collect();
-      for (const run of runs) {
-        const issue = await ctx.db.get("issues", run.issueId);
-        if (!issue || issue.run?.id !== run._id) continue;
-        await withdrawDecisionsOf(ctx, issue, chef._id);
-        await stopRun(ctx, issue);
-      }
-    }
+    await clearPlate(ctx, me, chef);
     for (const station of await chefStations(ctx, chef._id))
       await ctx.db.delete("chefStations", station._id);
     await ctx.db.patch("members", chef._id, { chef: { ...chef.chef, retiredAt: now } });
@@ -299,6 +289,7 @@ export const insertToken = internalMutation({
   args: { chefId: v.id("members"), tokenHash: v.string(), tokenPrefix: v.string() },
   handler: async (ctx, { chefId, tokenHash, tokenPrefix }) => {
     const me = await requireMember(ctx);
+    await requireChefsOn(ctx, me.workspaceId);
     const chef = await getChef(ctx, me.workspaceId, chefId);
     requireChefManager(me, chef);
     if (isRetired(chef)) fail("RETIRED", `${chef.displayName} is retired.`);

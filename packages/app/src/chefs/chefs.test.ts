@@ -96,7 +96,9 @@ describe("on lists", () => {
         (row) => row.displayName,
       );
     expect(names("web")).toEqual(["Kris", "Toast"]);
-    expect(names()).toEqual(["Kris", "Toast", "Jam"]);
+    // Jam works nowhere, so there's nothing it could be given. With chefs off, that's all of them.
+    expect(names()).toEqual(["Kris", "Toast"]);
+    expect(assignees(members, []).map((row) => row.displayName)).toEqual(["Kris"]);
     expect(personOf(members[0])).toMatchObject({ name: "Toast", chef: { shape: "toast" } });
     expect(personOf(undefined)).toEqual({ name: "?" });
   });

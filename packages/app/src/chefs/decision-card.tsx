@@ -260,9 +260,7 @@ function AskForm({
     <form onSubmit={submit} className="flex flex-col gap-4">
       <DialogHeader>
         <DialogTitle>Ask for a decision</DialogTitle>
-        <DialogDescription>
-          {issue.key} shows as waiting until someone answers. No chef picks it up meanwhile.
-        </DialogDescription>
+        <DialogDescription>{issue.key} shows as waiting until someone answers.</DialogDescription>
       </DialogHeader>
       <FieldGroup className="gap-3">
         <Field>

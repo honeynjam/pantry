@@ -116,6 +116,7 @@ export const verifyToken = query({
       workspaceId: member.workspaceId,
       userId: apiToken.userId,
       displayName: member.displayName,
+      isChef: isChef(member),
       lastUsedAt: apiToken.lastUsedAt ?? null,
       expiresAt: apiToken.expiresAt ?? null,
       resource: grant?.resource ?? null,
@@ -683,7 +684,7 @@ export const getWorkspace = query({
       .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
       .collect();
     const keyOf = new Map(spaces.map((space) => [space._id, space.key]));
-    const chefs = members.filter(isActiveChef).map((chef) => ({
+    const chefs = (workspace?.chefs ? members.filter(isActiveChef) : []).map((chef) => ({
       name: chef.displayName,
       job: chef.chef.job,
       does: chef.chef.does,
@@ -716,7 +717,7 @@ export const getWorkspace = query({
         role: member.role,
         me: member._id === me._id,
       })),
-      /** Agents with their own name ("chefs"). Left out until the workspace has one. */
+      /** Agents with their own name ("chefs"). Left out unless the workspace uses them. */
       ...(chefs.length ? { chefs } : {}),
     };
   },

@@ -42,7 +42,7 @@ import {
 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
-import { activeChefs, personOf } from "../lib/people";
+import { activeChefs, personOf, usesChefs } from "../lib/people";
 import { SpaceIcon } from "../components/space-icon";
 import { KIND_LABEL, kindOf, modeOf, vocabulary } from "../lib/vocabulary";
 import { statusColor } from "../issues/lookups";
@@ -174,6 +174,7 @@ function PaletteBody({
     const space = currentSpace;
     const words = vocabulary(modeOf(data.workspace));
     const isOwner = data.me.role === "owner";
+    const chefs = usesChefs(data);
     const spaceById = new Map(data.spaces.map((row) => [row._id, row]));
     const exactKey = KEY_PATTERN.test(query.trim()) ? query.trim().toUpperCase() : null;
     return [
@@ -239,7 +240,7 @@ function PaletteBody({
         shortcut: "goNeedsYou",
         run: () => navigate(routes.needsYou),
       },
-      ...activeChefs(data.members).map<Row>((chef) => ({
+      ...(chefs ? activeChefs(data.members) : []).map<Row>((chef) => ({
         id: `chef:${chef._id}`,
         label: chef.displayName,
         group: "Navigation",
@@ -280,7 +281,9 @@ function PaletteBody({
           ]
         : []),
       settings("members", "Members and invites", <UsersIcon />, ["invite", "people"]),
-      settings("chefs", "Chefs", <ChefHatIcon />, ["agents", "claude", "codex", "automation"]),
+      ...(chefs
+        ? [settings("chefs", "Chefs", <ChefHatIcon />, ["agents", "claude", "codex", "automation"])]
+        : []),
       settings("spaces", words.many, <FolderIcon />, ["spaces", "archive", "products", "clients"]),
       settings("labels", "Labels", <TagIcon />, ["tags", "colours", "colors"]),
       settings("statuses", "Statuses", <CogIcon />, ["workflow", "columns"]),
@@ -302,14 +305,18 @@ function PaletteBody({
         run: () => commands.newIssue(),
       },
       ...screenActions(),
-      {
-        id: "action:new-chef",
-        label: "New chef",
-        group: "Actions",
-        keywords: ["create", "add", "agent", "hire"],
-        icon: <ChefHatIcon />,
-        run: () => commands.newChef(),
-      },
+      ...(chefs
+        ? [
+            {
+              id: "action:new-chef",
+              label: "New chef",
+              group: "Actions",
+              keywords: ["create", "add", "agent", "hire"],
+              icon: <ChefHatIcon />,
+              run: () => commands.newChef(),
+            } satisfies Row,
+          ]
+        : []),
       {
         id: "action:new-space",
         label: words.newLabel,

@@ -10,6 +10,8 @@ export type PantryAuthExtra = {
   workspaceId: string;
   userId: string;
   displayName: string;
+  /** Whether it's a chef's token rather than a person's: it gets other tools and instructions. */
+  isChef: boolean;
   /** This instance's web origin, for issue links in tool results. */
   appUrl: string;
 };
@@ -62,6 +64,7 @@ export function createVerifyToken(
       workspaceId: owner.workspaceId,
       userId: owner.userId,
       displayName: owner.displayName,
+      isChef: owner.isChef,
       appUrl: base,
     };
     return {

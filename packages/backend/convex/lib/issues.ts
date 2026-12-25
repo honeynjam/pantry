@@ -2,7 +2,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
 import { fail, notFound } from "./errors";
-import { worksIn } from "./chefs";
+import { requireChefsOn, worksIn } from "./chefs";
 import { decisionsOf, withdrawDecisionsOf } from "./decisions";
 import { isProject, issueSpaceId, type Project } from "./model";
 import { isChef, isRetired, isTerminal, normalizeTitle, type StatusCategory } from "./rules";
@@ -58,6 +58,7 @@ async function getAssignee(
   const member = await ctx.db.get("members", memberId);
   if (!member || member.workspaceId !== workspaceId) return notFound("Member");
   if (isChef(member)) {
+    await requireChefsOn(ctx, workspaceId);
     if (isRetired(member)) fail("RETIRED", `${member.displayName} is retired.`);
     if (member.chef.does === "review")
       fail("ONLY_REVIEWS", `${member.displayName} only reviews, so it can't take an issue.`);

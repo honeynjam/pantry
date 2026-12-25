@@ -1,8 +1,15 @@
 A chef is an agent with its own name, job and limits. It picks up issues you mark ready, asks when something is yours
 to decide, and hands the work back for review. You approve and merge.
 
-You don't need chefs to use agents: any agent can [work as you](/docs/agents). Chefs are for agents that run by
-themselves, on a schedule. Nothing about them shows until you create the first one.
+Chefs are optional, and off until the workspace's owner turns them on. You don't need them to use agents: any agent can
+[work as you](/docs/agents). Chefs are for agents that run by themselves, on a schedule.
+
+## Turn them on
+
+In **Settings → General**, set **Chefs** to **On**. While they're off, nothing in the app mentions them.
+
+Turning them off again stops every chef at once: their tokens are refused, and the issues they have stay where they
+are with nobody on them. The chefs and their settings are kept, so you can turn them back on later.
 
 ## Where a chef runs
 
@@ -15,7 +22,7 @@ what came back and what's ready all come from Pantry.
 
 ## Create one
 
-1. Open **Settings → Chefs** and click **Create your first chef**. Pick its mascot, name and job, and the spaces it
+1. With chefs on, open **Settings → Chefs** and click **Create your first chef**. Pick its mascot, name and job, and the spaces it
    works in.
 2. On its page, click **Create token**, then copy the command for Claude Code, Codex or Cursor and run it where the
    agent runs. Each chef gets its own MCP entry, like `pantry-toast`, so two chefs on one machine never mix.

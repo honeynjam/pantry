@@ -9,7 +9,7 @@ import {
   messageOf,
   OTHER_TOKEN,
   outsider,
-  setUp,
+  setUp as setUpWorkspace,
   type Setup,
 } from "./mcp.fixtures";
 
@@ -17,6 +17,13 @@ import {
 
 const avatar = { shape: "toast", color: "blue", expression: "dots" } as const;
 const partner = { subject: "user-partner" };
+
+/** The MCP fixtures, with chefs turned on (they're off in a new workspace). */
+async function setUp() {
+  const s = await setUpWorkspace();
+  await s.as.mutation(api.workspace.setChefs, { on: true });
+  return s;
+}
 
 async function hire(
   s: Setup,
@@ -633,9 +640,9 @@ describe("agent review", () => {
   });
 });
 
-describe("needs you, without any chefs", () => {
+describe("needs you, with chefs off", () => {
   it("gives each issue in review to one person", async () => {
-    const s = await setUp();
+    const s = await setUpWorkspace();
     await mcpIssue(s, "Mine", { status: "In Review" });
     await mcpIssue(s, "Theirs", { status: "In Review", assignee: "Partner" });
     const titles = (list: { reviews: { issue: { title: string } }[] }) =>
@@ -645,7 +652,7 @@ describe("needs you, without any chefs", () => {
   });
 
   it("writes nothing new on issues agents never reviewed", async () => {
-    const s = await setUp();
+    const s = await setUpWorkspace();
     const { key } = await mcpIssue(s, "Plain", { status: "In Review" });
     await s.t.mutation(api.mcp.updateIssue, { token: s.token, key, status: "Done" });
     const row = (await issueRow(s.t, key))!;
@@ -670,5 +677,54 @@ describe("retiring", () => {
     expect(chefSpaces).toEqual([]);
     // The name is free again.
     await hire(s, "Toast");
+  });
+});
+
+describe("chefs are optional", () => {
+  it("are off until an owner turns them on", async () => {
+    const s = await setUpWorkspace();
+    expect(await messageOf(hire(s, "Toast"))).toMatch(/turned off here/);
+    expect(
+      await messageOf(s.t.withIdentity(partner).mutation(api.workspace.setChefs, { on: true })),
+    ).toMatch(/Only the workspace owner/);
+    await s.as.mutation(api.workspace.setChefs, { on: true });
+    await hire(s, "Toast");
+  });
+
+  it("stop at once when turned off, and carry on when turned on again", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const egg = await hire(s, "Egg", "review");
+    const { key } = await mcpIssue(s, "Half done");
+    const other = await mcpIssue(s, "In review");
+    await claim(s, toast.token, other.key);
+    await handOver(s, toast.token, other.key);
+    await claim(s, toast.token, key);
+    await s.t.mutation(api.mcp.askDecision, { token: toast.token, key, question: "Which?" });
+
+    await s.as.mutation(api.workspace.setChefs, { on: false });
+    for (const token of [toast.token, egg.token])
+      expect(await s.t.query(api.mcp.verifyToken, { token })).toBeNull();
+    const row = (await issueRow(s.t, key))!;
+    expect(row.run).toBeUndefined();
+    expect(row.openDecisions).toBeUndefined();
+    // Nobody reviews any more, so finished work comes straight to a person.
+    const waiting = await inbox(s);
+    expect(waiting.decisions).toEqual([]);
+    expect(waiting.reviews.map((item) => item.issue.key)).toEqual([other.key]);
+    // Not in pickers, not over MCP, and not assignable by id either.
+    expect((await s.as.query(api.workspace.current, {})).chefSpaces).toEqual([]);
+    expect(await s.t.query(api.mcp.getWorkspace, { token: s.token })).not.toHaveProperty("chefs");
+    expect(await messageOf(mcpIssue(s, "x", { assignee: "Toast" }))).toMatch(/No member called/);
+    const plain = (await issueRow(s.t, (await mcpIssue(s, "Plain")).key))!;
+    expect(
+      await messageOf(
+        s.as.mutation(api.issues.update, { issueId: plain._id, assigneeId: toast.chefId }),
+      ),
+    ).toMatch(/turned off here/);
+
+    await s.as.mutation(api.workspace.setChefs, { on: true });
+    // The same token, and the issue it was on comes back to it.
+    expect((await checkIn(s, toast.token)).sentBack.map((issue) => issue.key)).toEqual([key]);
   });
 });

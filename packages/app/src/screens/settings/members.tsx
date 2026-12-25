@@ -16,14 +16,14 @@ import { fullDate, timeAgo } from "../../lib/format";
 import type { WorkspaceData } from "../../shell/app-shell";
 import { describeError, FormError } from "../form-error";
 import { SettingsEmpty, SettingsGroup, SettingsList, SettingsPanel, SettingsRow } from "./parts";
-import { people, personOf } from "../../lib/people";
+import { people, personOf, usesChefs } from "../../lib/people";
 
 export function MembersSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
   return (
     <SettingsPanel
       title="Members"
-      description="People in this workspace. An agent works over MCP as the person whose token it uses, or as a chef with a name of its own (Settings → Chefs)."
+      description={`People in this workspace. An agent works over MCP as the person whose token it uses${usesChefs(data) ? ", or as a chef with a name of its own" : ""}.`}
     >
       {isOwner && <InviteForm />}
       <SettingsGroup

@@ -28,6 +28,7 @@ const owner = {
   workspaceId: "w1",
   userId: "u1",
   displayName: "Kris",
+  isChef: false,
   lastUsedAt: Date.now(),
 };
 
@@ -100,6 +101,18 @@ describe("POST /api/mcp", () => {
       { fn: "mcp:verifyToken", args: { token: LIVE } },
       { fn: "mcp:getIssue", args: { token: LIVE, key: "PAN-1" } },
     ]);
+  });
+
+  it("offers the chef tools to a chef's token only", async () => {
+    tokens.set("pan_chef", { ...owner, displayName: "Toast", isChef: true });
+    const names = async (token: string) => {
+      const { result } = await message(await POST(rpc({ method: "tools/list" }, token)));
+      return (result as unknown as { tools: { name: string }[] }).tools.map((tool) => tool.name);
+    };
+    expect(await names(LIVE)).not.toContain("check_in");
+    const chef = await names("pan_chef");
+    expect(chef).toContain("check_in");
+    expect(chef).not.toContain("delete_issue");
   });
 
   it("answers 503 when built without a Convex URL", async () => {

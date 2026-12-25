@@ -102,8 +102,10 @@ export async function findToken(
   const member = await ctx.db.get("members", apiToken.memberId);
   if (!member || member.workspaceId !== apiToken.workspaceId) return null;
   if (isChef(member)) {
-    // A chef works for as long as it isn't retired and the person it belongs to is still here.
-    if (isRetired(member) || !(await ctx.db.get("members", member.chef.ownerId))) return null;
+    // A chef works while the workspace uses chefs, it isn't retired and its owner is still here.
+    const workspace = await ctx.db.get("workspaces", member.workspaceId);
+    if (workspace?.chefs !== true || isRetired(member)) return null;
+    if (!(await ctx.db.get("members", member.chef.ownerId))) return null;
   } else if (member.userId !== apiToken.userId) return null;
   return { apiToken, member };
 }

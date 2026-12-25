@@ -74,7 +74,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 - **Agents running inside the tool:** no model calls, no runners, no agent processes in the app. Agents run somewhere else and use MCP. (Until 25 Dec 2026 this also ruled out agents as members, as assignees and claiming work. Kris lifted that part for chefs, below.)
 
 ### Chefs (Kris, 25 Dec 2026)
-A chef is an agent with a name, a job and limits that looks after a stream of work in one or more spaces. For everyone running Pantry; nothing about chefs shows until a workspace creates its first one.
+A chef is an agent with a name, a job and limits that looks after a stream of work in one or more spaces. For everyone running Pantry, but optional: off until an owner turns it on (`workspaces.chefs`, Settings → General). While it's off nothing else in the app mentions chefs, none can be assigned and no chef's token works; the chefs themselves are kept.
 - **A kind of member** (`members.chef`): a mascot, a job, an owner (a person), how many issues it may hold at once, paused, retired. It can be an assignee and shows under its own name. It has its own API token (one at a time) and can't sign in to the app.
 - **Works or reviews.** A working chef takes issues, does them and hands them over. A reviewing chef checks what's In Review.
 - **Station** (`chefStations`), per space: the status and labels it may pick up from, a brief, and what it must always ask about. Only people change these, in the app.
@@ -83,6 +83,7 @@ A chef is an agent with a name, a job and limits that looks after a stream of wo
 - **Decisions** (`decisions`): a question on an issue, for a person, with optional choices. The issue shows as waiting until a person answers in the app; agents can ask and withdraw, never answer. Works without chefs.
 - **Agent review:** a reviewing chef approves or asks for changes. After a set number of rounds (default 2, per space) the issue goes to the person whatever the verdict.
 - **Needs you:** one list per person across spaces: decisions for them, issues waiting for their review, and chefs that are stuck. Approving records the OK; it doesn't merge or change status.
+- **Tools:** a person's agent never sees the chef tools over MCP, and a chef never sees the ones kept for people.
 - **A chef can't** delete issues, change spaces, statuses or context docs, change its own settings, change issues in spaces it doesn't work in, or mark anything Done.
 - The issue lists carry small copies (`issues.run`, `issues.openDecisions`, `issues.review`) so lists and boards never read the new tables.
 

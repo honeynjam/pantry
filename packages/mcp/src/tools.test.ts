@@ -6,7 +6,7 @@ import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PantryAuthExtra } from "./auth";
 import type { Backend } from "./backend";
-import { registerTools, SERVER_INSTRUCTIONS, type ToolName } from "./tools";
+import { registerTools, SERVER_INSTRUCTIONS, type Audience, type ToolName } from "./tools";
 
 const TOKEN = "pan_test-token";
 const extra: PantryAuthExtra = {
@@ -15,6 +15,7 @@ const extra: PantryAuthExtra = {
   workspaceId: "ws1",
   userId: "user1",
   displayName: "Kris",
+  isChef: false,
   appUrl: "https://pantry.example.com",
 };
 const stubAuth: AuthInfo = { token: TOKEN, clientId: "token1", scopes: [], extra };
@@ -36,9 +37,13 @@ function fakeBackend(answers: Record<string, (args: Record<string, unknown>) => 
 }
 
 /** A real MCP client talking to the real handler in-process, with the stub authInfo. */
-async function connect(backend: Backend, auth: AuthInfo | null = stubAuth) {
+async function connect(
+  backend: Backend,
+  auth: AuthInfo | null = stubAuth,
+  audience: Audience = "people",
+) {
   const handler = withMcpAuth(
-    createMcpHandler((server) => registerTools(server, { backend }), {
+    createMcpHandler((server) => registerTools(server, { backend, audience }), {
       serverInfo: { name: "Pantry", version: "0.0.0" },
       instructions: SERVER_INSTRUCTIONS,
     }),
@@ -69,15 +74,13 @@ async function call(client: Client, name: ToolName, args: Record<string, unknown
 const userError = (message: string) => new ConvexError({ code: "UNKNOWN_STATUS", message });
 
 describe("tools/list", () => {
-  it("lists every tool, each telling the agent what to read first", async () => {
+  it("lists what a person's agent can use, each telling the agent what to read first", async () => {
     const client = await connect(fakeBackend({}).backend);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "add_comment",
       "archive_project",
       "ask_decision",
-      "check_in",
-      "claim_issue",
       "create_issue",
       "create_label",
       "create_project",
@@ -87,30 +90,19 @@ describe("tools/list", () => {
       "get_issue",
       "get_space_context",
       "get_workspace",
-      "hand_over",
       "list_issues",
-      "release_issue",
       "reorder_statuses",
-      "review_issue",
       "search_issues",
       "unarchive_project",
       "update_issue",
       "update_project",
-      "update_run",
       "update_space",
       "update_space_context",
       "update_status",
       "withdraw_decision",
     ]);
-    // Chefs start from check_in, which hands them their brief, so these don't repeat it.
-    const forChefs = ["check_in", "claim_issue", "update_run", "hand_over", "release_issue"];
-    forChefs.push("review_issue");
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe("object");
-      if (forChefs.includes(tool.name)) {
-        expect(tool.description).toMatch(/^For chefs/);
-        continue;
-      }
       if (tool.name === "withdraw_decision") continue;
       expect(tool.description).toMatch(
         ["get_space_context", "get_workspace"].includes(tool.name)
@@ -445,6 +437,36 @@ describe("the organising tools pass the token to their Convex function", () => {
 });
 
 describe("chef tools", () => {
+  const forChefs = [
+    "check_in",
+    "claim_issue",
+    "hand_over",
+    "release_issue",
+    "review_issue",
+    "update_run",
+  ];
+  const forPeople = [
+    "archive_project",
+    "create_space",
+    "delete_issue",
+    "reorder_statuses",
+    "unarchive_project",
+    "update_space",
+    "update_space_context",
+    "update_status",
+  ];
+
+  it("are listed for a chef, without the ones kept for people", async () => {
+    const names = async (audience: Audience) => {
+      const client = await connect(fakeBackend({}).backend, stubAuth, audience);
+      return (await client.listTools()).tools.map((tool) => tool.name).sort();
+    };
+    const [people, chefs] = [await names("people"), await names("chefs")];
+    expect(chefs.filter((name) => !people.includes(name))).toEqual(forChefs);
+    expect(people.filter((name) => !chefs.includes(name))).toEqual(forPeople);
+    expect(chefs).toContain("ask_decision");
+  });
+
   it("check_in links every issue it mentions", async () => {
     const { backend, calls } = fakeBackend({
       "mcp:checkIn": () => ({
@@ -456,7 +478,7 @@ describe("chef tools", () => {
         spaces: [],
       }),
     });
-    const client = await connect(backend);
+    const client = await connect(backend, stubAuth, "chefs");
     const desk = (await call(client, "check_in", {})).json();
     expect(calls).toEqual([{ fn: "mcp:checkIn", args: { token: TOKEN } }]);
     expect(desk).toMatchObject({
@@ -468,7 +490,7 @@ describe("chef tools", () => {
 
   it("passes only what was given, and refuses links that aren't http(s)", async () => {
     const { backend, calls } = fakeBackend({ "mcp:updateRun": () => ({ key: "PAN-1", run: {} }) });
-    const client = await connect(backend);
+    const client = await connect(backend, stubAuth, "chefs");
     await call(client, "update_run", { key: "pan-1", branch: "pan-1-fix" });
     expect(calls).toEqual([
       { fn: "mcp:updateRun", args: { token: TOKEN, key: "PAN-1", branch: "pan-1-fix" } },
@@ -487,7 +509,9 @@ describe("chef tools", () => {
         throw userError("Egg already has PAN-1.");
       },
     });
-    const result = await call(await connect(backend), "claim_issue", { key: "PAN-1" });
+    const result = await call(await connect(backend, stubAuth, "chefs"), "claim_issue", {
+      key: "PAN-1",
+    });
     expect(result).toMatchObject({ isError: true, text: "Egg already has PAN-1." });
   });
 });
@@ -542,7 +566,9 @@ describe("errors", () => {
         throw new Error("[Request ID: abc] Server Error");
       },
     });
-    const result = await call(await connect(backend), "get_issue", { key: "PAN-1" });
+    const result = await call(await connect(backend), "get_issue", {
+      key: "PAN-1",
+    });
     expect(result.isError).toBe(true);
     expect(result.text).toBe(
       "Pantry couldn't complete get_issue because of a server error. Try again in a moment.",

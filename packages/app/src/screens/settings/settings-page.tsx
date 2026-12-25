@@ -18,6 +18,7 @@ import { EntryGate } from "../../entry";
 import { routes, useNavigation, type SettingsSection } from "../../navigation";
 import { AppShell, PageTitle, type WorkspaceData } from "../../shell/app-shell";
 import { NotMemberScreen } from "../not-member";
+import { usesChefs } from "../../lib/people";
 import { modeOf, vocabulary } from "../../lib/vocabulary";
 import { ChefsSettings } from "./chefs";
 import { GeneralSettings } from "./general";
@@ -34,6 +35,8 @@ type SectionDef = {
   label: string | ((data: WorkspaceData) => string);
   icon: LucideIcon;
   group: "Workspace" | "Account";
+  /** Left out of the menu when this says no (the page still opens from a link). */
+  shown?: (data: WorkspaceData) => boolean;
   render: (data: WorkspaceData) => ReactNode;
 };
 
@@ -57,6 +60,7 @@ const SECTIONS: SectionDef[] = [
     label: "Chefs",
     icon: ChefHatIcon,
     group: "Workspace",
+    shown: usesChefs,
     render: (data) => <ChefsSettings data={data} />,
   },
   {
@@ -163,7 +167,7 @@ function SettingsNav({
           key={group}
           title={group}
           first={index === 0}
-          items={SECTIONS.filter((item) => item.group === group)}
+          items={SECTIONS.filter((item) => item.group === group && (item.shown?.(data) ?? true))}
           active={active}
           data={data}
         />

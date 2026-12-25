@@ -5,7 +5,7 @@ import type { Doc } from "@pantry/backend/dataModel";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import { IssueKey } from "@pantry/ui/components/issue-key";
-import { ChefAvatar } from "@pantry/ui/components/pantry-avatar";
+import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
 import { useMutation } from "convex/react";
 import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
@@ -20,7 +20,7 @@ import { useIssueActions } from "../issues/actions";
 import { useLookups, type Lookups } from "../issues/lookups";
 import { StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
-import { personOf } from "../lib/people";
+import { personOf, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { AppShell, PageTitle, type WorkspaceData } from "../shell/app-shell";
 import { describeError } from "./form-error";
@@ -48,20 +48,24 @@ type Items = NonNullable<ReturnType<typeof useNeedsYou>>;
 function NeedsYou({ data }: { data: WorkspaceData }) {
   const items = useNeedsYou();
   const lookups = useLookups(data);
+  const chefs = usesChefs(data);
   if (items === undefined) return null;
   if (items.count === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">
-        <ChefAvatar
+        <PantryAvatar
           seed="needs-you"
-          look={{ shape: "jam", color: "red" }}
-          mood="done"
-          className="mb-4 size-16"
+          shape="jam"
+          color="red"
+          expression="happy"
+          hat={chefs}
+          className="mb-4 size-14"
         />
         <p className="text-foreground text-lg font-medium text-balance">Nothing needs you</p>
         <p className="text-text-secondary mt-1 max-w-sm text-sm text-pretty">
-          Questions for you, issues waiting for your review and chefs that are stuck show up here,
-          from every space.
+          {chefs
+            ? "Questions for you, issues waiting for your review and chefs that are stuck show up here, from every space."
+            : "Questions for you and issues waiting for your review show up here, from every space."}
         </p>
       </div>
     );

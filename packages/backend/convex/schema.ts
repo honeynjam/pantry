@@ -116,6 +116,7 @@ export default defineSchema({
     slug: v.string(),
     createdBy: v.string(),
     mode: v.optional(workspaceMode), // "product" when missing (workspaces from before onboarding)
+    chefs: v.optional(v.boolean()), // whether the workspace uses chefs; off when missing
   }).index("by_slug", ["slug"]),
 
   members: defineTable({

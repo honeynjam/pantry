@@ -33,11 +33,12 @@ import { SpaceIcon } from "../components/space-icon";
 import { EntryGate } from "../entry";
 import { LabelsPicker, StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
-import { people } from "../lib/people";
+import { people, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { describeError } from "./form-error";
 import { NotMemberScreen } from "./not-member";
+import { ChefsOff } from "./settings/chefs";
 import { SettingsEmpty, SettingsGroup, SettingsList, SettingsPanel } from "./settings/parts";
 
 type ChefData = NonNullable<FunctionReturnType<typeof api.chefs.get>>;
@@ -83,7 +84,15 @@ function ChefTitle({ name }: { name: string }) {
 }
 
 function ChefScreen({ data, chefId }: { data: WorkspaceData; chefId: string }) {
-  const result = useQuery(api.chefs.get, { chefId });
+  const on = usesChefs(data);
+  const result = useQuery(api.chefs.get, on ? { chefId } : "skip");
+  if (!on) {
+    return (
+      <div className="px-page flex flex-1 justify-center pt-4">
+        <ChefsOff />
+      </div>
+    );
+  }
   if (result === undefined) return null;
   if (result === null) {
     return (

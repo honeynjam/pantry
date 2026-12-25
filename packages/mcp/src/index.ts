@@ -9,4 +9,12 @@ export {
   protectedResourceMetadata,
   type OAuthHandlers,
 } from "./oauth";
-export { registerTools, schemas, SERVER_INSTRUCTIONS, tools, type ToolName } from "./tools";
+export {
+  CHEF_INSTRUCTIONS,
+  registerTools,
+  schemas,
+  SERVER_INSTRUCTIONS,
+  tools,
+  type Audience,
+  type ToolName,
+} from "./tools";

@@ -1,9 +1,14 @@
 "use client";
 
+import { api } from "@pantry/backend/api";
 import { Button } from "@pantry/ui/components/button";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
+import { useMutation } from "convex/react";
 import { RotateCcwIcon } from "lucide-react";
+import { useState } from "react";
 import { toast } from "sonner";
+import { ConfirmDialog } from "../../components/confirm-dialog";
+import { activeChefs, usesChefs } from "../../lib/people";
 import { MODE_CHOICES, useSetMode } from "../../onboarding/mode-choice";
 import { modeOf, vocabulary, type Mode } from "../../lib/vocabulary";
 import { routes, useNavigation } from "../../navigation";
@@ -11,7 +16,72 @@ import type { WorkspaceData } from "../../shell/app-shell";
 import { describeError } from "../form-error";
 import { SettingsGroup, SettingsPanel } from "./parts";
 
-/** Workspace settings → General: what the workspace works on, and running setup again. */
+/** Whether the workspace uses chefs. Off by default, and then nothing else in the app mentions them. */
+function ChefsSwitch({ data }: { data: WorkspaceData }) {
+  const isOwner = data.me.role === "owner";
+  const setChefs = useMutation(api.workspace.setChefs);
+  const { navigate } = useNavigation();
+  const [stopping, setStopping] = useState(false);
+  const on = usesChefs(data);
+  const chefs = activeChefs(data.members);
+
+  async function change(next: boolean) {
+    try {
+      await setChefs({ on: next });
+      if (next)
+        toast("Chefs are on", {
+          action: {
+            label: chefs.length > 0 ? "Your chefs" : "Create one",
+            onClick: () => navigate(routes.settings("chefs")),
+          },
+        });
+      else toast("Chefs are off");
+    } catch (err) {
+      toast.error(describeError(err, "Couldn't change that."));
+    }
+  }
+
+  return (
+    <SettingsGroup title="Chefs">
+      <div className="border-border bg-surface flex flex-col gap-2.5 rounded-lg border p-4">
+        {isOwner ? (
+          <SegmentedControl
+            aria-label="Use chefs"
+            value={on ? "on" : "off"}
+            onValueChange={(next) => {
+              if ((next === "on") === on) return;
+              // Nothing to lose without any chefs; with some, turning them off stops their work.
+              if (next === "off" && chefs.length > 0) setStopping(true);
+              else void change(next === "on");
+            }}
+            options={[
+              { value: "off", label: "Off" },
+              { value: "on", label: "On" },
+            ]}
+          />
+        ) : (
+          <span className="text-foreground text-sm">{on ? "On" : "Off"}</span>
+        )}
+        <p className="text-text-secondary text-sm text-pretty">
+          Agents with their own name that pick up issues you mark ready, ask when something is yours
+          to decide, and hand the work back for review. They run on your machine, not here. You
+          don&apos;t need them to use agents: any agent can work as you.
+          {!isOwner && " Only the owner can change this."}
+        </p>
+      </div>
+      <ConfirmDialog
+        open={stopping}
+        onOpenChange={setStopping}
+        title="Turn chefs off?"
+        description={`${chefs.length === 1 ? `${chefs[0]!.displayName} stops` : `All ${chefs.length} chefs stop`} at once, and the issues they have stay where they are with nobody on them. Your chefs and their settings are kept for when you turn this on again.`}
+        confirmLabel="Turn off"
+        onConfirm={() => change(false)}
+      />
+    </SettingsGroup>
+  );
+}
+
+/** Workspace settings → General: what the workspace works on, whether it uses chefs, and running setup again. */
 export function GeneralSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
   const mode = modeOf(data.workspace);
@@ -50,6 +120,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
           </p>
         </div>
       </SettingsGroup>
+      <ChefsSwitch data={data} />
       <SettingsGroup title={isOwner ? "Setup" : "Onboarding"}>
         <div className="border-border bg-surface flex items-center gap-4 rounded-lg border p-4">
           <p className="text-text-secondary flex-1 text-sm text-pretty">

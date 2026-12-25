@@ -55,7 +55,7 @@ import { preloadMarkdownEditor, whenIdle } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { parseFilters, slug } from "../issues/filters";
 import { useStable } from "../lib/stable";
-import { activeChefs } from "../lib/people";
+import { activeChefs, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { LoadingScreen } from "../screens/loading";
 import { AppCommandsProvider, useAppCommands } from "./app-commands";
@@ -205,11 +205,11 @@ function NewIssueButton() {
   );
 }
 
-/** The workspace's chefs and what each is doing. Not there at all until the first one is created. */
+/** The workspace's chefs and what each is doing. Not there with chefs off, or before the first one. */
 function ChefsSection({ data }: { data: WorkspaceData }) {
   const { pathname, Link } = useNavigation();
   const { newChef } = useAppCommands();
-  const chefs = activeChefs(data.members);
+  const chefs = usesChefs(data) ? activeChefs(data.members) : [];
   const activity = useQuery(api.chefs.list, chefs.length > 0 ? {} : "skip");
   const now = useNow();
   if (chefs.length === 0) return null;

@@ -37,7 +37,7 @@ import { InlineInput } from "../components/inline-input";
 import { SpaceIcon, spaceColor, spaceLook } from "../components/space-icon";
 import { EntryGate } from "../entry";
 import { fullDate, timeAgo } from "../lib/format";
-import { activeChefs, personOf } from "../lib/people";
+import { activeChefs, personOf, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell } from "../shell/app-shell";
@@ -79,7 +79,7 @@ export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
                         (row) => row.chefId === chef._id && row.spaceId === space._id,
                       ),
                     )}
-                    hasChefs={activeChefs(data.members).length > 0}
+                    hasChefs={usesChefs(data) && activeChefs(data.members).length > 0}
                     mode={modeOf(data.workspace)}
                   />
                 </div>

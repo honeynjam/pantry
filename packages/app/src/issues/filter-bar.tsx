@@ -1,6 +1,5 @@
 "use client";
 
-import { isAssignable } from "@pantry/backend/rules";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import {
@@ -234,8 +233,9 @@ export function FilterBar({
                 icon: <PersonAvatar person={personOf(data.me)} size="xs" />,
               },
               { value: "none", name: "No assignee", icon: <UserRoundIcon /> },
-              ...data.members
-                .filter((member) => member._id !== data.me._id && isAssignable(member))
+              ...lookups
+                .assignees()
+                .filter((member) => member._id !== data.me._id)
                 .map((member) => ({
                   value: member._id as AssigneeFilter,
                   name: member.displayName,

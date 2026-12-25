@@ -1,7 +1,8 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
+import { chefsOn } from "./chefs";
 import { fail } from "./errors";
-import { isAssignable } from "./rules";
+import { isAssignable, isPerson } from "./rules";
 import { nameKey } from "./spaces";
 
 /**
@@ -84,7 +85,10 @@ export async function resolveAssignee(
   const key = nameKey(name);
   if (key === "me") return me;
   if (key === "none") return null;
-  const members = (await workspaceMembers(ctx, me.workspaceId)).filter(isAssignable);
+  const useChefs = await chefsOn(ctx, me.workspaceId);
+  const members = (await workspaceMembers(ctx, me.workspaceId)).filter(
+    (member) => isPerson(member) || (useChefs && isAssignable(member)),
+  );
   const matches = members.filter((member) => nameKey(member.displayName) === key);
   if (matches.length === 1) return matches[0]!;
   const valid = list(["me", "none", ...members.map((member) => member.displayName)]);

@@ -74,8 +74,8 @@ Revoking a token or disconnecting an app on the same screen stops it at once (th
 
 **Chefs** are agents with their own name, token and limits, for agents that run by themselves on a schedule: they pick
 up issues you label "Ready for chefs", ask when something is yours to decide, and hand the work back for review.
-Create one in Settings → Chefs; its page has the setup command and the instructions to schedule. Pantry never runs the
-agent itself.
+They're optional and off by default: turn them on in Settings → General, then create one in Settings → Chefs. Its page
+has the setup command and the instructions to schedule. Pantry never runs the agent itself.
 
 Archived projects can be restored in Space settings → Projects → Archived (or with `unarchive_project`). Issues
 that were in a project when it was archived stay without one.
