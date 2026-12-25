@@ -2,6 +2,7 @@ import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { brand } from "./brand";
+import { isChef, isPerson, isRetired, type Chef, type Person } from "./rules";
 import { MAX_TOKEN_LENGTH, sha256Hex } from "./tokens";
 
 type AnyCtx = QueryCtx | MutationCtx | ActionCtx;
@@ -35,13 +36,14 @@ export async function getAuthEmail(ctx: AnyCtx): Promise<string | null> {
  * The caller's `members` row. Every public app function calls this first.
  * Throws when signed out or when the user isn't a member of this instance's workspace.
  */
-export async function requireMember(ctx: QueryCtx | MutationCtx): Promise<Doc<"members">> {
+export async function requireMember(ctx: QueryCtx | MutationCtx): Promise<Person> {
   const userId = await requireAuthUserId(ctx);
   const member = await ctx.db
     .query("members")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .first();
-  if (!member) {
+  // Chefs have no sign-in account, so this only ever finds people.
+  if (!member || !isPerson(member)) {
     throw new ConvexError({
       code: "NOT_A_MEMBER",
       message: "You're not a member of this workspace.",
@@ -51,7 +53,7 @@ export async function requireMember(ctx: QueryCtx | MutationCtx): Promise<Doc<"m
 }
 
 /** The caller's `members` row, only if they own the workspace (invites are owner-only). */
-export async function requireOwner(ctx: QueryCtx | MutationCtx): Promise<Doc<"members">> {
+export async function requireOwner(ctx: QueryCtx | MutationCtx): Promise<Person> {
   const me = await requireMember(ctx);
   if (me.role !== "owner") {
     throw new ConvexError({ code: "OWNER_ONLY", message: "Only the workspace owner can do that." });
@@ -98,7 +100,21 @@ export async function findToken(
   // route also checks `expiresAt` from mcp.verifyToken, since a cached query result can be stale.
   if (apiToken.expiresAt !== undefined && apiToken.expiresAt <= Date.now()) return null;
   const member = await ctx.db.get("members", apiToken.memberId);
-  if (!member || member.workspaceId !== apiToken.workspaceId || member.userId !== apiToken.userId)
-    return null;
+  if (!member || member.workspaceId !== apiToken.workspaceId) return null;
+  if (isChef(member)) {
+    // A chef works for as long as it isn't retired and the person it belongs to is still here.
+    if (isRetired(member) || !(await ctx.db.get("members", member.chef.ownerId))) return null;
+  } else if (member.userId !== apiToken.userId) return null;
   return { apiToken, member };
+}
+
+/** The chef behind an MCP call; a person's token gets an error that says how to get a chef's. */
+export async function requireChef(ctx: QueryCtx | MutationCtx, token: string): Promise<Chef> {
+  const { member } = await requireToken(ctx, token);
+  if (isChef(member)) return member;
+  throw new ConvexError({
+    code: "NOT_A_CHEF",
+    message:
+      "This token belongs to a person, and only chefs can do that. Create a chef in the app (Settings → Chefs) and connect with its token.",
+  });
 }

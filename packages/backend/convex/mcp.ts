@@ -2,9 +2,16 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Actor } from "./lib/activity";
-import { findToken, requireToken } from "./lib/auth";
+import { findToken, requireChef, requireToken } from "./lib/auth";
+import { peopleOnly, requireOwnSpace } from "./lib/chefs";
 import { addComment as insertComment } from "./lib/comments";
 import { DEFAULT_STATUSES } from "./lib/defaults";
+import {
+  answerText,
+  askDecision as insertDecision,
+  decisionsOf,
+  withdrawDecision as closeDecision,
+} from "./lib/decisions";
 import { fail } from "./lib/errors";
 import {
   changeStatus,
@@ -36,6 +43,24 @@ import {
   updateStatus as applyStatusUpdate,
 } from "./lib/organise";
 import { priorityName } from "./lib/priority";
+import {
+  isActiveChef,
+  isChef,
+  isPerson,
+  isStaleRun,
+  isTerminal,
+  reviewRoundsOf,
+  type Chef,
+} from "./lib/rules";
+import {
+  blockerFor,
+  chefDesk,
+  claim,
+  giveBack,
+  giveVerdict,
+  handOver as finishRun,
+  updateRun as patchRun,
+} from "./lib/runs";
 import { searchIssues as findIssues } from "./lib/search";
 import {
   activeProjects,
@@ -89,7 +114,7 @@ export const verifyToken = query({
       tokenId: apiToken._id,
       memberId: member._id,
       workspaceId: member.workspaceId,
-      userId: member.userId,
+      userId: apiToken.userId,
       displayName: member.displayName,
       lastUsedAt: apiToken.lastUsedAt ?? null,
       expiresAt: apiToken.expiresAt ?? null,
@@ -126,6 +151,15 @@ async function issueByKey(
     .withIndex("by_workspace_and_key", (q) => q.eq("workspaceId", workspaceId).eq("key", upper))
     .first();
   if (!issue) return fail("NOT_FOUND", `No issue ${upper} in this workspace.`);
+  return issue;
+}
+
+/** An issue the caller may change: any for a person, one in its own spaces for a chef. */
+async function writableIssue(ctx: QueryCtx, me: Doc<"members">, key: string) {
+  const issue = await issueByKey(ctx, me.workspaceId, key);
+  // An issue it already has, it can always finish, even if the space was taken off it since.
+  if (isChef(me) && issue.run?.chefId !== me._id)
+    await requireOwnSpace(ctx, me, { _id: issueSpaceId(issue), key: issue.key.split("-")[0]! });
   return issue;
 }
 
@@ -186,6 +220,22 @@ async function namer(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
       parent: await parentKey(issue),
       dueDate: issue.dueDate ?? null,
       updatedAt: iso(issue.updatedAt),
+      // Only when there's something to say, so most rows stay as short as they were.
+      ...(issue.openDecisions ? { openDecisions: issue.openDecisions } : {}),
+      ...(issue.run
+        ? {
+            chef: { name: member(issue.run.chefId), doing: issue.run.kind, state: issue.run.state },
+          }
+        : {}),
+      ...(issue.review
+        ? {
+            agentReview: {
+              state: issue.review.state,
+              round: issue.review.round,
+              by: member(issue.review.byId),
+            },
+          }
+        : {}),
     };
   }
 
@@ -196,14 +246,56 @@ async function namer(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
 // Tools
 // ---------------------------------------------------------------------------------------------
 
-/** `get_issue`: the issue, its sub-issues and its last 50 comments. */
+const MAX_RUNS = 10;
+
+/** A question as agents see it: names instead of ids, the answer as text. */
+const decisionRow = (
+  decision: Doc<"decisions">,
+  member: (id: Id<"members"> | undefined) => string | null,
+) => ({
+  id: decision._id,
+  state: decision.state,
+  question: decision.question,
+  ...(decision.options.length ? { options: decision.options.map((option) => option.label) } : {}),
+  ...(decision.recommended !== undefined
+    ? { recommended: decision.options[decision.recommended]?.label }
+    : {}),
+  askedBy: member(decision.askedById),
+  for: member(decision.forId),
+  askedAt: iso(decision._creationTime),
+  ...(decision.state === "answered"
+    ? {
+        answer: answerText(decision),
+        answeredBy: member(decision.closedById),
+        answeredAt: iso(decision.closedAt ?? decision._creationTime),
+      }
+    : {}),
+});
+
+const runRow = (run: Doc<"runs">, member: (id: Id<"members"> | undefined) => string | null) => ({
+  chef: member(run.chefId),
+  doing: run.kind,
+  state: run.state,
+  startedAt: iso(run._creationTime),
+  updatedAt: iso(run.updatedAt),
+  ...(run.endedAt !== undefined ? { endedAt: iso(run.endedAt) } : {}),
+  ...(run.thread ? { thread: run.thread } : {}),
+  ...(run.branch ? { branch: run.branch } : {}),
+  ...(run.previewUrl ? { previewUrl: run.previewUrl } : {}),
+  ...(run.links?.length ? { links: run.links } : {}),
+  ...(run.note ? { note: run.note } : {}),
+  ...(run.verdict ? { verdict: run.verdict, round: run.round } : {}),
+  ...(run.summary ? { summary: run.summary } : {}),
+});
+
+/** `get_issue`: the issue, its sub-issues, its last 50 comments, its decisions and its last runs. */
 export const getIssue = query({
   args: { token: v.string(), key: v.string() },
   handler: async (ctx, { token, key }) => {
     const { member: me } = await requireToken(ctx, token);
     const issue = await issueByKey(ctx, me.workspaceId, key);
     const names = await namer(ctx, me.workspaceId);
-    const [subIssues, comments] = await Promise.all([
+    const [subIssues, comments, decisions, runs] = await Promise.all([
       ctx.db
         .query("issues")
         .withIndex("by_parent", (q) => q.eq("parentId", issue._id))
@@ -213,7 +305,14 @@ export const getIssue = query({
         .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
         .order("desc")
         .take(MAX_COMMENTS),
+      decisionsOf(ctx, issue._id),
+      ctx.db
+        .query("runs")
+        .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+        .order("desc")
+        .take(MAX_RUNS),
     ]);
+    const asked = decisions.filter((row) => row.state !== "withdrawn");
     return {
       ...(await names.row(issue)),
       description: issue.description,
@@ -236,6 +335,9 @@ export const getIssue = query({
         createdAt: iso(comment._creationTime),
         ...(comment.editedAt !== undefined ? { editedAt: iso(comment.editedAt) } : {}),
       })),
+      ...(asked.length ? { decisions: asked.map((row) => decisionRow(row, names.member)) } : {}),
+      // Oldest first, like the comments: the last one is the current or latest attempt.
+      ...(runs.length ? { runs: runs.reverse().map((run) => runRow(run, names.member)) } : {}),
     };
   },
 });
@@ -335,6 +437,32 @@ export const listIssues = query({
   },
 });
 
+/**
+ * What a chef's token may not do to an issue directly, because it would go around its station and
+ * limit: take one by assigning it (that's `claim_issue`), or move it past Todo (that's `hand_over`).
+ */
+function checkChefWrite(
+  me: Doc<"members">,
+  change: { status?: Doc<"statuses"> | null; assignee?: Doc<"members"> | null },
+) {
+  if (!isChef(me)) return;
+  if (change.assignee && isChef(change.assignee)) {
+    fail(
+      "CHEFS_CANT",
+      change.assignee._id === me._id
+        ? "Chefs don't assign themselves. Take an issue with claim_issue."
+        : "Only a person can assign an issue to a chef.",
+    );
+  }
+  const category = change.status?.category;
+  if (category && category !== "backlog" && category !== "unstarted") {
+    fail(
+      "CHEFS_CANT",
+      `Chefs don't move issues to ${change.status!.name} themselves. claim_issue starts work, hand_over sends it to review, and a person closes it.`,
+    );
+  }
+}
+
 /** `create_issue`: a new issue in a space, optionally in one of its projects. */
 export const createIssue = mutation({
   args: {
@@ -353,12 +481,14 @@ export const createIssue = mutation({
     const { member: me } = await requireToken(ctx, args.token);
     const workspaceId = me.workspaceId;
     const space = await resolveSpaceByKey(ctx, workspaceId, args.space);
+    await requireOwnSpace(ctx, me, space);
     const project =
       args.project !== undefined ? await resolveProjectByName(ctx, space, args.project) : null;
     const status =
       args.status !== undefined ? await resolveStatusByName(ctx, workspaceId, args.status) : null;
     const assignee =
       args.assignee !== undefined ? await resolveAssignee(ctx, me, args.assignee) : null;
+    checkChefWrite(me, { status, assignee });
     const labels = await resolveLabelsByName(ctx, workspaceId, args.labels ?? []);
     const { key } = await insertIssue(ctx, asMcp(me), {
       spaceId: space._id,
@@ -387,9 +517,10 @@ export const createSubIssue = mutation({
   },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
-    const parent = await issueByKey(ctx, me.workspaceId, args.parent);
+    const parent = await writableIssue(ctx, me, args.parent);
     const assignee =
       args.assignee !== undefined ? await resolveAssignee(ctx, me, args.assignee) : null;
+    checkChefWrite(me, { assignee });
     // The shared rule takes space and project from the parent and refuses a parent that is a sub-issue.
     const { issueId, key } = await insertIssue(ctx, asMcp(me), {
       parentId: parent._id,
@@ -410,7 +541,7 @@ export const addComment = mutation({
   args: { token: v.string(), key: v.string(), body: v.string() },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
-    const issue = await issueByKey(ctx, me.workspaceId, args.key);
+    const issue = await writableIssue(ctx, me, args.key);
     const commentId = await insertComment(ctx, asMcp(me), issue, args.body);
     return { key: issue.key, commentId };
   },
@@ -439,7 +570,7 @@ export const updateIssue = mutation({
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
     const workspaceId = me.workspaceId;
-    const issue = await issueByKey(ctx, workspaceId, args.key);
+    const issue = await writableIssue(ctx, me, args.key);
     const {
       title,
       description,
@@ -474,6 +605,15 @@ export const updateIssue = mutation({
       statusName !== undefined ? await resolveStatusByName(ctx, workspaceId, statusName) : null;
     const assignee =
       assigneeName !== undefined ? await resolveAssignee(ctx, me, assigneeName) : undefined;
+    checkChefWrite(me, { status, assignee });
+    if (isChef(me) && issue.run && (status || assignee !== undefined)) {
+      fail(
+        "HELD",
+        issue.run.chefId === me._id
+          ? `You have ${issue.key}: finish with hand_over or give it back with release_issue.`
+          : `Another chef has ${issue.key}, so leave its status and assignee alone.`,
+      );
+    }
     let labelIds: Id<"labels">[] | undefined;
     if (addLabels !== undefined || removeLabels !== undefined) {
       const add = await resolveLabelsByName(ctx, workspaceId, addLabels ?? []);
@@ -536,6 +676,22 @@ export const getWorkspace = query({
         space.archivedAt === undefined ? activeProjects(ctx, space._id) : Promise.resolve([]),
       ),
     );
+    const stations = await ctx.db
+      .query("chefStations")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    const keyOf = new Map(spaces.map((space) => [space._id, space.key]));
+    const chefs = members.filter(isActiveChef).map((chef) => ({
+      name: chef.displayName,
+      job: chef.chef.job,
+      does: chef.chef.does,
+      owner: members.find((member) => member._id === chef.chef.ownerId)?.displayName ?? null,
+      paused: chef.chef.pausedAt !== undefined,
+      spaces: stations
+        .filter((station) => station.chefId === chef._id)
+        .flatMap((station) => keyOf.get(station.spaceId) ?? []),
+      me: chef._id === me._id,
+    }));
     return {
       workspace: workspace?.name ?? null,
       /** What the workspace works on: "product", "client" or "both" (product when never set). */
@@ -553,11 +709,13 @@ export const getWorkspace = query({
       })),
       statuses: statuses.map((status) => ({ name: status.name, category: status.category })),
       labels: labels.map((label) => ({ name: label.name, color: label.color })),
-      members: members.map((member) => ({
+      members: members.filter(isPerson).map((member) => ({
         name: member.displayName,
         role: member.role,
         me: member._id === me._id,
       })),
+      /** Agents with their own name ("chefs"). Left out until the workspace has one. */
+      ...(chefs.length ? { chefs } : {}),
     };
   },
 });
@@ -603,6 +761,7 @@ export const createSpace = mutation({
   args: { token: v.string(), name: v.string(), key: v.string(), kind: v.optional(spaceKind) },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "create spaces");
     const { key, name, kind } = await insertSpace(ctx, me, {
       name: args.name,
       key: args.key,
@@ -623,6 +782,7 @@ export const updateSpace = mutation({
   },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "change spaces");
     if (args.name === undefined && args.kind === undefined) {
       fail("INVALID_INPUT", "Nothing to change: give name or kind. A space's key can't change.");
     }
@@ -641,6 +801,7 @@ export const updateSpaceContext = mutation({
   args: { token: v.string(), space: v.string(), body: v.string() },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "rewrite context docs");
     const space = await resolveSpaceByKey(ctx, me.workspaceId, args.space);
     const updatedAt = await saveSpaceContext(ctx, me, space, args.body);
     return { space: space.key, updatedAt: iso(updatedAt), updatedBy: me.displayName };
@@ -664,6 +825,7 @@ export const createProject = mutation({
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
     const space = await resolveSpaceByKey(ctx, me.workspaceId, args.space);
+    await requireOwnSpace(ctx, me, space);
     const color =
       args.color !== undefined
         ? checkPaletteColor(args.color)
@@ -688,6 +850,7 @@ export const updateProject = mutation({
       fail("INVALID_INPUT", "Nothing to change: give name or color.");
     }
     const space = await resolveSpaceByKey(ctx, me.workspaceId, args.space);
+    await requireOwnSpace(ctx, me, space);
     const project = await projectByName(ctx, space, args.project);
     await applyProjectUpdate(ctx, project, {
       ...(args.name !== undefined ? { name: args.name } : {}),
@@ -709,6 +872,7 @@ export const archiveProject = mutation({
   args: { token: v.string(), space: v.string(), project: v.string() },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "archive projects");
     const space = await resolveSpaceByKey(ctx, me.workspaceId, args.space);
     const project = await projectByName(ctx, space, args.project);
     const issuesMoved = await archiveProjectRow(ctx, asMcp(me), project);
@@ -757,6 +921,7 @@ export const unarchiveProject = mutation({
   args: { token: v.string(), space: v.string(), project: v.string(), name: v.optional(v.string()) },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "restore projects");
     const space = await resolveSpaceByKey(ctx, me.workspaceId, args.space);
     const project = await archivedProjectByName(ctx, space, args.project);
     const { name } = await restoreProject(
@@ -782,6 +947,7 @@ export const deleteIssue = mutation({
   args: { token: v.string(), key: v.string(), confirm: v.string() },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "delete issues");
     const issue = await issueByKey(ctx, me.workspaceId, args.key);
     if (args.confirm.trim().toUpperCase() !== issue.key) {
       fail(
@@ -826,6 +992,7 @@ export const updateStatus = mutation({
   },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "change statuses");
     if (args.name === undefined && args.color === undefined) {
       fail("INVALID_INPUT", "Nothing to change: give name or color.");
     }
@@ -843,6 +1010,7 @@ export const reorderStatuses = mutation({
   args: { token: v.string(), statuses: v.array(v.string()) },
   handler: async (ctx, args) => {
     const { member: me } = await requireToken(ctx, args.token);
+    peopleOnly(me, "change statuses");
     const all = await workspaceStatuses(ctx, me.workspaceId);
     const order = await Promise.all(
       args.statuses.map((name) => resolveStatusByName(ctx, me.workspaceId, name)),
@@ -856,5 +1024,334 @@ export const reorderStatuses = mutation({
     }
     await applyStatusOrder(ctx, me.workspaceId, ids);
     return (await workspaceStatuses(ctx, me.workspaceId)).map(statusRow);
+  },
+});
+
+// ---------------------------------------------------------------------------------------------
+// Chefs (spec "Chefs"): what an agent with its own token uses to find, take and finish work
+// ---------------------------------------------------------------------------------------------
+
+const MAX_READY = 10;
+/** Urgent first, no priority last; then the order of the column. */
+const byPriority = (a: Doc<"issues">, b: Doc<"issues">) =>
+  (a.priority || 5) - (b.priority || 5) || a.sortOrder - b.sortOrder;
+
+async function lastReviewNotes(ctx: QueryCtx, issueId: Id<"issues">) {
+  const runs = await ctx.db
+    .query("runs")
+    .withIndex("by_issue", (q) => q.eq("issueId", issueId))
+    .order("desc")
+    .take(5);
+  return runs.find((run) => run.kind === "review" && run.state === "finished")?.summary ?? null;
+}
+
+/**
+ * `check_in`: the first thing a chef calls each time it wakes. Everything it needs to carry on without
+ * remembering anything: its settings, what it has, what came back, and what it could take next.
+ */
+export const checkIn = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const chef = await requireChef(ctx, token);
+    const workspaceId = chef.workspaceId;
+    const now = Date.now();
+    const [desk, names, statuses, labels, spaces] = await Promise.all([
+      chefDesk(ctx, chef),
+      namer(ctx, workspaceId),
+      workspaceStatuses(ctx, workspaceId),
+      workspaceLabels(ctx, workspaceId),
+      ctx.db
+        .query("spaces")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+        .collect(),
+    ]);
+    const spaceOf = new Map(
+      spaces.filter((space) => space.archivedAt === undefined).map((space) => [space._id, space]),
+    );
+    const stations = desk.stations.filter((station) => spaceOf.has(station.spaceId));
+    const labelNames = (ids: Id<"labels">[]) =>
+      ids.flatMap((id) => labels.find((label) => label._id === id)?.name ?? []);
+
+    const working = (
+      await Promise.all(
+        desk.runs.map(async (run) => {
+          const issue = await ctx.db.get("issues", run.issueId);
+          if (!issue) return null;
+          const decisions = (await decisionsOf(ctx, issue._id)).filter(
+            (row) =>
+              row.askedById === chef._id &&
+              row.state !== "withdrawn" &&
+              row._creationTime >= run._creationTime,
+          );
+          return {
+            key: issue.key,
+            title: issue.title,
+            ...runRow(run, names.member),
+            stalled: isStaleRun(run, now),
+            ...(decisions.length
+              ? { decisions: decisions.map((row) => decisionRow(row, names.member)) }
+              : {}),
+          };
+        }),
+      )
+    ).filter((row) => row !== null);
+
+    // Candidates come from the columns the chef takes from, plus what people assigned to it by hand.
+    const reviews = chef.chef.does === "review";
+    const columns = await Promise.all(
+      stations.flatMap((station) =>
+        (reviews
+          ? statuses.filter((status) => status.category === "review").map((status) => status._id)
+          : [station.statusId]
+        ).map((statusId) =>
+          ctx.db
+            .query("issues")
+            .withIndex("by_space_and_status", (q) =>
+              q.eq("spaceId", station.spaceId).eq("statusId", statusId),
+            )
+            .collect(),
+        ),
+      ),
+    );
+    const assigned = reviews
+      ? []
+      : (
+          await Promise.all(
+            (["started", "unstarted", "backlog"] as const).map((category) =>
+              ctx.db
+                .query("issues")
+                .withIndex("by_assignee_and_category", (q) =>
+                  q.eq("assigneeId", chef._id).eq("statusCategory", category),
+                )
+                .collect(),
+            ),
+          )
+        ).flat();
+    // Ready means "claimable if there were room": the limit is reported next to it.
+    const roomy = { ...desk, held: 0 };
+    const claimable = (issue: Doc<"issues">) => blockerFor(roomy, issue) === null;
+    const back = assigned.filter((issue) => issue.statusCategory === "started" && claimable(issue));
+    const handed = assigned.filter(
+      (issue) => issue.statusCategory !== "started" && claimable(issue),
+    );
+    const mine = new Set(assigned.map((issue) => issue._id));
+    const open = columns.flat().filter((issue) => !mine.has(issue._id) && claimable(issue));
+    const ready = [...handed.sort(byPriority), ...open.sort(byPriority)];
+    const brief = (issue: Doc<"issues">) => ({
+      key: issue.key,
+      title: issue.title,
+      priority: priorityName(issue.priority),
+      labels: labelNames(issue.labelIds),
+      ...(issue.assigneeId === chef._id ? { assignedToYou: true } : {}),
+      ...(issue.review ? { reviewRound: issue.review.round } : {}),
+    });
+
+    const paused = chef.chef.pausedAt !== undefined;
+    const free = paused ? 0 : Math.max(0, chef.chef.limit - desk.held);
+    return {
+      you: {
+        name: chef.displayName,
+        job: chef.chef.job,
+        does: chef.chef.does,
+        owner: names.member(chef.chef.ownerId),
+        paused,
+        limit: chef.chef.limit,
+        free,
+      },
+      next: nextStep(chef, { working, back: back.length, ready: ready.length, free, paused }),
+      /** What you have now. `answered` means your question was answered: carry on. */
+      working,
+      /** Yours, but nobody is on it: sent back by a review or a person. Claim it again first. */
+      sentBack: await Promise.all(
+        back.sort(byPriority).map(async (issue) => ({
+          ...brief(issue),
+          ...(issue.review?.state === "changes"
+            ? { reviewNotes: await lastReviewNotes(ctx, issue._id) }
+            : {}),
+        })),
+      ),
+      /** What you could claim, best first. */
+      ready: ready.slice(0, MAX_READY).map(brief),
+      ...(ready.length > MAX_READY ? { moreReady: ready.length - MAX_READY } : {}),
+      spaces: stations.map((station) => {
+        const space = spaceOf.get(station.spaceId)!;
+        return {
+          key: space.key,
+          name: space.name,
+          picksUp: reviews
+            ? { from: "In Review, not reviewed yet" }
+            : {
+                from: names.status(station.statusId),
+                ...(station.allLabelIds.length
+                  ? { withAllLabels: labelNames(station.allLabelIds) }
+                  : {}),
+                ...(station.anyLabelIds.length
+                  ? { withAnyLabel: labelNames(station.anyLabelIds) }
+                  : {}),
+              },
+          ...(station.brief.trim() ? { brief: station.brief } : {}),
+          ...(station.alwaysAsk ? { alwaysAsk: station.alwaysAsk } : {}),
+          ...(reviews ? { reviewRounds: reviewRoundsOf(space) } : {}),
+        };
+      }),
+    };
+  },
+});
+
+/** One line on what to do now, so an agent that just woke up doesn't have to work it out. */
+function nextStep(
+  chef: Chef,
+  desk: {
+    working: { key: string; state: string }[];
+    back: number;
+    ready: number;
+    free: number;
+    paused: boolean;
+  },
+): string {
+  const answered = desk.working.find((row) => row.state === "answered");
+  if (answered) return `${answered.key}: your question was answered. Carry on with it.`;
+  const running = desk.working.find((row) => row.state === "running");
+  if (running)
+    return `${running.key}: check on the work, then update_run, ${chef.chef.does === "review" ? "review_issue" : "hand_over"} or release_issue.`;
+  if (desk.paused) return "You're paused and have nothing left to finish. Stop here.";
+  if (desk.free === 0) return "You're at your limit. Stop here.";
+  if (desk.back > 0) return "Something came back to you. Claim it from sentBack first.";
+  if (desk.ready > 0) return "Claim the first issue in ready with claim_issue.";
+  return "Nothing to do. Stop here.";
+}
+
+/** `claim_issue`: take an issue, or an error that says why not. */
+export const claimIssue = mutation({
+  args: { token: v.string(), key: v.string() },
+  handler: async (ctx, { token, key }) => {
+    const chef = await requireChef(ctx, token);
+    const issue = await issueByKey(ctx, chef.workspaceId, key);
+    await claim(ctx, chef, issue);
+    const station = (await chefDesk(ctx, chef)).stations.find(
+      (row) => row.spaceId === issue.spaceId,
+    );
+    const names = await namer(ctx, chef.workspaceId);
+    return {
+      claimed: issue.key,
+      doing: chef.chef.does,
+      issue: await names.row((await ctx.db.get("issues", issue._id))!),
+      ...(station?.brief.trim() ? { brief: station.brief } : {}),
+      ...(station?.alwaysAsk ? { alwaysAsk: station.alwaysAsk } : {}),
+    };
+  },
+});
+
+const runDetails = {
+  thread: v.optional(v.string()),
+  branch: v.optional(v.string()),
+  previewUrl: v.optional(v.string()),
+  links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),
+  note: v.optional(v.string()),
+};
+
+/** `update_run`: progress, links and a sign of life. */
+export const updateRun = mutation({
+  args: { token: v.string(), key: v.string(), ...runDetails },
+  handler: async (ctx, { token, key, ...details }) => {
+    const chef = await requireChef(ctx, token);
+    const issue = await issueByKey(ctx, chef.workspaceId, key);
+    const runId = await patchRun(ctx, chef, issue, details);
+    const names = await namer(ctx, chef.workspaceId);
+    return { key: issue.key, run: runRow((await ctx.db.get("runs", runId))!, names.member) };
+  },
+});
+
+/** `hand_over`: the work is done; the issue moves to In Review. */
+export const handOver = mutation({
+  args: { token: v.string(), key: v.string(), summary: v.string(), ...runDetails },
+  handler: async (ctx, { token, key, summary, ...details }) => {
+    const chef = await requireChef(ctx, token);
+    const issue = await issueByKey(ctx, chef.workspaceId, key);
+    await finishRun(ctx, chef, issue, summary, details);
+    const names = await namer(ctx, chef.workspaceId);
+    return names.row((await ctx.db.get("issues", issue._id))!);
+  },
+});
+
+/** `release_issue`: give it back unfinished; a person sees why. */
+export const releaseIssue = mutation({
+  args: { token: v.string(), key: v.string(), reason: v.string() },
+  handler: async (ctx, { token, key, reason }) => {
+    const chef = await requireChef(ctx, token);
+    const issue = await issueByKey(ctx, chef.workspaceId, key);
+    await giveBack(ctx, chef, issue, reason);
+    const names = await namer(ctx, chef.workspaceId);
+    return names.row((await ctx.db.get("issues", issue._id))!);
+  },
+});
+
+/** `review_issue`: the verdict on an issue the chef claimed for review. */
+export const reviewIssue = mutation({
+  args: {
+    token: v.string(),
+    key: v.string(),
+    verdict: v.union(v.literal("approved"), v.literal("changes")),
+    notes: v.string(),
+  },
+  handler: async (ctx, { token, key, verdict, notes }) => {
+    const chef = await requireChef(ctx, token);
+    const issue = await issueByKey(ctx, chef.workspaceId, key);
+    const result = await giveVerdict(ctx, chef, issue, verdict, notes);
+    const names = await namer(ctx, chef.workspaceId);
+    return { ...result, issue: await names.row((await ctx.db.get("issues", issue._id))!) };
+  },
+});
+
+/** `ask_decision`: a question only a person can answer. Works with a person's token too. */
+export const askDecision = mutation({
+  args: {
+    token: v.string(),
+    key: v.string(),
+    question: v.string(),
+    options: v.optional(v.array(v.object({ label: v.string(), detail: v.optional(v.string()) }))),
+    recommended: v.optional(v.string()),
+    for: v.optional(v.string()),
+  },
+  handler: async (ctx, args) => {
+    const { member: me } = await requireToken(ctx, args.token);
+    const issue = await writableIssue(ctx, me, args.key);
+    if (isTerminal(issue.statusCategory)) fail("CLOSED", `${issue.key} is already closed.`);
+    let forId: Id<"members"> | undefined;
+    if (args.for !== undefined) {
+      const person = await resolveAssignee(ctx, me, args.for);
+      if (!person || !isPerson(person))
+        return fail("NOT_A_PERSON", "A decision is for a person: give a member's name.");
+      forId = person._id;
+    }
+    const recommended =
+      args.recommended !== undefined
+        ? (args.options ?? []).findIndex((row) => nameKey(row.label) === nameKey(args.recommended!))
+        : -1;
+    if (args.recommended !== undefined && recommended < 0)
+      fail("INVALID_INPUT", "`recommended` has to be the label of one of your options.");
+    const decisionId = await insertDecision(ctx, asMcp(me), issue, {
+      question: args.question,
+      ...(args.options ? { options: args.options } : {}),
+      ...(recommended >= 0 ? { recommended } : {}),
+      ...(forId ? { forId } : {}),
+    });
+    const names = await namer(ctx, me.workspaceId);
+    return {
+      key: issue.key,
+      decision: decisionRow((await ctx.db.get("decisions", decisionId))!, names.member),
+    };
+  },
+});
+
+/** `withdraw_decision`: the caller's own question isn't needed any more. */
+export const withdrawDecision = mutation({
+  args: { token: v.string(), id: v.string() },
+  handler: async (ctx, { token, id }) => {
+    const { member: me } = await requireToken(ctx, token);
+    const decisionId = ctx.db.normalizeId("decisions", id);
+    if (!decisionId) return fail("NOT_FOUND", "Decision not found.");
+    await closeDecision(ctx, asMcp(me), decisionId);
+    return { withdrawn: id };
   },
 });

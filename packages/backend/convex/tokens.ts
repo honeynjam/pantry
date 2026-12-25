@@ -40,7 +40,10 @@ export const insert = internalMutation({
       .withIndex("by_user", (q) => q.eq("userId", me.userId))
       .collect();
     // OAuth access tokens (connected apps) have their own cap in convex/oauth.ts.
-    const active = mine.filter((row) => row.revokedAt === undefined && row.grantId === undefined);
+    // Chefs' tokens are theirs, one each (convex/chefs.ts).
+    const active = mine.filter(
+      (row) => row.revokedAt === undefined && row.grantId === undefined && row.memberId === me._id,
+    );
     if (active.length >= MAX_ACTIVE_TOKENS) {
       fail(
         "TOO_MANY_TOKENS",
@@ -68,7 +71,7 @@ export const revoke = mutation({
     // Someone else's token is "not found": tokens are personal, even to the owner.
     if (
       !token ||
-      token.userId !== me.userId ||
+      token.memberId !== me._id ||
       token.workspaceId !== me.workspaceId ||
       token.grantId !== undefined
     )
@@ -88,9 +91,14 @@ export const list = query({
       .withIndex("by_user", (q) => q.eq("userId", me.userId))
       .order("desc")
       .take(100);
-    // Connected apps' access tokens are listed by oauth.connections instead.
+    // Connected apps' access tokens are listed by oauth.connections, chefs' on their own pages.
     return tokens
-      .filter((token) => token.workspaceId === me.workspaceId && token.grantId === undefined)
+      .filter(
+        (token) =>
+          token.workspaceId === me.workspaceId &&
+          token.grantId === undefined &&
+          token.memberId === me._id,
+      )
       .map((token) => ({
         _id: token._id,
         _creationTime: token._creationTime,

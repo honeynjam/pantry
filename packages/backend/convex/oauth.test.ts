@@ -439,7 +439,7 @@ describe("oauth", () => {
           clientName: "Claude",
           clientKind: "registered",
           redirectUri: CLAUDE_CALLBACK,
-          userId: member.userId,
+          userId: member.userId!,
           workspaceId: member.workspaceId,
           memberId: member._id,
           resource: RESOURCE,

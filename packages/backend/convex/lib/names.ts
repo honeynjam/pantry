@@ -1,6 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { QueryCtx } from "../_generated/server";
 import { fail } from "./errors";
+import { isAssignable } from "./rules";
 import { nameKey } from "./spaces";
 
 /**
@@ -72,8 +73,8 @@ export async function resolveLabelsByName(
 }
 
 /**
- * An assignee: `"me"` (the token's owner), `"none"` (null) or a member's display name. Names can
- * repeat, so two matches are an error too.
+ * An assignee: `"me"` (who the token acts as), `"none"` (null) or the display name of a person or an
+ * active chef. People's names can repeat, so two matches are an error too.
  */
 export async function resolveAssignee(
   ctx: QueryCtx,
@@ -83,7 +84,7 @@ export async function resolveAssignee(
   const key = nameKey(name);
   if (key === "me") return me;
   if (key === "none") return null;
-  const members = await workspaceMembers(ctx, me.workspaceId);
+  const members = (await workspaceMembers(ctx, me.workspaceId)).filter(isAssignable);
   const matches = members.filter((member) => nameKey(member.displayName) === key);
   if (matches.length === 1) return matches[0]!;
   const valid = list(["me", "none", ...members.map((member) => member.displayName)]);

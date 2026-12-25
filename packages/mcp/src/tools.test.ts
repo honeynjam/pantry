@@ -69,12 +69,15 @@ async function call(client: Client, name: ToolName, args: Record<string, unknown
 const userError = (message: string) => new ConvexError({ code: "UNKNOWN_STATUS", message });
 
 describe("tools/list", () => {
-  it("lists the twenty tools, each telling the agent what to read first", async () => {
+  it("lists every tool, each telling the agent what to read first", async () => {
     const client = await connect(fakeBackend({}).backend);
     const { tools } = await client.listTools();
     expect(tools.map((tool) => tool.name).sort()).toEqual([
       "add_comment",
       "archive_project",
+      "ask_decision",
+      "check_in",
+      "claim_issue",
       "create_issue",
       "create_label",
       "create_project",
@@ -84,18 +87,31 @@ describe("tools/list", () => {
       "get_issue",
       "get_space_context",
       "get_workspace",
+      "hand_over",
       "list_issues",
+      "release_issue",
       "reorder_statuses",
+      "review_issue",
       "search_issues",
       "unarchive_project",
       "update_issue",
       "update_project",
+      "update_run",
       "update_space",
       "update_space_context",
       "update_status",
+      "withdraw_decision",
     ]);
+    // Chefs start from check_in, which hands them their brief, so these don't repeat it.
+    const forChefs = ["check_in", "claim_issue", "update_run", "hand_over", "release_issue"];
+    forChefs.push("review_issue");
     for (const tool of tools) {
       expect(tool.inputSchema.type).toBe("object");
+      if (forChefs.includes(tool.name)) {
+        expect(tool.description).toMatch(/^For chefs/);
+        continue;
+      }
+      if (tool.name === "withdraw_decision") continue;
       expect(tool.description).toMatch(
         ["get_space_context", "get_workspace"].includes(tool.name)
           ? /Call this first/
@@ -425,6 +441,54 @@ describe("the organising tools pass the token to their Convex function", () => {
         args: { token: TOKEN, key: "PAN-7", title: "New", description: "## Hi", dueDate: null },
       },
     ]);
+  });
+});
+
+describe("chef tools", () => {
+  it("check_in links every issue it mentions", async () => {
+    const { backend, calls } = fakeBackend({
+      "mcp:checkIn": () => ({
+        you: { name: "Toast" },
+        next: "Claim the first issue in ready with claim_issue.",
+        working: [{ key: "PAN-1" }],
+        sentBack: [{ key: "PAN-2" }],
+        ready: [{ key: "PAN-3" }],
+        spaces: [],
+      }),
+    });
+    const client = await connect(backend);
+    const desk = (await call(client, "check_in", {})).json();
+    expect(calls).toEqual([{ fn: "mcp:checkIn", args: { token: TOKEN } }]);
+    expect(desk).toMatchObject({
+      working: [{ key: "PAN-1", url: "https://pantry.example.com/issues/PAN-1" }],
+      sentBack: [{ url: "https://pantry.example.com/issues/PAN-2" }],
+      ready: [{ url: "https://pantry.example.com/issues/PAN-3" }],
+    });
+  });
+
+  it("passes only what was given, and refuses links that aren't http(s)", async () => {
+    const { backend, calls } = fakeBackend({ "mcp:updateRun": () => ({ key: "PAN-1", run: {} }) });
+    const client = await connect(backend);
+    await call(client, "update_run", { key: "pan-1", branch: "pan-1-fix" });
+    expect(calls).toEqual([
+      { fn: "mcp:updateRun", args: { token: TOKEN, key: "PAN-1", branch: "pan-1-fix" } },
+    ]);
+    const bad = await call(client, "update_run", {
+      key: "PAN-1",
+      previewUrl: "javascript:alert(1)",
+    });
+    expect(bad.isError).toBe(true);
+    expect(calls).toHaveLength(1);
+  });
+
+  it("shows a refused claim to the agent with its reason", async () => {
+    const { backend } = fakeBackend({
+      "mcp:claimIssue": () => {
+        throw userError("Egg already has PAN-1.");
+      },
+    });
+    const result = await call(await connect(backend), "claim_issue", { key: "PAN-1" });
+    expect(result).toMatchObject({ isError: true, text: "Egg already has PAN-1." });
   });
 });
 

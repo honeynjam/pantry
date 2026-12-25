@@ -2,8 +2,11 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
 import { fail, notFound } from "./errors";
+import { worksIn } from "./chefs";
+import { decisionsOf, withdrawDecisionsOf } from "./decisions";
 import { isProject, issueSpaceId, type Project } from "./model";
-import { isTerminal, normalizeTitle } from "./rules";
+import { isChef, isRetired, isTerminal, normalizeTitle, type StatusCategory } from "./rules";
+import { reviewAfterMove, stopRun, stopRunAfterMove } from "./runMarkers";
 import { getProjectForSpace, getSpace } from "./spaces";
 
 /**
@@ -45,13 +48,33 @@ export async function getStatus(
   return status;
 }
 
-async function getMember(ctx: QueryCtx, workspaceId: Id<"workspaces">, memberId: Id<"members">) {
+/** Someone an issue in `space` can be assigned to: a person, or a chef that works in the space. */
+async function getAssignee(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  memberId: Id<"members">,
+  spaceId: Id<"spaces">,
+) {
   const member = await ctx.db.get("members", memberId);
   if (!member || member.workspaceId !== workspaceId) return notFound("Member");
+  if (isChef(member)) {
+    if (isRetired(member)) fail("RETIRED", `${member.displayName} is retired.`);
+    if (!(await worksIn(ctx, member._id, spaceId))) {
+      const space = await getSpace(ctx, workspaceId, spaceId);
+      fail(
+        "NOT_THEIR_SPACE",
+        `${member.displayName} doesn't work in ${space.name}. Add it on ${member.displayName}'s page first.`,
+      );
+    }
+  }
   return member;
 }
 
-async function getLabels(ctx: QueryCtx, workspaceId: Id<"workspaces">, labelIds: Id<"labels">[]) {
+export async function getLabels(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  labelIds: Id<"labels">[],
+) {
   const unique = [...new Set(labelIds)];
   const labels = await Promise.all(unique.map((id) => ctx.db.get("labels", id)));
   return labels.map((label) =>
@@ -68,6 +91,19 @@ export async function defaultStatus(ctx: QueryCtx, workspaceId: Id<"workspaces">
   const status = statuses.find((row) => row.category === "unstarted") ?? statuses[0];
   if (!status) return notFound("Status");
   return status;
+}
+
+/** The first status of a category by order: where chefs move an issue when they start or finish. */
+export async function firstStatus(
+  ctx: QueryCtx,
+  workspaceId: Id<"workspaces">,
+  category: StatusCategory,
+) {
+  const statuses = await ctx.db
+    .query("statuses")
+    .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", workspaceId))
+    .collect();
+  return statuses.find((row) => row.category === category) ?? notFound("Status");
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -267,6 +303,9 @@ async function renumberColumn(
  * new column unless `placement` says otherwise) and writes one `status_changed` row when the status
  * changed. A move within the same column only reorders: no activity row and no `updatedAt` bump,
  * since nothing about the issue itself changed.
+ *
+ * Unless the change is part of a chef's run (`byRun`, lib/runs.ts), a run whose issue moved on ends
+ * here. Closing an issue drops its open questions.
  */
 export async function changeStatus(
   ctx: MutationCtx,
@@ -274,6 +313,7 @@ export async function changeStatus(
   issue: Doc<"issues">,
   status: Doc<"statuses">,
   placement: Placement = {},
+  { byRun = false }: { byRun?: boolean } = {},
 ) {
   if (status.workspaceId !== issue.workspaceId) return notFound("Status");
   const sortOrder = await placeInColumn(ctx, issueSpaceId(issue), status._id, placement, issue._id);
@@ -295,7 +335,10 @@ export async function changeStatus(
     completedAt,
     sortOrder,
     updatedAt: now,
+    ...reviewAfterMove(issue, previous?.category, status.category),
   });
+  if (!byRun) await stopRunAfterMove(ctx, issue, status.category);
+  if (isTerminal(status.category)) await withdrawDecisionsOf(ctx, issue);
   await logActivity(ctx, actor, issue, "status_changed", {
     ...(previous ? { from: previous.name } : {}),
     to: status.name,
@@ -350,7 +393,7 @@ export async function createIssue(ctx: MutationCtx, actor: Actor, input: CreateI
   const status = input.statusId
     ? await getStatus(ctx, workspaceId, input.statusId)
     : await defaultStatus(ctx, workspaceId);
-  if (input.assigneeId) await getMember(ctx, workspaceId, input.assigneeId);
+  if (input.assigneeId) await getAssignee(ctx, workspaceId, input.assigneeId, space._id);
   const labels = await getLabels(ctx, workspaceId, input.labelIds ?? []);
 
   const number = space.nextIssueNumber;
@@ -457,7 +500,9 @@ export async function updateIssue(
     });
   }
   if (input.assigneeId !== undefined && (input.assigneeId ?? undefined) !== issue.assigneeId) {
-    const next = input.assigneeId ? await getMember(ctx, workspaceId, input.assigneeId) : null;
+    const next = input.assigneeId
+      ? await getAssignee(ctx, workspaceId, input.assigneeId, issueSpaceId(issue))
+      : null;
     const previous = issue.assigneeId ? await ctx.db.get("members", issue.assigneeId) : null;
     patch.assigneeId = next?._id;
     rows.push({
@@ -540,6 +585,11 @@ export async function updateIssue(
     for (const row of rows) {
       await logActivity(ctx, actor, issue, row.type, { from: row.from, to: row.to });
     }
+    // Giving the issue to someone else takes it from the chef working on it.
+    if ("assigneeId" in patch && issue.run?.kind === "work") {
+      const keeps = issue.run.state !== "givenBack" && patch.assigneeId === issue.run.chefId;
+      if (!keeps) await stopRun(ctx, issue);
+    }
   }
   if (project !== undefined) {
     const current = (await ctx.db.get("issues", issue._id))!;
@@ -565,7 +615,7 @@ export async function deleteIssue(
     removed.subIssues.push(child.key, ...nested.subIssues);
     removed.comments += nested.comments;
   }
-  const [comments, activity] = await Promise.all([
+  const [comments, activity, runs, decisions] = await Promise.all([
     ctx.db
       .query("comments")
       .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
@@ -574,9 +624,16 @@ export async function deleteIssue(
       .query("activity")
       .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
       .collect(),
+    ctx.db
+      .query("runs")
+      .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+      .collect(),
+    decisionsOf(ctx, issue._id),
   ]);
   for (const row of comments) await ctx.db.delete("comments", row._id);
   for (const row of activity) await ctx.db.delete("activity", row._id);
+  for (const row of runs) await ctx.db.delete("runs", row._id);
+  for (const row of decisions) await ctx.db.delete("decisions", row._id);
   await ctx.db.delete("issues", issue._id);
   removed.comments += comments.length;
   return removed;

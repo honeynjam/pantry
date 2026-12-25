@@ -45,6 +45,7 @@ import {
   type ClientMetadata,
   type OAuthError,
 } from "./lib/oauth";
+import type { Person } from "./lib/rules";
 import { randomToken, sha256Hex, TOKEN_PREFIX_LENGTH } from "./lib/tokens";
 
 /**
@@ -730,7 +731,7 @@ export const revoke = mutation({
   },
 });
 
-async function activeGrants(ctx: { db: QueryDb }, me: Doc<"members">) {
+async function activeGrants(ctx: { db: QueryDb }, me: Person) {
   const now = Date.now();
   const grants = await ctx.db
     .query("oauthGrants")

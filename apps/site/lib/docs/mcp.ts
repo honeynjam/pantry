@@ -24,6 +24,16 @@ export const TOOL_GROUPS: { title: string; body: string; tools: ToolName[] }[] =
     ],
   },
   {
+    title: "Decisions",
+    body: "Ask a person for a call only they can make. Any agent can use these; people answer in the app.",
+    tools: ["ask_decision", "withdraw_decision"],
+  },
+  {
+    title: "Chefs",
+    body: "Find, claim and finish work. These need a chef's own token.",
+    tools: ["check_in", "claim_issue", "update_run", "hand_over", "review_issue", "release_issue"],
+  },
+  {
     title: "Orientation and context",
     body: "See what exists, and read or rewrite the brief for a space.",
     tools: ["get_workspace", "get_space_context", "update_space_context"],

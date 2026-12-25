@@ -1,6 +1,7 @@
 import { paginationOptsValidator } from "convex/server";
 import { query } from "./_generated/server";
 import { requireMember } from "./lib/auth";
+import { decisionsOf } from "./lib/decisions";
 import { isProject } from "./lib/model";
 import { SERVER_VERSION } from "./lib/version";
 
@@ -73,6 +74,7 @@ export const workspace = query({
         _creationTime: member._creationTime,
         displayName: member.displayName,
         role: member.role,
+        ...(member.chef ? { chef: member.chef } : {}),
       })),
       statuses,
       labels,
@@ -83,7 +85,7 @@ export const workspace = query({
   },
 });
 
-/** One page of the workspace's issues (sub-issues included), each with its comments. */
+/** One page of the workspace's issues (sub-issues included), each with its comments, decisions and runs. */
 export const issues = query({
   args: { paginationOpts: paginationOptsValidator },
   handler: async (ctx, { paginationOpts }) => {
@@ -97,6 +99,11 @@ export const issues = query({
         ...issue,
         comments: await ctx.db
           .query("comments")
+          .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+          .collect(),
+        decisions: await decisionsOf(ctx, issue._id),
+        runs: await ctx.db
+          .query("runs")
           .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
           .collect(),
       })),

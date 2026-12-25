@@ -27,8 +27,10 @@ export const SERVER_INSTRUCTIONS = [
   `post progress notes and findings with add_comment, and add follow-ups with create_sub_issue.`,
   `You can also organise work: create and rename spaces, rewrite a space's context doc, create, rename, recolour, archive and restore projects, create labels, and rename, recolour or reorder the six statuses.`,
   `delete_issue permanently deletes an issue with its sub-issues and comments: only use it when the person asked for that delete.`,
-  `Not available over MCP: deleting spaces, comments or labels, archiving spaces, adding or removing statuses, and invites, members or API tokens; ask a person to do those in the app.`,
+  `When you need a call only a person can make (pricing, copy, which approach), raise it with ask_decision and stop work on that issue: it shows as waiting until someone answers in the app.`,
+  `Not available over MCP: deleting spaces, comments or labels, archiving spaces, adding or removing statuses, answering decisions, and invites, members, chefs or API tokens; ask a person to do those in the app.`,
   `Everything you do shows under the token owner's name, tagged "via MCP".`,
+  `If your token belongs to a chef (an agent with its own name and limits), it shows under the chef's name instead, and you work differently: call check_in first every time you start, take issues with claim_issue instead of moving them yourself, keep update_run current, and finish with hand_over, review_issue or release_issue.`,
 ].join(" ");
 
 const ORIENT_FIRST = `Call get_workspace first to see the spaces, projects and labels that exist.`;
@@ -55,7 +57,9 @@ const name = (what: string) => z.string().trim().min(1).max(80).describe(what);
 const priorityInput = z
   .union([z.enum(PRIORITY_NAMES), z.number().int().min(0).max(4)])
   .describe('Priority: "none", "urgent", "high", "medium" or "low" (or 0–4 in that order)');
-const assignee = name(`Assignee: "me" (the token's owner), "none", or a member's display name`);
+const assignee = name(
+  `Assignee: "me" (the token's owner), "none", or the display name of a member or chef`,
+);
 const CATEGORIES = [
   "backlog",
   "unstarted",
@@ -82,6 +86,25 @@ const toPriority = (value: z.infer<typeof priorityInput> | undefined) =>
     : typeof value === "number"
       ? (value as 0 | 1 | 2 | 3 | 4)
       : (PRIORITY_NAMES.indexOf(value) as 0 | 1 | 2 | 3 | 4);
+
+/** What a chef records about its work on an issue. All optional: only what's given changes. */
+const url = z.url({ protocol: /^https?$/ }).max(2_000);
+const runDetails = {
+  thread: z
+    .string()
+    .trim()
+    .max(300)
+    .optional()
+    .describe("Where the work happens (a thread or session id), so you can find it next time"),
+  branch: z.string().trim().max(300).optional().describe("The branch the work is on"),
+  previewUrl: url.optional().describe("Link where a person can try it"),
+  links: z
+    .array(z.object({ label: z.string().trim().min(1).max(80), url }))
+    .max(10)
+    .optional()
+    .describe("Other links; replaces the ones you gave before"),
+  note: z.string().trim().max(300).optional().describe("One line on where it stands"),
+};
 
 /** Drops undefined values, so Convex validators only see the fields that were given. */
 function defined<T extends Record<string, unknown>>(value: T): T {
@@ -243,6 +266,61 @@ export const schemas = {
     name: z.string().trim().min(1).max(40).describe("Label name, unique in the workspace"),
     color: color.optional(),
   }),
+  ask_decision: z.object({
+    key: issueKey,
+    question: markdown("The question in markdown, with what the person needs to decide", 4_000).min(
+      1,
+    ),
+    options: z
+      .array(
+        z.object({
+          label: z.string().trim().min(1).max(120).describe("Short answer, like a button"),
+          detail: z.string().trim().max(500).optional().describe("One line on what it means"),
+        }),
+      )
+      .max(6)
+      .optional()
+      .describe("Answers to pick from; the person can always write their own"),
+    recommended: z
+      .string()
+      .trim()
+      .max(120)
+      .optional()
+      .describe("The label of the option you'd pick"),
+    for: name(
+      "The person it's for, by display name; default is the issue's assignee, else your owner",
+    ).optional(),
+  }),
+  withdraw_decision: z.object({
+    id: z.string().trim().min(1).max(64).describe("The decision's id, from get_issue or check_in"),
+  }),
+  check_in: z.object({}),
+  claim_issue: z.object({ key: issueKey }),
+  update_run: z.object({ key: issueKey, ...runDetails }),
+  hand_over: z.object({
+    key: issueKey,
+    summary: markdown(
+      "Markdown for the person who reviews it: what you did, how to check it, anything you couldn't do",
+      20_000,
+    ).min(1),
+    ...runDetails,
+  }),
+  release_issue: z.object({
+    key: issueKey,
+    reason: z
+      .string()
+      .trim()
+      .min(1)
+      .max(1_000)
+      .describe("Why you're giving it back, so a person knows what to fix"),
+  }),
+  review_issue: z.object({
+    key: issueKey,
+    verdict: z
+      .enum(["approved", "changes"])
+      .describe('"approved", or "changes" when something has to change first'),
+    notes: markdown("Markdown: what you checked, and exactly what has to change", 20_000).min(1),
+  }),
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -291,7 +369,7 @@ const tool = <S extends z.ZodType>(def: ToolDef<S>) => def;
 export const tools = {
   get_issue: tool({
     title: "Get issue",
-    description: `Read one issue by key (like ${KEY}-42): title, markdown description, status, priority, assignee, labels, space, project, parent, sub-issues and the last 50 comments. ${READ_FIRST}`,
+    description: `Read one issue by key (like ${KEY}-42): title, markdown description, status, priority, assignee, labels, space, project, parent, sub-issues, the last 50 comments, questions asked on it with their answers, and what chefs did on it. ${READ_FIRST}`,
     readOnly: true,
     schema: schemas.get_issue,
     run: async ({ key }, { token, backend, links }) => {
@@ -348,7 +426,7 @@ export const tools = {
   }),
   add_comment: tool({
     title: "Add comment",
-    description: `Comment on an issue in markdown: progress notes, findings, questions, handoffs. It shows under the token owner's name, tagged "via MCP". ${READ_FIRST}`,
+    description: `Comment on an issue in markdown: progress notes, findings, questions, handoffs. It shows under the token owner's name, tagged "via MCP", or under the chef's name with a chef's token. ${READ_FIRST}`,
     readOnly: false,
     schema: schemas.add_comment,
     run: async ({ key, body }, { token, backend, links }) => {
@@ -375,7 +453,7 @@ export const tools = {
   }),
   get_workspace: tool({
     title: "Get workspace",
-    description: `Orient yourself: the workspace's mode (what it works on: "product", "client" or "both"), every space (key, name, kind, archived) with its projects, the statuses in order, the labels and the members (you are marked "me"). Call this first when you're organising work or don't know the names to use.`,
+    description: `Orient yourself: the workspace's mode (what it works on: "product", "client" or "both"), every space (key, name, kind, archived) with its projects, the statuses in order, the labels, the members (you are marked "me") and the chefs (agents with their own name, if there are any). Call this first when you're organising work or don't know the names to use.`,
     readOnly: true,
     schema: schemas.get_workspace,
     run: async (_args, { token, backend, links }) => {
@@ -486,6 +564,88 @@ export const tools = {
     schema: schemas.create_label,
     run: (args, { token, backend }) =>
       backend.mutation(api.mcp.createLabel, defined({ token, ...args })),
+  }),
+  ask_decision: tool({
+    title: "Ask for a decision",
+    description: `Raise a question on an issue that only a person can settle (pricing, copy, what's free or paid, which approach). The issue shows as waiting and it lands in that person's "Needs you" list until they answer in the app. Then stop work on that issue; the answer comes back in get_issue and check_in. ${READ_FIRST}`,
+    readOnly: false,
+    schema: schemas.ask_decision,
+    run: async (args, { token, backend, links }) => {
+      const asked = await backend.mutation(api.mcp.askDecision, defined({ token, ...args }));
+      return { ...asked, url: links.issue(asked.key) };
+    },
+  }),
+  withdraw_decision: tool({
+    title: "Withdraw a decision",
+    description: `Take back a question you asked with ask_decision, when you no longer need the answer. You can't withdraw someone else's or answer one: people answer in the app.`,
+    readOnly: false,
+    schema: schemas.withdraw_decision,
+    run: (args, { token, backend }) =>
+      backend.mutation(api.mcp.withdrawDecision, { token, ...args }),
+  }),
+  check_in: tool({
+    title: "Check in",
+    description: `For chefs: call this first every time you wake. It returns everything you need without remembering anything: one line on what to do next, your limits, the issues you have (with branch, thread and any answered questions), what was sent back to you, what's ready to claim, and your brief for each space.`,
+    readOnly: true,
+    schema: schemas.check_in,
+    run: async (_args, { token, backend, links }) => {
+      const desk = await backend.query(api.mcp.checkIn, { token });
+      const linked = <T extends { key: string }>(row: T) => ({ ...row, url: links.issue(row.key) });
+      return {
+        ...desk,
+        working: desk.working.map(linked),
+        sentBack: desk.sentBack.map(linked),
+        ready: desk.ready.map(linked),
+      };
+    },
+  }),
+  claim_issue: tool({
+    title: "Claim issue",
+    description: `For chefs: take an issue before you work on it or review it. It's refused, with the reason, if another chef has it, it isn't in your station, or you're at your limit; then move on. Taking work assigns the issue to you and moves it to In Progress; taking a review leaves both alone. Read the issue with get_issue and the space's context with get_space_context next.`,
+    readOnly: false,
+    schema: schemas.claim_issue,
+    run: async ({ key }, { token, backend, links }) => {
+      const claimed = await backend.mutation(api.mcp.claimIssue, { token, key });
+      return { ...claimed, url: links.issue(claimed.claimed) };
+    },
+  }),
+  update_run: tool({
+    title: "Update run",
+    description: `For chefs: record where your work on an issue stands (thread, branch, preview, a one-line note). Call it at least once every time you check on the work, even with only the key: after two hours of silence the issue shows as stuck.`,
+    readOnly: false,
+    schema: schemas.update_run,
+    run: (args, { token, backend }) =>
+      backend.mutation(api.mcp.updateRun, defined({ token, ...args })),
+  }),
+  hand_over: tool({
+    title: "Hand over",
+    description: `For chefs: the work on an issue you claimed is done. Moves it to In Review with your summary. Push the branch and record the preview first (or pass them here). Never merge, deploy or publish it yourself.`,
+    readOnly: false,
+    schema: schemas.hand_over,
+    run: async (args, { token, backend, links }) => {
+      const row = await backend.mutation(api.mcp.handOver, defined({ token, ...args }));
+      return { ...row, url: links.issue(row.key) };
+    },
+  }),
+  release_issue: tool({
+    title: "Release issue",
+    description: `For chefs: give back an issue you can't finish, with the reason. It goes back to where it was and shows up in a person's "Needs you" list; no chef picks it up again until they've looked. If you only need an answer, use ask_decision instead.`,
+    readOnly: false,
+    schema: schemas.release_issue,
+    run: async (args, { token, backend, links }) => {
+      const row = await backend.mutation(api.mcp.releaseIssue, { token, ...args });
+      return { ...row, url: links.issue(row.key) };
+    },
+  }),
+  review_issue: tool({
+    title: "Review issue",
+    description: `For chefs that review: your verdict on an issue you claimed. Judge the change against the issue, not the notes of whoever made it. "approved" sends it to a person for the final look; "changes" sends it back to In Progress with your notes, or to a person once the space's review rounds run out. You can't push, merge or change the code.`,
+    readOnly: false,
+    schema: schemas.review_issue,
+    run: async (args, { token, backend, links }) => {
+      const result = await backend.mutation(api.mcp.reviewIssue, { token, ...args });
+      return { ...result, issue: { ...result.issue, url: links.issue(result.issue.key) } };
+    },
   }),
 };
 

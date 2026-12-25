@@ -36,6 +36,51 @@ export const spaceKind = v.union(v.literal("product"), v.literal("client"));
 /** What the workspace works on (onboarding step 1): the UI's words and defaults follow it. */
 export const workspaceMode = v.union(v.literal("product"), v.literal("client"), v.literal("both"));
 
+/** Whether a chef does issues or checks finished ones. A run (one claim) is of the same kind. */
+export const chefWork = v.union(v.literal("work"), v.literal("review"));
+
+/**
+ * What makes a member a chef (spec "Chefs"): an agent with a name, a job and limits. It runs outside
+ * the app and signs in with its own API token; it never signs in to the app itself.
+ */
+export const chefProfile = v.object({
+  job: v.string(), // free text: "Dev chef", "Marketing"
+  does: chefWork,
+  avatar: avatarValidator, // the mascot; the app picks the eyes from what the chef is doing
+  ownerId: v.id("members"), // the person it belongs to: questions and reviews go to them
+  limit: v.number(), // how many issues it may be working on at once
+  pausedAt: v.optional(v.number()), // finishes what it has, takes nothing new
+  retiredAt: v.optional(v.number()), // gone from pickers; its name stays on what it did
+});
+
+/**
+ * A run's life: `running` → (`waiting` on a decision → `answered`) → `finished`. `givenBack` is a chef
+ * handing the issue back unfinished: it stays on the issue until a person looks. `released` is a run a
+ * person ended, or a given-back one they dealt with.
+ */
+export const runState = v.union(
+  v.literal("running"),
+  v.literal("waiting"),
+  v.literal("answered"),
+  v.literal("finished"),
+  v.literal("givenBack"),
+  v.literal("released"),
+);
+/** The run states an issue carries (`issues.run`): somebody has it, or it needs a person. */
+export const issueRunState = v.union(
+  v.literal("running"),
+  v.literal("waiting"),
+  v.literal("answered"),
+  v.literal("givenBack"),
+);
+/** Agent review on an issue: `accepted` is the person's own OK. Missing = not reviewed by an agent. */
+export const reviewState = v.union(
+  v.literal("waiting"),
+  v.literal("changes"),
+  v.literal("approved"),
+  v.literal("accepted"),
+);
+
 /*
  * TRANSITIONAL SCHEMA (the Spaces release). Until every instance has run `migrations:run`, the
  * tables below also accept M2 rows, so `convex deploy` validates against existing data:
@@ -75,11 +120,13 @@ export default defineSchema({
 
   members: defineTable({
     workspaceId: v.id("workspaces"),
-    userId: v.string(), // Better Auth user id (lives in the component, so a string)
+    // Better Auth user id (lives in the component, so a string). Every person has one; chefs don't.
+    userId: v.optional(v.string()),
     displayName: v.string(),
     avatarUrl: v.optional(v.string()),
     role: v.union(v.literal("owner"), v.literal("member")),
     onboardedAt: v.optional(v.number()), // when they finished (or skipped) onboarding; missing = not yet
+    chef: v.optional(chefProfile), // set on agents ("chefs"), never on people
   })
     // Kept next to by_workspace_and_user (spec §10b): lists members in join order.
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes
@@ -108,7 +155,8 @@ export default defineSchema({
     nextIssueNumber: v.number(),
     archivedAt: v.optional(v.number()),
     kind: v.optional(spaceKind), // "product" when missing
-    avatar: v.optional(avatarValidator), // unset: the app seeds one from the key
+    avatar: v.optional(avatarValidator), // the app shows its colour; unset: seeded from the key
+    reviewRounds: v.optional(v.number()), // agent review rounds before a person decides; 2 when missing
   })
     // Kept next to by_workspace_and_key (spec §10b): lists spaces in creation order.
     // eslint-disable-next-line @convex-dev/no-duplicate-indexes
@@ -159,6 +207,20 @@ export default defineSchema({
     sortOrder: v.number(), // fractional: new = midpoint of neighbours
     completedAt: v.optional(v.number()),
     updatedAt: v.number(),
+    // Small copies of what `runs` and `decisions` say, so lists and boards never read those tables.
+    // Written only through convex/lib/runs.ts and convex/lib/decisions.ts.
+    run: v.optional(
+      v.object({
+        id: v.id("runs"),
+        chefId: v.id("members"),
+        kind: chefWork,
+        state: issueRunState,
+      }),
+    ),
+    openDecisions: v.optional(v.number()), // missing = none
+    review: v.optional(
+      v.object({ state: reviewState, round: v.number(), byId: v.id("members") }), // byId: who said so last
+    ),
   })
     .index("by_space_and_status", ["spaceId", "statusId", "sortOrder"])
     // Recently done/canceled issues of a column without reading the old ones (issues.listBySpace).
@@ -200,6 +262,14 @@ export default defineSchema({
       v.literal("parent_changed"),
       v.literal("due_date_changed"),
       v.literal("project_changed"),
+      // Chefs and decisions. `to` holds what was said, shortened.
+      v.literal("claimed"), // to: "work" or "review"
+      v.literal("released"), // a chef gave it back (to: why), or a person took it back
+      v.literal("requeued"), // a person let chefs try again
+      v.literal("reviewed"), // from: the round; to: "approved", "changes" or "accepted"
+      v.literal("decision_asked"),
+      v.literal("decision_answered"), // from: the question; to: the answer
+      v.literal("decision_withdrawn"),
     ),
     from: v.optional(v.string()),
     to: v.optional(v.string()),
@@ -208,6 +278,69 @@ export default defineSchema({
   })
     .index("by_issue", ["issueId"])
     .index("by_workspace", ["workspaceId"]),
+
+  // Where a chef works: one row per space (its "station"). Only people write these, in the app.
+  chefStations: defineTable({
+    workspaceId: v.id("workspaces"),
+    chefId: v.id("members"),
+    spaceId: v.id("spaces"),
+    // What a working chef may pick up. A reviewing chef always takes from In Review.
+    statusId: v.id("statuses"),
+    allLabelIds: v.array(v.id("labels")), // the issue has every one of these…
+    anyLabelIds: v.array(v.id("labels")), // …and at least one of these (when there are any)
+    brief: v.string(), // markdown, read with the space's context doc
+    alwaysAsk: v.string(), // what it must raise as a decision ("pricing, copy")
+  })
+    .index("by_chef", ["chefId"])
+    .index("by_space", ["spaceId"])
+    .index("by_workspace", ["workspaceId"]),
+
+  // One claim of an issue by a chef: what it's doing, where, and how it ended.
+  runs: defineTable({
+    workspaceId: v.id("workspaces"),
+    issueId: v.id("issues"),
+    chefId: v.id("members"),
+    kind: chefWork,
+    state: runState,
+    updatedAt: v.number(), // the chef's last sign of life; old = stalled
+    endedAt: v.optional(v.number()),
+    // Where the issue goes when the chef gives it back.
+    previousStatusId: v.optional(v.id("statuses")),
+    previousAssigneeId: v.optional(v.id("members")),
+    // Filled in by the agent. Plain text and URLs: nothing is read from GitHub.
+    thread: v.optional(v.string()),
+    branch: v.optional(v.string()),
+    previewUrl: v.optional(v.string()),
+    links: v.optional(v.array(v.object({ label: v.string(), url: v.string() }))),
+    note: v.optional(v.string()), // the latest one-line progress note
+    summary: v.optional(v.string()), // markdown: the handover, the review notes, or why it was given back
+    verdict: v.optional(v.union(v.literal("approved"), v.literal("changes"))), // review runs
+    round: v.optional(v.number()), // review runs
+  })
+    .index("by_issue", ["issueId"])
+    // Kept next to by_chef_and_state: a chef's latest runs, newest first.
+    // eslint-disable-next-line @convex-dev/no-duplicate-indexes
+    .index("by_chef", ["chefId"])
+    .index("by_chef_and_state", ["chefId", "state"]),
+
+  // A question on an issue that waits for a person. Works with or without chefs.
+  decisions: defineTable({
+    workspaceId: v.id("workspaces"),
+    issueId: v.id("issues"),
+    askedById: v.id("members"),
+    via,
+    forId: v.id("members"), // the person it's for (anyone in the workspace can answer)
+    question: v.string(), // markdown
+    options: v.array(v.object({ label: v.string(), detail: v.optional(v.string()) })),
+    recommended: v.optional(v.number()), // index into options
+    state: v.union(v.literal("open"), v.literal("answered"), v.literal("withdrawn")),
+    optionIndex: v.optional(v.number()), // the option picked, if one was
+    answer: v.optional(v.string()), // what the person wrote, if anything
+    closedById: v.optional(v.id("members")),
+    closedAt: v.optional(v.number()),
+  })
+    .index("by_issue", ["issueId"])
+    .index("by_person_and_state", ["forId", "state"]),
 
   // What an import made from which outside record, so importing the same file again finds it instead
   // of duplicating (convex/imports.ts). `externalId`: an issue's UUID, `project:<id>:<team>` for a
@@ -235,9 +368,9 @@ export default defineSchema({
     .index("by_project", ["projectId"]),
 
   apiTokens: defineTable({
-    userId: v.string(),
+    userId: v.string(), // the person who made it
     workspaceId: v.id("workspaces"),
-    memberId: v.id("members"),
+    memberId: v.id("members"), // who it acts as: that person, or a chef
     name: v.string(),
     tokenPrefix: v.string(), // first 8 chars, e.g. "pan_x7Kq", shown in the UI
     tokenHash: v.string(), // SHA-256 hex
@@ -249,7 +382,8 @@ export default defineSchema({
     expiresAt: v.optional(v.number()),
   })
     .index("by_token_hash", ["tokenHash"])
-    .index("by_user", ["userId"]),
+    .index("by_user", ["userId"])
+    .index("by_member", ["memberId"]),
 
   // MCP authorization (OAuth 2.1), convex/oauth.ts. No plain secrets: codes and tokens are SHA-256.
 

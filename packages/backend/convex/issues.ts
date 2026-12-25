@@ -3,6 +3,8 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { requireMember } from "./lib/auth";
+import { hasReviewer } from "./lib/chefs";
+import { decisionsOf } from "./lib/decisions";
 import { notFound } from "./lib/errors";
 import {
   changeStatus,
@@ -124,8 +126,8 @@ export const listMine = query({
 });
 
 /**
- * One issue by key (`PAN-42`, any case) with its space, its project (if any), sub-issues, comments
- * and the last 100 activity rows.
+ * One issue by key (`PAN-42`, any case) with its space, its project (if any), sub-issues, comments,
+ * the last 100 activity rows, its decisions and its chefs' last runs.
  */
 export const get = query({
   args: { key: v.string() },
@@ -137,24 +139,31 @@ export const get = query({
       .withIndex("by_workspace_and_key", (q) => q.eq("workspaceId", me.workspaceId).eq("key", key))
       .first();
     if (!issue) return null;
-    const [subIssues, comments, activity, parent, space, project] = await Promise.all([
-      ctx.db
-        .query("issues")
-        .withIndex("by_parent", (q) => q.eq("parentId", issue._id))
-        .collect(),
-      ctx.db
-        .query("comments")
-        .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
-        .collect(),
-      ctx.db
-        .query("activity")
-        .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
-        .order("desc")
-        .take(100),
-      issue.parentId ? ctx.db.get("issues", issue.parentId) : null,
-      issue.spaceId ? ctx.db.get("spaces", issue.spaceId) : null,
-      issue.spaceId && issue.projectId ? ctx.db.get("projects", issue.projectId) : null,
-    ]);
+    const [subIssues, comments, activity, parent, space, project, decisions, runs] =
+      await Promise.all([
+        ctx.db
+          .query("issues")
+          .withIndex("by_parent", (q) => q.eq("parentId", issue._id))
+          .collect(),
+        ctx.db
+          .query("comments")
+          .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+          .collect(),
+        ctx.db
+          .query("activity")
+          .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+          .order("desc")
+          .take(100),
+        issue.parentId ? ctx.db.get("issues", issue.parentId) : null,
+        issue.spaceId ? ctx.db.get("spaces", issue.spaceId) : null,
+        issue.spaceId && issue.projectId ? ctx.db.get("projects", issue.projectId) : null,
+        decisionsOf(ctx, issue._id),
+        ctx.db
+          .query("runs")
+          .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+          .order("desc")
+          .take(20),
+      ]);
     return {
       issue,
       space,
@@ -166,6 +175,11 @@ export const get = query({
       subIssues: subIssues.sort((a, b) => a.number - b.number).map(listRow),
       comments,
       activity: activity.reverse(),
+      /** Oldest first. Withdrawn ones are only in the activity. */
+      decisions: decisions.filter((row) => row.state !== "withdrawn"),
+      runs: runs.reverse(),
+      /** Whether a chef checks issues in this space before a person does. */
+      hasReviewer: issue.spaceId ? await hasReviewer(ctx, issue.spaceId) : false,
     };
   },
 });

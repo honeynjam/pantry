@@ -9,11 +9,14 @@
  */
 
 import type * as auth from "../auth.js";
+import type * as chefs from "../chefs.js";
 import type * as comments from "../comments.js";
+import type * as decisions from "../decisions.js";
 import type * as docs from "../docs.js";
 import type * as exports from "../exports.js";
 import type * as http from "../http.js";
 import type * as imports from "../imports.js";
+import type * as inbox from "../inbox.js";
 import type * as invites from "../invites.js";
 import type * as issues from "../issues.js";
 import type * as labels from "../labels.js";
@@ -21,7 +24,9 @@ import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_avatar from "../lib/avatar.js";
 import type * as lib_brand from "../lib/brand.js";
+import type * as lib_chefs from "../lib/chefs.js";
 import type * as lib_comments from "../lib/comments.js";
+import type * as lib_decisions from "../lib/decisions.js";
 import type * as lib_defaults from "../lib/defaults.js";
 import type * as lib_errors from "../lib/errors.js";
 import type * as lib_imports from "../lib/imports.js";
@@ -32,6 +37,8 @@ import type * as lib_oauth from "../lib/oauth.js";
 import type * as lib_organise from "../lib/organise.js";
 import type * as lib_priority from "../lib/priority.js";
 import type * as lib_rules from "../lib/rules.js";
+import type * as lib_runMarkers from "../lib/runMarkers.js";
+import type * as lib_runs from "../lib/runs.js";
 import type * as lib_search from "../lib/search.js";
 import type * as lib_signup from "../lib/signup.js";
 import type * as lib_spaces from "../lib/spaces.js";
@@ -57,11 +64,14 @@ import type {
 
 declare const fullApi: ApiFromModules<{
   auth: typeof auth;
+  chefs: typeof chefs;
   comments: typeof comments;
+  decisions: typeof decisions;
   docs: typeof docs;
   exports: typeof exports;
   http: typeof http;
   imports: typeof imports;
+  inbox: typeof inbox;
   invites: typeof invites;
   issues: typeof issues;
   labels: typeof labels;
@@ -69,7 +79,9 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/avatar": typeof lib_avatar;
   "lib/brand": typeof lib_brand;
+  "lib/chefs": typeof lib_chefs;
   "lib/comments": typeof lib_comments;
+  "lib/decisions": typeof lib_decisions;
   "lib/defaults": typeof lib_defaults;
   "lib/errors": typeof lib_errors;
   "lib/imports": typeof lib_imports;
@@ -80,6 +92,8 @@ declare const fullApi: ApiFromModules<{
   "lib/organise": typeof lib_organise;
   "lib/priority": typeof lib_priority;
   "lib/rules": typeof lib_rules;
+  "lib/runMarkers": typeof lib_runMarkers;
+  "lib/runs": typeof lib_runs;
   "lib/search": typeof lib_search;
   "lib/signup": typeof lib_signup;
   "lib/spaces": typeof lib_spaces;

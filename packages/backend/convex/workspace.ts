@@ -14,7 +14,7 @@ export const current = query({
     const workspace = await ctx.db.get("workspaces", me.workspaceId);
     if (!workspace) throw new Error("Workspace not found");
 
-    const [statuses, labels, members, spaces] = await Promise.all([
+    const [statuses, labels, members, spaces, stations] = await Promise.all([
       ctx.db
         .query("statuses")
         .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", workspace._id))
@@ -31,6 +31,10 @@ export const current = query({
         .query("spaces")
         .withIndex("by_workspace", (q) => q.eq("workspaceId", workspace._id))
         .collect(),
+      ctx.db
+        .query("chefStations")
+        .withIndex("by_workspace", (q) => q.eq("workspaceId", workspace._id))
+        .collect(),
     ]);
     const activeSpaces = spaces.filter((space) => space.archivedAt === undefined);
     const projects = (
@@ -42,7 +46,10 @@ export const current = query({
       me,
       statuses,
       labels,
+      /** People and chefs, retired ones included: history still names them. */
       members,
+      /** Which chef works in which space, so pickers only offer the ones that do. */
+      chefSpaces: stations.map(({ chefId, spaceId }) => ({ chefId, spaceId })),
       spaces: activeSpaces,
       /** M2 data still waiting for `migrations:run` (seconds after a deploy): the app shows a notice. */
       upgrading: await upgradePending(ctx, workspace._id),

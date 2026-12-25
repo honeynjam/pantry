@@ -13,6 +13,11 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
 - Status changes (app or MCP) go through the one helper behind issues.move; issues.update never changes status.
 - Sub-issues: one level, no loops, always inherit the parent's space and project (one shared helper, app and MCP).
   These shared helpers live in convex/lib/issues.ts and convex/lib/activity.ts; MCP functions reuse them.
+- Chefs (agents as members): runs, claims and reviews change only through convex/lib/runs.ts and questions only
+  through convex/lib/decisions.ts, which also keep the copies on the issue (`run`, `openDecisions`, `review`).
+  What a chef's token may not do is one fixed list (convex/lib/chefs.ts, `checkChefWrite` in mcp.ts); a new MCP
+  write tool has to say whether chefs may use it. Answering a decision and changing a chef are app-only, never MCP.
+- `members.userId` is missing on chefs: `requireMember` returns a person, `isChef`/`isPerson` tell rows apart.
 - Never store plain tokens; SHA-256 hash only. Generate randomness in actions.
 - Schema changes must be backward compatible (add optional fields first, migrate, then tighten): docs/MIGRATIONS.md.
   Self-hosted instances deploy whatever they merge on top of their existing data. The Spaces release ships a

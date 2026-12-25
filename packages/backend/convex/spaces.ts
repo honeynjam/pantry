@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { mutation } from "./_generated/server";
 import { requireMember } from "./lib/auth";
 import { avatarValidator } from "./lib/avatar";
+import { fail } from "./lib/errors";
 import { createSpace, updateSpace } from "./lib/organise";
 import { getSpace } from "./lib/spaces";
 import { spaceKind } from "./schema";
@@ -50,6 +51,18 @@ export const setAvatar = mutation({
     const me = await requireMember(ctx);
     await getSpace(ctx, me.workspaceId, args.spaceId);
     await ctx.db.patch("spaces", args.spaceId, { avatar: args.avatar });
+  },
+});
+
+/** How many times a reviewing chef may send an issue back before it goes to a person. */
+export const setReviewRounds = mutation({
+  args: { spaceId: v.id("spaces"), rounds: v.number() },
+  handler: async (ctx, { spaceId, rounds }) => {
+    const me = await requireMember(ctx);
+    await getSpace(ctx, me.workspaceId, spaceId);
+    if (!Number.isInteger(rounds) || rounds < 1 || rounds > 5)
+      fail("INVALID_ROUNDS", "Pick 1 to 5 rounds.");
+    await ctx.db.patch("spaces", spaceId, { reviewRounds: rounds });
   },
 });
 

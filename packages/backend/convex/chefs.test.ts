@@ -1,0 +1,631 @@
+import { describe, expect, it } from "vitest";
+import { api } from "./_generated/api";
+import type { Id } from "./_generated/dataModel";
+import { STALE_RUN_MS } from "./lib/rules";
+import {
+  activityOf,
+  issueRow,
+  mcpIssue,
+  messageOf,
+  OTHER_TOKEN,
+  outsider,
+  setUp,
+  type Setup,
+} from "./mcp.fixtures";
+
+/** Chefs, claims, runs, decisions, agent review and "Needs you" (spec "Chefs"). */
+
+const avatar = { shape: "toast", color: "blue", expression: "dots" } as const;
+const partner = { subject: "user-partner" };
+
+async function hire(
+  s: Setup,
+  name: string,
+  does: "work" | "review" = "work",
+  options: { spaceIds?: Id<"spaces">[]; labelIds?: Id<"labels">[] } = {},
+) {
+  const { chefId } = await s.as.mutation(api.chefs.create, {
+    name,
+    job: does === "work" ? "Dev chef" : "Reviewer",
+    does,
+    avatar,
+    spaceIds: options.spaceIds ?? [s.spaceId],
+    ...(options.labelIds ? { labelIds: options.labelIds } : {}),
+  });
+  const { token } = await s.as.action(api.chefs.createToken, { chefId });
+  return { chefId, token };
+}
+
+const claim = (s: Setup, token: string, key: string) =>
+  s.t.mutation(api.mcp.claimIssue, { token, key });
+const handOver = (s: Setup, token: string, key: string, summary = "Done. Try it.") =>
+  s.t.mutation(api.mcp.handOver, { token, key, summary });
+const checkIn = (s: Setup, token: string) => s.t.query(api.mcp.checkIn, { token });
+const inbox = (s: Setup) => s.as.query(api.inbox.list, {});
+const statusNamed = async (s: Setup, name: string) =>
+  (await s.as.query(api.workspace.current, {})).statuses.find((row) => row.name === name)!._id;
+
+describe("chefs are members with their own name", () => {
+  it("acts, comments and shows in the history as the chef, not its owner", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Fix it");
+    await claim(s, toast.token, key);
+    await s.t.mutation(api.mcp.addComment, { token: toast.token, key, body: "On it." });
+    const issue = (await issueRow(s.t, key))!;
+    expect(issue.assigneeId).toBe(toast.chefId);
+    const rows = await activityOf(s.t, issue._id);
+    expect(rows.filter((row) => row.actorId === toast.chefId).map((row) => row.type)).toEqual([
+      "status_changed",
+      "claimed",
+      "commented",
+    ]);
+    const seen = await s.t.query(api.mcp.getIssue, { token: s.token, key });
+    expect(seen).toMatchObject({
+      assignee: "Toast",
+      status: "In Progress",
+      chef: { name: "Toast", doing: "work", state: "running" },
+      comments: [{ author: "Toast" }],
+      runs: [{ chef: "Toast", state: "running" }],
+    });
+  });
+
+  it("can't sign in to the app, and isn't listed among people", async () => {
+    const s = await setUp();
+    await hire(s, "Toast");
+    const workspace = await s.t.query(api.mcp.getWorkspace, { token: s.token });
+    expect(workspace.members.map((member) => member.name)).toEqual(["Kris", "Partner"]);
+    expect(workspace.chefs).toEqual([
+      expect.objectContaining({ name: "Toast", owner: "Kris", paused: false, spaces: ["PAN"] }),
+    ]);
+    // A workspace without chefs doesn't mention them.
+    const other = await s.t.query(api.mcp.getWorkspace, { token: OTHER_TOKEN });
+    expect(other).not.toHaveProperty("chefs");
+  });
+
+  it("needs a name nobody else here has", async () => {
+    const s = await setUp();
+    await hire(s, "Toast");
+    for (const name of ["toast", "Partner", "me", "None"])
+      expect(await messageOf(hire(s, name))).toMatch(/already someone called|another name/);
+  });
+
+  it("is managed by its owner and the workspace owner only", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const asPartner = s.t.withIdentity(partner);
+    expect(
+      await messageOf(asPartner.mutation(api.chefs.update, { chefId: toast.chefId, limit: 5 })),
+    ).toMatch(/Only Toast's owner/);
+    expect(
+      await messageOf(asPartner.action(api.chefs.createToken, { chefId: toast.chefId })),
+    ).toMatch(/Only Toast's owner/);
+    // The partner's own chef: the workspace owner can still pause it.
+    const { chefId } = await asPartner.mutation(api.chefs.create, {
+      name: "Jam",
+      job: "Dev chef",
+      does: "work",
+      avatar,
+      spaceIds: [],
+    });
+    await s.as.mutation(api.chefs.update, { chefId, paused: true });
+    expect((await s.as.query(api.chefs.get, { chefId }))!.chef.chef!.pausedAt).toBeDefined();
+  });
+
+  it("is invisible to another workspace", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const asOutsider = s.t.withIdentity(outsider);
+    expect(await asOutsider.query(api.chefs.get, { chefId: toast.chefId })).toBeNull();
+    expect(await asOutsider.query(api.chefs.list, {})).toEqual([]);
+    expect(
+      await messageOf(asOutsider.mutation(api.chefs.update, { chefId: toast.chefId, limit: 2 })),
+    ).toBe("Chef not found.");
+    expect(await messageOf(claim(s, toast.token, "OTH-1"))).toBe(
+      "No issue OTH-1 in this workspace.",
+    );
+  });
+});
+
+describe("a chef's token", () => {
+  it("is one at a time, kept out of the owner's own tokens, and stops with the chef", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    expect((await s.as.query(api.tokens.list, {})).map((row) => row.name)).toEqual(["Claude Code"]);
+    const { token: next } = await s.as.action(api.chefs.createToken, { chefId: toast.chefId });
+    expect(await s.t.query(api.mcp.verifyToken, { token: toast.token })).toBeNull();
+    expect(await s.t.query(api.mcp.verifyToken, { token: next })).toMatchObject({
+      displayName: "Toast",
+    });
+    await s.as.mutation(api.chefs.retire, { chefId: toast.chefId });
+    expect(await s.t.query(api.mcp.verifyToken, { token: next })).toBeNull();
+  });
+
+  it("can't do what's kept for people", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Keep me");
+    const calls = [
+      s.t.mutation(api.mcp.deleteIssue, { token, key, confirm: key }),
+      s.t.mutation(api.mcp.createSpace, { token, name: "X", key: "XX" }),
+      s.t.mutation(api.mcp.updateSpace, { token, space: "PAN", name: "X" }),
+      s.t.mutation(api.mcp.updateSpaceContext, { token, space: "PAN", body: "x" }),
+      s.t.mutation(api.mcp.archiveProject, { token, space: "PAN", project: "Launch" }),
+      s.t.mutation(api.mcp.updateStatus, { token, status: "Todo", name: "x" }),
+      s.t.mutation(api.mcp.reorderStatuses, { token, statuses: [] }),
+    ];
+    for (const call of calls) expect(await messageOf(call)).toMatch(/^Chefs can't /);
+    expect(await issueRow(s.t, key)).not.toBeNull();
+  });
+
+  it("only changes issues in the spaces it works in, but reads all of them", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const web = await s.t.mutation(api.mcp.createIssue, {
+      token: s.token,
+      space: "WEB",
+      title: "W",
+    });
+    expect((await s.t.query(api.mcp.getIssue, { token, key: web.key })).title).toBe("W");
+    const calls = [
+      s.t.mutation(api.mcp.addComment, { token, key: web.key, body: "x" }),
+      s.t.mutation(api.mcp.updateIssue, { token, key: web.key, priority: 1 }),
+      s.t.mutation(api.mcp.createIssue, { token, space: "WEB", title: "x" }),
+      s.t.mutation(api.mcp.createSubIssue, { token, parent: web.key, title: "x" }),
+      s.t.mutation(api.mcp.askDecision, { token, key: web.key, question: "x" }),
+      claim(s, token, web.key),
+    ];
+    for (const call of calls) expect(await messageOf(call)).toMatch(/don't work in WEB/);
+  });
+
+  it("can't go around claiming with update_issue", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    await hire(s, "Egg", "review");
+    const { key } = await mcpIssue(s, "Sneaky");
+    const update = (change: object) =>
+      messageOf(s.t.mutation(api.mcp.updateIssue, { token, key, ...change }));
+    expect(await update({ assignee: "me" })).toMatch(/claim_issue/);
+    expect(await update({ assignee: "Egg" })).toMatch(/Only a person can assign/);
+    for (const status of ["In Progress", "In Review", "Done"])
+      expect(await update({ status })).toMatch(/Chefs don't move issues/);
+    await s.t.mutation(api.mcp.updateIssue, { token, key, status: "Backlog", priority: 2 });
+    expect(await issueRow(s.t, key)).toMatchObject({ statusCategory: "backlog", priority: 2 });
+  });
+
+  it("gives a person's token a clear way in", async () => {
+    const s = await setUp();
+    expect(await messageOf(checkIn(s, s.token))).toMatch(/belongs to a person.*Create a chef/);
+  });
+});
+
+describe("claiming", () => {
+  it("takes only what's in the station", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const plain = await mcpIssue(s, "No label");
+    const bug = await mcpIssue(s, "A bug", { labels: ["Bug"] });
+    const later = await mcpIssue(s, "Later", { labels: ["Bug"], status: "Backlog" });
+    expect(await messageOf(claim(s, toast.token, plain.key))).toMatch(/isn't in your station/);
+    expect(await messageOf(claim(s, toast.token, later.key))).toMatch(/isn't in your station/);
+    expect((await checkIn(s, toast.token)).ready.map((row) => row.key)).toEqual([bug.key]);
+    await claim(s, toast.token, bug.key);
+  });
+
+  it("needs all of one set of labels and any of the other", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const webId = await s.as.mutation(api.labels.create, { name: "web", color: "blue" });
+    const backendId = await s.as.mutation(api.labels.create, { name: "backend", color: "blue" });
+    await s.as.mutation(api.chefs.setStation, {
+      chefId: toast.chefId,
+      spaceId: s.spaceId,
+      anyLabelIds: [webId, backendId],
+    });
+    await mcpIssue(s, "Only bug", { labels: ["Bug"] });
+    await mcpIssue(s, "Only web", { labels: ["web"] });
+    const both = await mcpIssue(s, "Both", { labels: ["Bug", "backend"] });
+    expect((await checkIn(s, toast.token)).ready.map((row) => row.key)).toEqual([both.key]);
+  });
+
+  it("never lets two chefs have the same issue", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const jam = await hire(s, "Jam");
+    const { key } = await mcpIssue(s, "One of these");
+    await claim(s, toast.token, key);
+    expect(await messageOf(claim(s, jam.token, key))).toBe(`Toast already has ${key}.`);
+    expect(await messageOf(claim(s, toast.token, key))).toBe(`You already have ${key}.`);
+    expect(await messageOf(handOver(s, jam.token, key))).toMatch(/You don't have/);
+  });
+
+  it("holds a chef to its limit, and doesn't count work in review", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const a = await mcpIssue(s, "A");
+    const b = await mcpIssue(s, "B");
+    await claim(s, token, a.key);
+    expect(await messageOf(claim(s, token, b.key))).toMatch(/at your limit of 1/);
+    await handOver(s, token, a.key);
+    await claim(s, token, b.key);
+    expect((await checkIn(s, token)).you).toMatchObject({ limit: 1, free: 0 });
+  });
+
+  it("leaves people's issues alone, but takes one a person hands it whatever the labels", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const theirs = await mcpIssue(s, "Partner's", { labels: ["Bug"], assignee: "Partner" });
+    expect(await messageOf(claim(s, toast.token, theirs.key))).toMatch(/assigned to Partner/);
+    const low = await mcpIssue(s, "Urgent bug", { labels: ["Bug"], priority: 1 });
+    const handed = await mcpIssue(s, "For Toast", { assignee: "Toast" });
+    expect((await checkIn(s, toast.token)).ready.map((row) => row.key)).toEqual([
+      handed.key,
+      low.key,
+    ]);
+    await claim(s, toast.token, handed.key);
+  });
+
+  it("can't be assigned where it doesn't work, or once it's retired", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    expect(
+      await messageOf(
+        s.t.mutation(api.mcp.createIssue, {
+          token: s.token,
+          space: "WEB",
+          title: "x",
+          assignee: "Toast",
+        }),
+      ),
+    ).toMatch(/Toast doesn't work in Website/);
+    await s.as.mutation(api.chefs.retire, { chefId: toast.chefId });
+    expect(await messageOf(mcpIssue(s, "x", { assignee: "Toast" }))).toMatch(/No member called/);
+  });
+
+  it("stops at a pause, but finishes what it has", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const a = await mcpIssue(s, "A");
+    const b = await mcpIssue(s, "B");
+    await claim(s, toast.token, a.key);
+    await s.as.mutation(api.chefs.update, { chefId: toast.chefId, paused: true, limit: 5 });
+    expect(await messageOf(claim(s, toast.token, b.key))).toMatch(/paused/);
+    await handOver(s, toast.token, a.key);
+    expect((await checkIn(s, toast.token)).next).toMatch(/paused and have nothing left/);
+  });
+});
+
+describe("runs", () => {
+  it("keeps thread, branch and preview for the next cycle, and refuses unsafe links", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Work");
+    await claim(s, token, key);
+    await s.t.mutation(api.mcp.updateRun, {
+      token,
+      key,
+      thread: "t-1",
+      branch: "pan-1",
+      previewUrl: "https://preview.example.com/",
+      note: "Halfway",
+    });
+    expect((await checkIn(s, token)).working).toMatchObject([
+      { key, thread: "t-1", branch: "pan-1", note: "Halfway", state: "running", stalled: false },
+    ]);
+    expect(
+      await messageOf(
+        s.t.mutation(api.mcp.updateRun, { token, key, previewUrl: "javascript:alert(1)" }),
+      ),
+    ).toMatch(/http/);
+  });
+
+  it("moves to In Review on hand over, with the summary kept", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Work");
+    await claim(s, token, key);
+    await handOver(s, token, key, "Changed the button.");
+    expect(await issueRow(s.t, key)).toMatchObject({ statusCategory: "review" });
+    expect((await issueRow(s.t, key))!.run).toBeUndefined();
+    const { runs } = await s.t.query(api.mcp.getIssue, { token: s.token, key });
+    expect(runs).toMatchObject([{ state: "finished", summary: "Changed the button." }]);
+  });
+
+  it("goes back where it was when released, and isn't offered again until a person says so", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const jam = await hire(s, "Jam");
+    const { key } = await mcpIssue(s, "Hard one");
+    await claim(s, toast.token, key);
+    await s.t.mutation(api.mcp.releaseIssue, { token: toast.token, key, reason: "No access." });
+    const row = (await issueRow(s.t, key))!;
+    expect(row).toMatchObject({ statusCategory: "unstarted", run: { state: "givenBack" } });
+    expect(row.assigneeId).toBeUndefined();
+    expect((await checkIn(s, jam.token)).ready).toEqual([]);
+    expect((await inbox(s)).runs).toMatchObject([{ state: "givenBack", reason: "No access." }]);
+    await s.as.mutation(api.inbox.letChefsRetry, { issueId: row._id });
+    expect((await checkIn(s, jam.token)).ready.map((issue) => issue.key)).toEqual([key]);
+    expect((await inbox(s)).runs).toEqual([]);
+  });
+
+  it("ends when a person moves, reassigns, takes back or deletes the issue", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const steps: ((issueId: Id<"issues">) => Promise<unknown>)[] = [
+      async (issueId) =>
+        s.as.mutation(api.issues.move, { issueId, statusId: await statusNamed(s, "Done") }),
+      async (issueId) =>
+        s.as.mutation(api.issues.move, { issueId, statusId: await statusNamed(s, "Backlog") }),
+      (issueId) => s.as.mutation(api.issues.update, { issueId, assigneeId: s.partnerId }),
+      (issueId) => s.as.mutation(api.inbox.takeFromChef, { issueId }),
+    ];
+    for (const step of steps) {
+      const { key } = await mcpIssue(s, "Mine now");
+      await claim(s, token, key);
+      await step((await issueRow(s.t, key))!._id);
+      expect((await issueRow(s.t, key))!.run).toBeUndefined();
+      expect(await messageOf(handOver(s, token, key))).toMatch(/You don't have/);
+      expect((await checkIn(s, token)).working).toEqual([]);
+      // Out of the way of the next step.
+      await s.as.mutation(api.issues.move, {
+        issueId: (await issueRow(s.t, key))!._id,
+        statusId: await statusNamed(s, "Canceled"),
+      });
+    }
+    const { key } = await mcpIssue(s, "Gone");
+    await claim(s, token, key);
+    await s.t.mutation(api.mcp.askDecision, { token, key, question: "Really?" });
+    await s.as.mutation(api.issues.remove, { issueId: (await issueRow(s.t, key))!._id });
+    const left = await s.t.run(async (ctx) => ({
+      runs: (await ctx.db.query("runs").collect()).filter((run) => run.state === "waiting"),
+      decisions: await ctx.db.query("decisions").collect(),
+    }));
+    expect(left).toEqual({ runs: [], decisions: [] });
+  });
+
+  it("shows as stalled after two quiet hours, unless it's waiting for an answer", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Quiet");
+    await claim(s, token, key);
+    const goQuiet = () =>
+      s.t.run(async (ctx) => {
+        for (const run of await ctx.db.query("runs").collect())
+          await ctx.db.patch("runs", run._id, { updatedAt: Date.now() - STALE_RUN_MS - 1000 });
+      });
+    const stalled = async () => (await checkIn(s, token)).working[0]!.stalled;
+    await goQuiet();
+    expect(await stalled()).toBe(true);
+    await s.t.mutation(api.mcp.updateRun, { token, key });
+    expect(await stalled()).toBe(false);
+    await s.t.mutation(api.mcp.askDecision, { token, key, question: "Which?" });
+    await goQuiet();
+    expect(await stalled()).toBe(false);
+  });
+});
+
+describe("decisions", () => {
+  const ask = (s: Setup, token: string, key: string, extra: object = {}) =>
+    s.t.mutation(api.mcp.askDecision, { token, key, question: "Which way?", ...extra });
+
+  it("blocks the issue until a person answers, then the chef carries on", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const a = await mcpIssue(s, "A");
+    const b = await mcpIssue(s, "B");
+    await claim(s, token, a.key);
+    const { decision } = await ask(s, token, a.key, {
+      options: [{ label: "Left" }, { label: "Right" }],
+      recommended: "right",
+    });
+    expect(decision).toMatchObject({ recommended: "Right", for: "Kris", askedBy: "Toast" });
+    expect(await issueRow(s.t, a.key)).toMatchObject({
+      openDecisions: 1,
+      run: { state: "waiting" },
+    });
+    expect(await messageOf(handOver(s, token, a.key))).toMatch(/question open/);
+    // Waiting doesn't count toward the limit.
+    await claim(s, token, b.key);
+    await handOver(s, token, b.key);
+
+    expect((await inbox(s)).decisions).toMatchObject([{ issue: { key: a.key } }]);
+    await s.as.mutation(api.decisions.answer, {
+      decisionId: decision.id,
+      optionIndex: 0,
+      answer: "But slowly",
+    });
+    expect((await inbox(s)).decisions).toEqual([]);
+    const desk = await checkIn(s, token);
+    expect(desk.next).toBe(`${a.key}: your question was answered. Carry on with it.`);
+    expect(desk.working).toMatchObject([
+      { key: a.key, state: "answered", decisions: [{ answer: "Left. But slowly" }] },
+    ]);
+    expect((await issueRow(s.t, a.key))!.openDecisions).toBeUndefined();
+    await s.t.mutation(api.mcp.updateRun, { token, key: a.key });
+    expect(await issueRow(s.t, a.key)).toMatchObject({ run: { state: "running" } });
+  });
+
+  it("works with a person's token and no chefs at all", async () => {
+    const s = await setUp();
+    const { key } = await mcpIssue(s, "Pricing", { assignee: "Partner" });
+    const { decision } = await ask(s, s.token, key);
+    expect(decision).toMatchObject({ askedBy: "Kris", for: "Partner" });
+    const asPartner = s.t.withIdentity(partner);
+    expect((await asPartner.query(api.inbox.list, {})).decisions).toHaveLength(1);
+    expect((await inbox(s)).decisions).toHaveLength(0);
+    // Anyone in the workspace may answer it.
+    await s.as.mutation(api.decisions.answer, { decisionId: decision.id, answer: "9 euros" });
+    const seen = await s.t.query(api.mcp.getIssue, { token: s.token, key });
+    expect(seen.decisions).toMatchObject([{ answer: "9 euros", answeredBy: "Kris" }]);
+  });
+
+  it("is never for a chef, needs an answer, and closes once", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "x");
+    expect(await messageOf(ask(s, token, key, { for: "Toast" }))).toMatch(/for a person/);
+    const { decision } = await ask(s, token, key, { options: [{ label: "A" }] });
+    const answer = (input: object) =>
+      s.as.mutation(api.decisions.answer, { decisionId: decision.id, ...input });
+    expect(await messageOf(answer({}))).toMatch(/Pick an option/);
+    expect(await messageOf(answer({ optionIndex: 7 }))).toMatch(/Pick an option/);
+    await answer({ optionIndex: 0 });
+    expect(await messageOf(answer({ optionIndex: 0 }))).toMatch(/already closed/);
+  });
+
+  it("can be withdrawn by the agent that asked, not by another", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const jam = await hire(s, "Jam");
+    const { key } = await mcpIssue(s, "x");
+    await claim(s, toast.token, key);
+    const { decision } = await ask(s, toast.token, key);
+    const withdraw = (token: string) =>
+      s.t.mutation(api.mcp.withdrawDecision, { token, id: decision.id });
+    expect(await messageOf(withdraw(jam.token))).toMatch(/only withdraw a question you asked/);
+    expect(await messageOf(withdraw(OTHER_TOKEN))).toBe("Decision not found.");
+    await withdraw(toast.token);
+    expect(await issueRow(s.t, key)).toMatchObject({ run: { state: "running" } });
+  });
+
+  it("is dropped when the issue closes", async () => {
+    const s = await setUp();
+    const { key } = await mcpIssue(s, "x");
+    await ask(s, s.token, key);
+    const issue = (await issueRow(s.t, key))!;
+    await s.as.mutation(api.issues.move, {
+      issueId: issue._id,
+      statusId: await statusNamed(s, "Done"),
+    });
+    expect((await inbox(s)).decisions).toEqual([]);
+    expect((await issueRow(s.t, key))!.openDecisions).toBeUndefined();
+    expect(await messageOf(ask(s, s.token, key))).toMatch(/already closed/);
+  });
+});
+
+describe("agent review", () => {
+  async function kitchen() {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const egg = await hire(s, "Egg", "review");
+    const { key } = await mcpIssue(s, "Build it");
+    const deliver = async () => {
+      await claim(s, toast.token, key);
+      await handOver(s, toast.token, key);
+    };
+    const verdict = async (value: "approved" | "changes", notes = "Looked at it.") => {
+      await claim(s, egg.token, key);
+      return s.t.mutation(api.mcp.reviewIssue, { token: egg.token, key, verdict: value, notes });
+    };
+    return { s, toast, egg, key, deliver, verdict };
+  }
+
+  it("sends the issue to a person only once the reviewer approved it", async () => {
+    const { s, toast, egg, key, deliver, verdict } = await kitchen();
+    await deliver();
+    expect((await inbox(s)).reviews).toEqual([]);
+    expect((await checkIn(s, egg.token)).ready.map((row) => row.key)).toEqual([key]);
+    expect(await verdict("approved", "Works.")).toMatchObject({ goesTo: "person", round: 1 });
+    expect((await inbox(s)).reviews).toMatchObject([
+      { issue: { key, review: { state: "approved", round: 1 } }, notes: "Works." },
+    ]);
+    // Still Toast's issue, and not up for another review.
+    expect((await issueRow(s.t, key))!.assigneeId).toBe(toast.chefId);
+    expect((await checkIn(s, egg.token)).ready).toEqual([]);
+  });
+
+  it("sends changes back to the same chef, and to a person when the rounds run out", async () => {
+    const { s, toast, key, deliver, verdict } = await kitchen();
+    await deliver();
+    expect(await verdict("changes", "Fix the label.")).toMatchObject({ goesTo: "chef", round: 1 });
+    const desk = await checkIn(s, toast.token);
+    expect(desk.sentBack).toMatchObject([{ key, reviewNotes: "Fix the label." }]);
+    expect(desk.next).toMatch(/came back/);
+    await deliver();
+    expect(await issueRow(s.t, key)).toMatchObject({ review: { state: "waiting", round: 2 } });
+    expect(await verdict("changes")).toMatchObject({ goesTo: "person", round: 2 });
+    expect(await issueRow(s.t, key)).toMatchObject({ statusCategory: "review" });
+    expect((await inbox(s)).reviews).toHaveLength(1);
+  });
+
+  it("goes straight to a person when nobody reviews, or the reviewer is paused", async () => {
+    const { s, egg, deliver } = await kitchen();
+    await deliver();
+    await s.as.mutation(api.chefs.update, { chefId: egg.chefId, paused: true });
+    expect((await inbox(s)).reviews).toHaveLength(1);
+  });
+
+  it("keeps each chef to its own finish", async () => {
+    const { s, toast, egg, key } = await kitchen();
+    await claim(s, toast.token, key);
+    expect(
+      await messageOf(
+        s.t.mutation(api.mcp.reviewIssue, {
+          token: toast.token,
+          key,
+          verdict: "approved",
+          notes: "Mine is great",
+        }),
+      ),
+    ).toMatch(/finish with hand_over/);
+    await handOver(s, toast.token, key);
+    await claim(s, egg.token, key);
+    expect(await messageOf(handOver(s, egg.token, key))).toMatch(/finish with review_issue/);
+  });
+
+  it("records a person's OK without moving the issue, or sends it back with a comment", async () => {
+    const { s, toast, key, deliver, verdict } = await kitchen();
+    await deliver();
+    await verdict("approved");
+    const issueId = (await issueRow(s.t, key))!._id;
+    await s.as.mutation(api.inbox.approve, { issueId });
+    expect(await issueRow(s.t, key)).toMatchObject({
+      statusCategory: "review",
+      review: { state: "accepted" },
+    });
+    expect((await inbox(s)).reviews).toEqual([]);
+    await s.as.mutation(api.inbox.sendBack, { issueId, comment: "One more thing." });
+    expect((await checkIn(s, toast.token)).sentBack.map((row) => row.key)).toEqual([key]);
+    expect((await issueRow(s.t, key))!.review).toBeUndefined();
+  });
+});
+
+describe("needs you, without any chefs", () => {
+  it("gives each issue in review to one person", async () => {
+    const s = await setUp();
+    await mcpIssue(s, "Mine", { status: "In Review" });
+    await mcpIssue(s, "Theirs", { status: "In Review", assignee: "Partner" });
+    const titles = (list: { reviews: { issue: { title: string } }[] }) =>
+      list.reviews.map((row) => row.issue.title);
+    expect(titles(await inbox(s))).toEqual(["Mine"]);
+    expect(titles(await s.t.withIdentity(partner).query(api.inbox.list, {}))).toEqual(["Theirs"]);
+  });
+
+  it("writes nothing new on issues agents never reviewed", async () => {
+    const s = await setUp();
+    const { key } = await mcpIssue(s, "Plain", { status: "In Review" });
+    await s.t.mutation(api.mcp.updateIssue, { token: s.token, key, status: "Done" });
+    const row = (await issueRow(s.t, key))!;
+    expect(row).not.toHaveProperty("review");
+    expect(row).not.toHaveProperty("run");
+    expect(row).not.toHaveProperty("openDecisions");
+  });
+});
+
+describe("retiring", () => {
+  it("hands back what it had and keeps its name on the history", async () => {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Left behind");
+    await claim(s, toast.token, key);
+    await s.as.mutation(api.chefs.retire, { chefId: toast.chefId });
+    const row = (await issueRow(s.t, key))!;
+    expect(row.run).toBeUndefined();
+    expect(await s.as.query(api.chefs.list, {})).toEqual([]);
+    const { members, chefSpaces } = await s.as.query(api.workspace.current, {});
+    expect(members.find((member) => member._id === toast.chefId)?.displayName).toBe("Toast");
+    expect(chefSpaces).toEqual([]);
+    // The name is free again.
+    await hire(s, "Toast");
+  });
+});
