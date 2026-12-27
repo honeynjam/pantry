@@ -2,7 +2,7 @@
 
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
-import { mergeRuleOf, type Chef } from "@pantry/backend/rules";
+import { isStaleRun, mergeRuleOf, type Chef } from "@pantry/backend/rules";
 import { Badge } from "@pantry/ui/components/badge";
 import { Button } from "@pantry/ui/components/button";
 import {
@@ -17,10 +17,11 @@ import { ChefAvatar } from "@pantry/ui/components/pantry-avatar";
 import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import type { PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
+import { cn } from "@pantry/ui/lib/utils";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import { ChefHatIcon, ChevronRightIcon, PauseIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConnectChef } from "../chefs/connect";
 import { MergingControl } from "../chefs/merging-control";
@@ -36,11 +37,18 @@ import { LabelsPicker, StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
 import { people, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
+import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { describeError } from "./form-error";
 import { NotMemberScreen } from "./not-member";
 import { ChefsOff } from "./settings/chefs";
-import { SettingsEmpty, SettingsGroup, SettingsList, SettingsPanel } from "./settings/parts";
+import {
+  SettingsEmpty,
+  SettingsGroup,
+  SettingsList,
+  SettingsPanel,
+  SettingsRow,
+} from "./settings/parts";
 
 type ChefData = NonNullable<FunctionReturnType<typeof api.chefs.get>>;
 
@@ -113,7 +121,7 @@ function ChefScreen({ data, chefId }: { data: WorkspaceData; chefId: string }) {
 
 function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData }) {
   const chef = result.chef as Chef;
-  const { canManage, current, past, token } = result;
+  const { canManage, current, next, past, token } = result;
   const update = useMutation(api.chefs.update);
   const retire = useMutation(api.chefs.retire);
   const now = useNow();
@@ -125,7 +133,7 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
   const editable = canManage && !retired;
   const status = chefStatus(
     chef,
-    { connected: token !== null, lastUsedAt: token?.lastUsedAt ?? null, runs: current },
+    { connected: token !== null, checkedInAt: token?.checkedInAt ?? null, runs: current },
     now,
   );
   const owner = data.members.find((member) => member._id === chef.chef.ownerId);
@@ -168,6 +176,10 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
       )}
 
       {editable && <ConnectChef chef={chef} token={token} />}
+
+      {!retired && !paused && (
+        <UpNext data={data} chef={chef} next={next} stations={result.stations} />
+      )}
 
       {!retired && (
         <Stations data={data} chef={chef} stations={result.stations} editable={editable} />
@@ -256,7 +268,7 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
         <SettingsGroup title="Retire">
           <div className="border-border bg-surface flex items-center gap-4 rounded-lg border p-4">
             <p className="text-text-secondary flex-1 text-sm text-pretty">
-              Its token stops working and it leaves every list. Its name stays on what it did.
+              It stops for good and leaves every list. Its name stays on what it did.
             </p>
             <Button variant="secondary" onClick={() => setRetiring(true)}>
               Retire {chef.displayName}
@@ -270,8 +282,8 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
         title={`Retire ${chef.displayName}?`}
         description={
           current.length > 0
-            ? `It still has ${current.length === 1 ? current[0]!.issue.key : `${current.length} issues`}: they stay where they are, with nobody on them. This can't be undone.`
-            : "This can't be undone. You can always create another chef."
+            ? `What it's working on goes back in line for other chefs, and its other open issues go to ${owner?.displayName ?? "its owner"}. This can't be undone.`
+            : `Its open issues go to ${owner?.displayName ?? "its owner"}. This can't be undone, but you can always create another chef.`
         }
         confirmLabel="Retire"
         destructive
@@ -320,11 +332,13 @@ const RUN_WORDS: Record<
 
 function RunList({ runs }: { runs: ChefData["current"] }) {
   const { Link } = useNavigation();
+  const now = useNow();
   return (
     <SettingsList>
       {runs.map((run) => {
-        const words =
-          run.kind === "review" && run.state === "running"
+        const words = isStaleRun(run, now)
+          ? { label: "Gone quiet", tone: "warning" as const }
+          : run.kind === "review" && run.state === "running"
             ? { label: "Reviewing", tone: "default" as const }
             : run.merged
               ? { label: "Merged", tone: "success" as const }
@@ -346,13 +360,85 @@ function RunList({ runs }: { runs: ChefData["current"] }) {
               <span className="text-foreground min-w-0 flex-1 truncate">{run.issue.title}</span>
               <Badge variant={words.tone}>{words.label}</Badge>
               <span className="text-muted-foreground w-20 text-right text-xs" title={fullDate(at)}>
-                {timeAgo(at)}
+                {timeAgo(at, now)}
               </span>
             </Link>
           </li>
         );
       })}
     </SettingsList>
+  );
+}
+
+const WHY: Record<ChefData["next"]["issues"][number]["why"], ReactNode> = {
+  merge: <Badge variant="success">Approved, to merge</Badge>,
+  sentBack: <Badge variant="warning">Sent back</Badge>,
+  ready: null,
+};
+
+/** What the chef takes at its next check-ins, or how to give it something: the answer to "did that work?". */
+function UpNext({
+  data,
+  chef,
+  next,
+  stations,
+}: {
+  data: WorkspaceData;
+  chef: Chef;
+  next: ChefData["next"];
+  stations: Doc<"chefStations">[];
+}) {
+  const { Link } = useNavigation();
+  const { newIssue } = useAppCommands();
+  const works = chef.chef.does === "work";
+  const space = data.spaces.find((row) => stations.some((station) => station.spaceId === row._id));
+  const labels = data.labels.filter((label) => stations[0]?.allLabelIds.includes(label._id));
+  return (
+    <SettingsGroup
+      title="Up next"
+      actions={
+        works && space ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => newIssue({ space, assigneeId: chef._id })}
+          >
+            <PlusIcon />
+            New issue for {chef.displayName}
+          </Button>
+        ) : undefined
+      }
+    >
+      {next.issues.length === 0 ? (
+        <SettingsEmpty>
+          {!space
+            ? "Nothing: it doesn't work anywhere yet. Add a space below."
+            : works
+              ? `Nothing. Assign ${chef.displayName} an issue${labels.length > 0 ? `, or add the label ${labels.map((label) => `“${label.name}”`).join(" and ")} to one` : ""}.`
+              : "Nothing. Issues show up here when they reach In Review."}
+        </SettingsEmpty>
+      ) : (
+        <SettingsList>
+          {next.issues.map((issue) => (
+            <li key={issue._id}>
+              <Link
+                href={routes.issue(issue.key)}
+                className="hover:bg-accent min-h-row flex items-center gap-3 px-4 py-1.5 text-sm transition-colors duration-(--duration-instant)"
+              >
+                <IssueKey value={issue.key} className="shrink-0" />
+                <span className="text-foreground min-w-0 flex-1 truncate">{issue.title}</span>
+                {WHY[issue.why]}
+              </Link>
+            </li>
+          ))}
+          {next.more > 0 && (
+            <SettingsRow className="text-muted-foreground min-h-9 text-xs">
+              And {next.more} more
+            </SettingsRow>
+          )}
+        </SettingsList>
+      )}
+    </SettingsGroup>
   );
 }
 
@@ -451,37 +537,14 @@ function Stations({
                   )}
                 </div>
                 <fieldset disabled={!editable} className="contents">
-                  {chef.chef.does === "work" && (
-                    <Row label="Picks up">
-                      <StatusPicker
-                        statuses={pickable}
-                        value={station.statusId}
-                        onChange={(statusId) => save({ statusId })}
-                        variant="chip"
-                      />
-                    </Row>
-                  )}
-                  <Row label="With all of">
-                    <LabelsPicker
-                      labels={data.labels}
-                      value={station.allLabelIds}
-                      onChange={(allLabelIds) => save({ allLabelIds })}
-                      variant="chip"
-                    />
-                    {chef.chef.does === "work" && station.allLabelIds.length === 0 && (
-                      <span className="text-warning-foreground text-xs">
-                        No label: it takes everything in that status.
-                      </span>
-                    )}
-                  </Row>
-                  <Row label="And any of">
-                    <LabelsPicker
-                      labels={data.labels}
-                      value={station.anyLabelIds}
-                      onChange={(anyLabelIds) => save({ anyLabelIds })}
-                      variant="chip"
-                    />
-                  </Row>
+                  <PicksUp
+                    data={data}
+                    chef={chef}
+                    station={station}
+                    statuses={pickable}
+                    editable={editable}
+                    save={save}
+                  />
                   {chef.chef.does === "work" && (
                     <div className="flex gap-3 py-2.5 pr-3 pl-4 text-sm max-sm:flex-col max-sm:gap-1.5">
                       <span className="text-text-secondary w-24 shrink-0 sm:pt-1">When done</span>
@@ -517,6 +580,88 @@ function Stations({
         </div>
       )}
     </SettingsGroup>
+  );
+}
+
+/**
+ * What it takes by itself, read as a sentence: "Todo with the label Ready for chefs". The second set of labels
+ * is for few people, so it only shows once it's used or asked for.
+ */
+function PicksUp({
+  data,
+  chef,
+  station,
+  statuses,
+  editable,
+  save,
+}: {
+  data: WorkspaceData;
+  chef: Chef;
+  station: Doc<"chefStations">;
+  statuses: Doc<"statuses">[];
+  editable: boolean;
+  save: (patch: Partial<FunctionArgs<typeof api.chefs.setStation>>) => void;
+}) {
+  const [more, setMore] = useState(false);
+  const works = chef.chef.does === "work";
+  const { allLabelIds, anyLabelIds } = station;
+  const showAny = more || anyLabelIds.length > 0;
+  return (
+    <>
+      <Row label={works ? "Picks up" : "Reviews"}>
+        {works ? (
+          <StatusPicker
+            statuses={statuses}
+            value={station.statusId}
+            onChange={(statusId) => save({ statusId })}
+            variant="chip"
+          />
+        ) : (
+          <span className="text-foreground">In Review</span>
+        )}
+        <span className="text-text-secondary">
+          {allLabelIds.length > 1 ? "with all labels of" : "with the label"}
+        </span>
+        <LabelsPicker
+          labels={data.labels}
+          value={allLabelIds}
+          onChange={(next) => save({ allLabelIds: next })}
+          variant="chip"
+        />
+        {editable && !showAny && allLabelIds.length > 0 && (
+          <Button size="sm" variant="ghost" onClick={() => setMore(true)}>
+            <PlusIcon />
+            And one of…
+          </Button>
+        )}
+        <span
+          className={cn(
+            "basis-full text-xs text-pretty sm:pl-27",
+            works && allLabelIds.length + anyLabelIds.length === 0
+              ? "text-warning-foreground"
+              : "text-muted-foreground",
+          )}
+        >
+          {works
+            ? allLabelIds.length + anyLabelIds.length === 0
+              ? "Without a label it takes everything in that status."
+              : `And every issue you assign to ${chef.displayName}, whatever its status or labels.`
+            : allLabelIds.length + anyLabelIds.length === 0
+              ? "Without a label it reviews everything there, people's work too."
+              : "Everything else in review comes straight to you."}
+        </span>
+      </Row>
+      {showAny && (
+        <Row label="And one of" hint="It also needs at least one of these.">
+          <LabelsPicker
+            labels={data.labels}
+            value={anyLabelIds}
+            onChange={(next) => save({ anyLabelIds: next })}
+            variant="chip"
+          />
+        </Row>
+      )}
+    </>
   );
 }
 

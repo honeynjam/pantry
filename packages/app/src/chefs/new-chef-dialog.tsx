@@ -19,7 +19,7 @@ import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import { randomPantryAvatar, type PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
 import { focusRing } from "@pantry/ui/lib/styles";
 import { cn } from "@pantry/ui/lib/utils";
-import { useMutation } from "convex/react";
+import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { SpaceIcon, spaceLook } from "../components/space-icon";
 import { activeChefs } from "../lib/people";
@@ -29,11 +29,12 @@ import { describeError, FormError } from "../screens/form-error";
 import type { WorkspaceData } from "../shell/app-shell";
 import { useShortcutScope } from "../use-shortcuts";
 import { MergingControl } from "./merging-control";
-import { JOBS, READY_LABEL, SHAPE_NAME, type Job } from "./setup";
+import { keepFreshToken } from "./fresh-tokens";
+import { JOBS, readyLabel, SHAPE_NAME, type Job } from "./setup";
 
 /**
- * A chef in one step: its face and name, its job, and where it works. Everything else (brief, limits, token)
- * is on its page, which opens next.
+ * A chef in one step: its face and name, its job, and where it works. Its page opens next, with the command
+ * that starts it ready to copy. Everything else (brief, limits) is there too, for later.
  */
 export function NewChefDialog({
   open,
@@ -88,6 +89,7 @@ function NewChefForm({
   onDone: () => void;
 }) {
   const create = useMutation(api.chefs.create);
+  const createToken = useAction(api.chefs.createToken);
   const createLabel = useMutation(api.labels.create);
   const { navigate } = useNavigation();
   const words = vocabulary(modeOf(data.workspace));
@@ -108,6 +110,7 @@ function NewChefForm({
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const shownName = name ?? SHAPE_NAME[look.shape];
+  const label = readyLabel(job, job.id === "custom" ? title : job.title);
 
   async function submit(event: FormEvent) {
     event.preventDefault();
@@ -117,10 +120,8 @@ function NewChefForm({
     try {
       let labelIds: Id<"labels">[] = [];
       if (job.does === "work") {
-        const ready = data.labels.find(
-          (label) => label.name.toLowerCase() === READY_LABEL.toLowerCase(),
-        );
-        labelIds = [ready?._id ?? (await createLabel({ name: READY_LABEL, color: "green" }))];
+        const ready = data.labels.find((row) => row.name.toLowerCase() === label.toLowerCase());
+        labelIds = [ready?._id ?? (await createLabel({ name: label, color: "green" }))];
       }
       const created = await create({
         name: shownName,
@@ -132,6 +133,12 @@ function NewChefForm({
         alwaysAsk: job.alwaysAsk,
         ...(job.merges ? { merging } : {}),
       });
+      // Its command needs a token. If this fails the chef is there all the same, and its page offers one.
+      try {
+        keepFreshToken(created.chefId, (await createToken({ chefId: created.chefId })).token);
+      } catch {
+        // Handled on its page.
+      }
       onDone();
       navigate(routes.chef(created.chefId));
     } catch (err) {
@@ -149,7 +156,7 @@ function NewChefForm({
       <DialogHeader>
         <DialogTitle>New chef</DialogTitle>
         <DialogDescription>
-          An agent with its own name and job. You connect the agent itself in the next step.
+          An agent with its own name and job. Next, you start it with one command.
         </DialogDescription>
       </DialogHeader>
       <FieldGroup className="-mx-6 -my-1 min-h-0 w-auto gap-4 overflow-y-auto px-6 py-1">
@@ -238,9 +245,11 @@ function NewChefForm({
             </div>
           )}
           <FieldDescription>
-            {job.does === "review"
-              ? "It reviews every issue that reaches In Review there, before you see it."
-              : `It only picks up Todo issues you label “${READY_LABEL}”. You can change that on its page.`}
+            {spaceIds.length === 0 && data.spaces.length > 0
+              ? "Pick at least one."
+              : job.does === "review"
+                ? "It reviews every issue that reaches In Review there, before you see it."
+                : `It takes the issues you assign to it, and Todo issues with the label “${label}”.`}
           </FieldDescription>
         </Field>
         {job.merges && (
@@ -257,7 +266,12 @@ function NewChefForm({
         </Button>
         <Button
           type="submit"
-          disabled={pending || !shownName.trim() || (job.id === "custom" && !title.trim())}
+          disabled={
+            pending ||
+            !shownName.trim() ||
+            spaceIds.length === 0 ||
+            (job.id === "custom" && !title.trim())
+          }
         >
           {pending ? "Creating…" : "Create chef"}
         </Button>

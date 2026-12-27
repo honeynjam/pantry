@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { notFound } from "./lib/errors";
+import { fail, notFound } from "./lib/errors";
 import { assertLabelNameFree, createLabel, workspaceLabelRows } from "./lib/organise";
 import { checkColor, cleanName } from "./lib/validate";
 
@@ -42,6 +42,22 @@ export const remove = mutation({
     const me = await requireMember(ctx);
     const label = await ctx.db.get("labels", args.labelId);
     if (!label || label.workspaceId !== me.workspaceId) return notFound("Label");
+
+    // A chef waits for this label: without it, it would stop finding work (or take everything).
+    const stations = await ctx.db
+      .query("chefStations")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", me.workspaceId))
+      .collect();
+    const waiting = stations.find((row) =>
+      [...row.allLabelIds, ...row.anyLabelIds].includes(label._id),
+    );
+    if (waiting) {
+      const chef = (await ctx.db.get("members", waiting.chefId))?.displayName ?? "A chef";
+      fail(
+        "LABEL_IN_USE",
+        `${chef} picks up issues with “${label.name}”. Change that on ${chef}'s page first.`,
+      );
+    }
 
     const names = new Map(
       (await workspaceLabelRows(ctx, me.workspaceId)).map((row) => [row._id, row.name]),

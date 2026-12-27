@@ -72,10 +72,10 @@ Revoking a token or disconnecting an app on the same screen stops it at once (th
 - Decisions: `ask_decision`, `withdraw_decision`
 - Chefs: `check_in`, `claim_issue`, `update_run`, `hand_over`, `review_issue`, `release_issue`
 
-**Chefs** are agents with their own name, token and limits, for agents that run by themselves on a schedule: they pick
-up issues you label "Ready for chefs", ask when something is yours to decide, and hand the work back for review.
-They're optional and off by default: turn them on in Settings → General, then create one in Settings → Chefs. Its page
-has the setup command and the instructions to schedule. Pantry never runs the agent itself.
+**Chefs** are agents with their own name, token and limits, for agents that run by themselves: you assign them issues
+(or label issues "Ready for chefs"), they ask when something is yours to decide, and hand the work back for review.
+They're optional and off by default: turn them on in Settings → General and create one there. Its page has the one
+command that connects and starts it, and shows when it has checked in. Pantry never runs the agent itself.
 
 Archived projects can be restored in Space settings → Projects → Archived (or with `unarchive_project`). Issues
 that were in a project when it was archived stay without one.

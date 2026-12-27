@@ -35,7 +35,7 @@ export const SERVER_INSTRUCTIONS = [
 /** What a chef's agent gets instead: it works from check_in, under its own name and limits. */
 export const CHEF_INSTRUCTIONS = [
   `${brand.name} is an issue tracker, and you're one of its chefs: an agent with your own name, job and limits. Everything you do shows under your name.`,
-  `Call check_in first every time you start, and do what \`next\` says. It returns everything you need, so you don't have to remember anything.`,
+  `Call check_in first every time you start, follow the \`rules\` it returns and do what \`next\` says. It returns everything you need, so you don't have to remember anything.`,
   `Take issues with claim_issue instead of moving them yourself, then read them with get_issue and get_space_context.`,
   `Keep update_run current while you work, and finish with hand_over, review_issue or release_issue.`,
   `Never push to the main branch, merge, deploy or publish unless \`merging\` in check_in or claim_issue says that issue is yours to merge.`,
@@ -105,7 +105,9 @@ const runDetails = {
     .trim()
     .max(300)
     .optional()
-    .describe("Where the work happens (a thread or session id), so you can find it next time"),
+    .describe(
+      "Only if another session or thread does the work and keeps running after you stop: its id, so you can check on it next time",
+    ),
   branch: z.string().trim().max(300).optional().describe("The branch the work is on"),
   previewUrl: url.optional().describe("Link where a person can try it"),
   links: z
@@ -615,10 +617,12 @@ export const tools = {
   check_in: tool({
     title: "Check in",
     only: "chefs",
-    description: `For chefs: call this first every time you wake. It returns everything you need without remembering anything: one line on what to do next, your limits, the issues you have (with branch, thread, any answered questions and who merges them), approved work that's yours to merge, what was sent back to you, what's ready to claim, and your brief for each space.`,
+    description: `For chefs: call this first every time you wake. It returns everything you need without remembering anything: one line on what to do next, the rules you work by, your limits, the issues you have (with branch, thread, any answered questions and who merges them), approved work that's yours to merge, what was sent back to you and why, what's ready to claim, and your brief for each space.`,
     readOnly: true,
     schema: schemas.check_in,
     run: async (_args, { token, backend, links }) => {
+      // First, so the app knows this chef runs even if reading its desk fails.
+      await backend.mutation(api.mcp.markCheckIn, { token });
       const desk = await backend.query(api.mcp.checkIn, { token });
       const linked = <T extends { key: string }>(row: T) => ({ ...row, url: links.issue(row.key) });
       return {
@@ -633,7 +637,7 @@ export const tools = {
   claim_issue: tool({
     title: "Claim issue",
     only: "chefs",
-    description: `For chefs: take an issue before you work on it or review it. It's refused, with the reason, if another chef has it, it isn't in your station, or you're at your limit; then move on. Taking work assigns the issue to you and moves it to In Progress; taking a review leaves both alone. For work, \`merging\` says what to do when it's done: hand it over, or merge it. Read the issue with get_issue and the space's context with get_space_context next.`,
+    description: `For chefs: take an issue before you work on it or review it. It's refused, with the reason, if another chef has it, it isn't in your station, or you're at your limit; then move on. Taking work assigns the issue to you and moves it to In Progress; taking a review leaves both alone. If the work was started before, you get its branch: carry on with that one. For work, \`merging\` says what to do when it's done: hand it over, or merge it. Read the issue with get_issue and the space's context with get_space_context next.`,
     readOnly: false,
     schema: schemas.claim_issue,
     run: async ({ key }, { token, backend, links }) => {
@@ -644,7 +648,7 @@ export const tools = {
   update_run: tool({
     title: "Update run",
     only: "chefs",
-    description: `For chefs: record where your work on an issue stands (thread, branch, preview, a one-line note). Call it at least once every time you check on the work, even with only the key: after two hours of silence the issue shows as stuck.`,
+    description: `For chefs: record where your work on an issue stands (thread, branch, preview, a one-line note). Call it every 20 minutes or so while you work, even with only the key: after 45 minutes of silence your next session takes the issue over, and after two hours it shows as stuck.`,
     readOnly: false,
     schema: schemas.update_run,
     run: (args, { token, backend }) =>

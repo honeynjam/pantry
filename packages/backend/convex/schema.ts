@@ -390,6 +390,9 @@ export default defineSchema({
     tokenPrefix: v.string(), // first 8 chars, e.g. "pan_x7Kq", shown in the UI
     tokenHash: v.string(), // SHA-256 hex
     lastUsedAt: v.optional(v.number()),
+    // A chef's token: when its agent last called check_in. `lastUsedAt` also moves when an agent only connects,
+    // so this is the one that says the chef really runs. A new token starts without it.
+    checkedInAt: v.optional(v.number()),
     revokedAt: v.optional(v.number()),
     // Set on the access token of an OAuth connection (Claude, ChatGPT…): which connection it belongs
     // to and when it stops working. Personal API tokens have neither and never expire.

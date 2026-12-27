@@ -4,7 +4,7 @@ import { api } from "@pantry/backend/api";
 import { Button } from "@pantry/ui/components/button";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { useMutation } from "convex/react";
-import { RotateCcwIcon } from "lucide-react";
+import { PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../../components/confirm-dialog";
@@ -12,6 +12,7 @@ import { activeChefs, usesChefs } from "../../lib/people";
 import { MODE_CHOICES, useSetMode } from "../../onboarding/mode-choice";
 import { modeOf, vocabulary, type Mode } from "../../lib/vocabulary";
 import { routes, useNavigation } from "../../navigation";
+import { useAppCommands } from "../../shell/app-commands";
 import type { WorkspaceData } from "../../shell/app-shell";
 import { describeError } from "../form-error";
 import { SettingsGroup, SettingsPanel } from "./parts";
@@ -21,6 +22,7 @@ function ChefsSwitch({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
   const setChefs = useMutation(api.workspace.setChefs);
   const { navigate } = useNavigation();
+  const { newChef } = useAppCommands();
   const [stopping, setStopping] = useState(false);
   const on = usesChefs(data);
   const chefs = activeChefs(data.members);
@@ -28,14 +30,7 @@ function ChefsSwitch({ data }: { data: WorkspaceData }) {
   async function change(next: boolean) {
     try {
       await setChefs({ on: next });
-      if (next)
-        toast("Chefs are on", {
-          action: {
-            label: chefs.length > 0 ? "Your chefs" : "Create one",
-            onClick: () => navigate(routes.settings("chefs")),
-          },
-        });
-      else toast("Chefs are off");
+      toast(next ? "Chefs are on" : "Chefs are off");
     } catch (err) {
       toast.error(describeError(err, "Couldn't change that."));
     }
@@ -68,12 +63,33 @@ function ChefsSwitch({ data }: { data: WorkspaceData }) {
           don&apos;t need them to use agents: any agent can work as you.
           {!isOwner && " Only the owner can change this."}
         </p>
+        {on &&
+          (chefs.length === 0 ? (
+            <Button
+              variant="secondary"
+              className="self-start"
+              data-icon="inline-start"
+              onClick={() => newChef()}
+            >
+              <PlusIcon />
+              Create your first chef
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              className="-ml-2 self-start"
+              onClick={() => navigate(routes.settings("chefs"))}
+            >
+              Your {chefs.length === 1 ? "chef" : `${chefs.length} chefs`}
+            </Button>
+          ))}
       </div>
       <ConfirmDialog
         open={stopping}
         onOpenChange={setStopping}
         title="Turn chefs off?"
-        description={`${chefs.length === 1 ? `${chefs[0]!.displayName} stops` : `All ${chefs.length} chefs stop`} at once, and the issues they have stay where they are with nobody on them. Your chefs and their settings are kept for when you turn this on again.`}
+        description={`${chefs.length === 1 ? `${chefs[0]!.displayName} stops` : `All ${chefs.length} chefs stop`} at once. Everything is kept: turn this on again and they carry on with the issues they have.`}
         confirmLabel="Turn off"
         onConfirm={() => change(false)}
       />

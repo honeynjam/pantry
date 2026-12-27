@@ -1,53 +1,86 @@
-A chef is an agent with its own name, job and limits. It picks up issues you mark ready, asks when something is yours
-to decide, and hands the work back for review. You approve and merge, or let it merge for you.
+A chef is an agent with its own name, job and limits. You assign it an issue, it does the work, asks when something is
+yours to decide, and hands it back for review. You merge, or let it merge for you.
 
 Chefs are optional, and off until the workspace's owner turns them on. You don't need them to use agents: any agent can
-[work as you](/docs/agents). Chefs are for agents that run by themselves, on a schedule.
+[work as you](/docs/agents). Chefs are for agents that run by themselves.
 
 ## Turn them on
 
 In **Settings → General**, set **Chefs** to **On**. While they're off, nothing in the app mentions them.
 
-Turning them off again stops every chef at once: their tokens are refused, and the issues they have stay where they
-are with nobody on them. The chefs and their settings are kept, so you can turn them back on later.
-
-## Where a chef runs
-
-Pantry keeps the board, the limits and the questions. The agent runs on your side: Claude Code, Codex, Cursor or
-anything else that speaks MCP, on a machine and a schedule you choose. Pantry never runs a model and never touches
-your code.
-
-An agent wakes up, calls `check_in`, does what it says, and stops. It doesn't have to remember anything: what it has,
-what came back and what's ready all come from Pantry.
+Turning them off again stops every chef at once. The issues they have stay where they are, and the chefs and their
+settings are kept: turn them on again and they carry on.
 
 ## Create one
 
-1. With chefs on, open **Settings → Chefs** and click **Create your first chef**. Pick its mascot,
-   name and job, the spaces it works in, and whether it pushes to a branch or merges when it's done.
-2. On its page, click **Create token**, then copy the command for Claude Code, Codex or Cursor and run it where the
-   agent runs. Each chef gets its own MCP entry, like `pantry-toast`, so two chefs on one machine never mix.
-3. Copy its **instructions** and put them on a schedule: every 15 to 30 minutes, in a fresh session each time. Use
-   your agent app's scheduled tasks, or cron.
-4. Add the label **Ready for chefs** to an issue in Todo. The chef takes it the next time it wakes.
+You need Claude Code, Codex or Cursor's CLI on your computer, signed in.
+
+1. With chefs on, click **Create your first chef**. Pick its name, its job and the spaces it works in.
+2. Its page opens with one command. Copy it and run it in a terminal, in your project's folder. It connects the agent
+   to Pantry and starts it.
+3. Wait for the page to change. It says **Toast is running** as soon as the chef has checked in, usually within a
+   minute. Until then it isn't set up, whatever the terminal says.
+4. Click **New issue for Toast**, or assign it an issue you already have. The issue itself says who takes it, and
+   **Up next** on the chef's page lists what's coming.
 
 Start with one chef and one or two small, well described issues.
 
-## What it may pick up
+The command is written for macOS, Linux and WSL. On Windows without WSL, use [a scheduler](#keep-it-running).
 
-On the chef's page, under **Works in**, each space has:
+## Where a chef runs
 
-- **Picks up**: the status it takes issues from, Todo or Backlog.
-- **With all of** and **And any of**: the labels an issue needs. "Ready for chefs" is there from the start. Without
-  any label, the chef takes everything in that status.
-- **Always ask**: what it must never decide by itself, like pricing or copy.
+Pantry keeps the board, the limits and the questions. The agent runs on your side, on your own computer or a server.
+Pantry never runs a model and never touches your code.
+
+An agent wakes up, calls `check_in`, does what it says, and sleeps. It doesn't have to remember anything: its rules,
+what it has, what came back and what's ready all come from Pantry.
+
+Nobody is there to click "allow", so the command says what the agent may do without asking:
+
+- **Claude Code**: use Pantry, edit files, search the web, and run `git`, `npm`, `npx`, `pnpm`, `yarn` and `bun`. A
+  reviewer can't edit files. If your project needs something else, like `cargo` or `make`, add it to
+  `--allowedTools`, for example `Bash(cargo *)`.
+- **Codex**: change files in the project's folder and use the network, inside its own sandbox.
+- **Cursor**: everything (`--force`).
+
+## Keep it running
+
+The chef works for as long as that terminal is open and the computer is awake. It checks in 30 minutes after every
+turn. To change that, change `sleep 1800`, which is in seconds. Every check-in uses a little of your agent's quota, also
+when there's nothing to do. Ctrl+C stops it.
+
+If a chef hasn't checked in for a day and a half, **Needs you** says that it stopped. Its page has the command to start
+it again.
+
+To run it without a terminal, click **Use a scheduler instead**. You get the command that connects it and the
+instructions to schedule: in your agent app's scheduled tasks, or with cron. Then:
+
+- Run it in the project's folder, in a fresh session each time.
+- Allow its Pantry server (like `pantry-toast`) to be used without asking. If the agent has to ask, it stops at its
+  first step and never checks in.
+- Claude Code can sign you out after a while. For a chef that runs unattended, sign in with `claude setup-token`.
+
+If two sessions of the same chef overlap, the second leaves the issue alone and stops, or takes the next one if the
+chef may work on more **At once**. After 45 minutes without a word it takes over what the first one left.
+
+## What it picks up
+
+A chef takes **every issue you assign to it**, whatever its status or labels.
+
+It also finds work by itself. On its page, under **Works in**, each space has:
+
+- **Picks up**: the status and the label it takes issues from. A dev chef starts with Todo and "Ready for chefs", a
+  marketing chef with "Ready for marketing", so they don't take each other's work. Two chefs with the same label
+  share the work. Without any label, a chef takes everything in that status.
 - **When done**: push to a branch, or merge to main. See [When it's done](#when-its-done).
+- **Always ask**: what it must never decide by itself, like pricing or copy.
 - **Brief**: how it should work here. It reads this with the space's [context doc](/docs/context-docs).
 
 **At once** is how many issues it works on at the same time. Issues waiting for your answer or for a review don't
 count. These limits are checked by Pantry when a chef claims an issue, so a confused agent can't take more, take what
 another chef has, or change its own settings.
 
-You can also assign an issue to a chef by hand. It takes that one first, whatever its labels.
+You can't delete a label while a chef waits for it. Change what the chef picks up first.
 
 ## When it's done
 
@@ -55,7 +88,7 @@ An agent on your computer can do whatever your Git login can, so decide what a c
 it when you create the chef, and can change it per space on its page, under **Works in** → **When done**.
 
 - **Push to a branch.** It pushes a branch, with a preview if your host makes one, and hands the issue over. You merge
-  it and move the issue to Done. This is the default.
+  it and click **Move to Done**. This is the default.
 - **Merge to main, and wait for approval first.** The same, but you click **Approve and merge**. The next time it
   wakes, it merges the branch and moves the issue to Done.
 - **Merge to main, without waiting.** It decides per issue. If it's sure and the checks pass, it merges and moves the
@@ -75,13 +108,13 @@ not what Git allows. To be sure, protect your main branch on GitHub, or give the
 **Needs you** in the sidebar (or `G` then `N`) lists everything waiting on you, across spaces:
 
 - **Questions.** Pick an answer or write your own. The chef carries on the next time it wakes.
-- **Stuck.** A chef gave an issue back and says why, or has gone quiet for two hours. Fix what's missing and **let
-  chefs try again**, or **take it back**.
-- **To review.** Finished work, with its preview link when there is one. **Approve** it, or **send it back** with a
-  comment and the same chef picks it up again.
+- **Stuck.** A chef gave an issue back and says why, has gone quiet on it for two hours, or has stopped altogether.
+  Fix what's missing and **let chefs try again**, or **take over**: then the issue is yours, and no chef takes it.
+- **To review.** Finished work, with its branch and preview. Click the branch to copy its name.
 
-Approving records your OK. By default it doesn't merge, deploy or change the status: do that yourself, then move the
-issue to Done. Where the chef may merge, the button says **Approve and merge**.
+For work in review you have two choices. **Send back** with a comment, and the same chef carries on with the same
+branch. Or finish it: merge it yourself and click **Move to Done**, or, where the chef may merge, click **Approve and
+merge**. It stays on your list until it's done.
 
 Everyone has their own list. Questions and work go to the issue's assignee, or to the person the chef belongs to.
 
@@ -94,8 +127,9 @@ A chef with the job **Reviewer** checks issues that reach In Review before you s
 changes and sends the issue back to the chef that made it. After two rounds the issue comes to you whatever the
 verdict. Change the number of rounds in the space's settings.
 
-A reviewer can't review its own work, and works best on a different model from the one that wrote the change. While a
-reviewer is paused, finished work comes straight to you.
+A reviewer can't review its own work, and works best on a different model from the one that wrote the change. You don't
+have to wait for it: you can finish an issue or send it back at any time. While a reviewer is paused, or hasn't been
+started yet, finished work comes straight to you.
 
 ## What a chef can't do
 
@@ -108,5 +142,6 @@ instructions tell it not to.
 ## Pause, disconnect, retire
 
 - **Pause**: it finishes what it has and takes nothing new.
-- **Disconnect**: its token stops working at once.
-- **Retire**: gone from every list for good. Its name stays on what it did.
+- **Disconnect**: its token stops working at once, and it keeps the issues it has until you take them over.
+- **Retire**: gone from every list for good. What it was working on goes back in line for other chefs, and its other
+  open issues go to the person it belongs to. Its name stays on what it did.

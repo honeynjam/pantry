@@ -14,8 +14,8 @@ import { avatarValidator } from "./lib/avatar";
 import { brand } from "./lib/brand";
 import {
   chefStations,
-  clearPlate,
   getChef,
+  liveToken,
   MAX_ALWAYS_ASK,
   MAX_BRIEF,
   MAX_CHEFS,
@@ -27,7 +27,8 @@ import {
 import { fail } from "./lib/errors";
 import { defaultStatus, getLabels, getStatus } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
-import { isActiveChef, isPerson, isRetired, type MergeRule } from "./lib/rules";
+import { isActiveChef, isChef, isPerson, isRetired, type Chef, type MergeRule } from "./lib/rules";
+import { chefDesk, chefQueue, handBackAll } from "./lib/runs";
 import { getSpace, nameKey } from "./lib/spaces";
 import { randomToken, sha256Hex, TOKEN_PREFIX_LENGTH } from "./lib/tokens";
 import { cleanName } from "./lib/validate";
@@ -156,8 +157,8 @@ export const update = mutation({
 });
 
 /**
- * Gone for good: its token stops working, what it has goes back, and it leaves every picker. The row
- * stays, so its name is still on the comments and history it made.
+ * Gone for good: its token stops working, what it was doing goes back in line, its other open issues go to
+ * its owner, and it leaves every picker. The row stays, so its name is still on the comments and history it made.
  */
 export const retire = mutation({
   args: { chefId: v.id("members") },
@@ -168,7 +169,7 @@ export const retire = mutation({
     if (isRetired(chef)) return;
     const now = Date.now();
     await revokeChefTokens(ctx, chef._id, now);
-    await clearPlate(ctx, me, chef);
+    await handBackAll(ctx, me, chef);
     for (const station of await chefStations(ctx, chef._id))
       await ctx.db.delete("chefStations", station._id);
     await ctx.db.patch("members", chef._id, { chef: { ...chef.chef, retiredAt: now } });
@@ -332,20 +333,27 @@ export const revokeToken = mutation({
 // Reading
 // ---------------------------------------------------------------------------------------------
 
-async function liveToken(ctx: QueryCtx, chefId: Id<"members">) {
-  const tokens = await ctx.db
-    .query("apiTokens")
-    .withIndex("by_member", (q) => q.eq("memberId", chefId))
-    .order("desc")
-    .take(5);
-  const token = tokens.find((row) => row.revokedAt === undefined);
-  return token
-    ? {
-        tokenPrefix: token.tokenPrefix,
-        createdAt: token._creationTime,
-        lastUsedAt: token.lastUsedAt ?? null,
-      }
-    : null;
+/** What the app shows of a chef's token. `checkedInAt` is null until its agent has run once. */
+async function tokenInfo(ctx: QueryCtx, chefId: Id<"members">) {
+  const token = await liveToken(ctx, chefId);
+  return token ? { tokenPrefix: token.tokenPrefix, checkedInAt: token.checkedInAt ?? null } : null;
+}
+
+const MAX_UP_NEXT = 5;
+
+/** What the chef takes next, as check_in would tell it. Nothing while it's paused, retired or turned off. */
+async function upNext(ctx: QueryCtx, chef: Chef) {
+  if (isRetired(chef)) return { issues: [], more: 0 };
+  const { toMerge, sentBack, ready } = await chefQueue(ctx, await chefDesk(ctx, chef));
+  const all = [
+    ...toMerge.map((issue) => ({ ...issueLink(issue), why: "merge" as const })),
+    ...sentBack.map((issue) => ({ ...issueLink(issue), why: "sentBack" as const })),
+    ...ready.map((issue) => ({ ...issueLink(issue), why: "ready" as const })),
+  ];
+  return {
+    issues: all.slice(0, MAX_UP_NEXT),
+    more: Math.max(0, all.length - MAX_UP_NEXT),
+  };
 }
 
 const issueLink = (issue: Doc<"issues">) => ({
@@ -384,12 +392,12 @@ export const list = query({
       chefs.map(async (chef) => {
         const [runs, token] = await Promise.all([
           currentRuns(ctx, chef._id),
-          liveToken(ctx, chef._id),
+          tokenInfo(ctx, chef._id),
         ]);
         return {
           chefId: chef._id,
           connected: token !== null,
-          lastUsedAt: token?.lastUsedAt ?? null,
+          checkedInAt: token?.checkedInAt ?? null,
           runs: runs.map((run) => ({
             _id: run._id,
             kind: run.kind,
@@ -410,10 +418,11 @@ export const get = query({
     const me = await requireMember(ctx);
     const chefId = ctx.db.normalizeId("members", args.chefId);
     const chef = chefId ? await ctx.db.get("members", chefId) : null;
-    if (!chef || chef.workspaceId !== me.workspaceId || !chef.chef) return null;
-    const [stations, token, current, recent] = await Promise.all([
+    if (!chef || chef.workspaceId !== me.workspaceId || !isChef(chef)) return null;
+    const [stations, token, next, current, recent] = await Promise.all([
       chefStations(ctx, chef._id),
-      liveToken(ctx, chef._id),
+      tokenInfo(ctx, chef._id),
+      upNext(ctx, chef),
       currentRuns(ctx, chef._id),
       ctx.db
         .query("runs")
@@ -432,6 +441,7 @@ export const get = query({
       canManage: chef.chef.ownerId === me._id || me.role === "owner",
       stations,
       token,
+      next,
       current,
       past: past.flatMap(({ run, issue }) => (issue ? [{ ...run, issue: issueLink(issue) }] : [])),
     };

@@ -15,10 +15,15 @@ import { Textarea } from "@pantry/ui/components/textarea";
 import { useMutation } from "convex/react";
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
+import { useIssueActions } from "../issues/actions";
+import { useAppCommands } from "../shell/app-commands";
 import { describeError, FormError } from "../screens/form-error";
 import { useShortcutScope } from "../use-shortcuts";
 
-/** Approve or send back an issue in review: on the issue and in Needs you. */
+/**
+ * What a person can do with an issue in review: on the issue and in Needs you. Where its chef merges, that's
+ * approving it. Where a person does, there's nothing to approve: they merge it and it's done, in one click.
+ */
 export function ReviewActions({
   issue,
   chefName,
@@ -30,9 +35,12 @@ export function ReviewActions({
   chefName?: string;
   /** That chef merges it once it's approved, so the button says so. */
   chefMerges?: boolean;
-  /** Already approved: all that's left is stopping it. */
+  /** Approved, and its chef is about to merge it: all that's left is stopping it. */
   approved?: boolean;
 }) {
+  const { data } = useAppCommands();
+  const actions = useIssueActions();
+  const done = data.statuses.find((status) => status.category === "done");
   const approve = useMutation(api.inbox.approve);
   const [pending, setPending] = useState(false);
   const [returning, setReturning] = useState(false);
@@ -41,7 +49,16 @@ export function ReviewActions({
       <Button size="sm" variant="ghost" onClick={() => setReturning(true)}>
         Send back
       </Button>
-      {!approved && (
+      {!chefMerges && !approved && done && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void actions.move(issue._id, done._id)}
+        >
+          Move to {done.name}
+        </Button>
+      )}
+      {chefMerges && !approved && (
         <Button
           size="sm"
           variant="secondary"
@@ -49,11 +66,9 @@ export function ReviewActions({
           onClick={async () => {
             setPending(true);
             try {
-              await approve({ issueId: issue._id, merge: chefMerges });
+              await approve({ issueId: issue._id, merge: true });
               toast(`Approved ${issue.key}`, {
-                description: chefMerges
-                  ? `${chefName ?? "Its chef"} merges it the next time it wakes.`
-                  : "Merge or publish it, then move it to Done.",
+                description: `${chefName ?? "Its chef"} merges it the next time it wakes.`,
               });
             } catch (err) {
               toast.error(describeError(err, "Couldn't approve it."));
@@ -62,7 +77,7 @@ export function ReviewActions({
             }
           }}
         >
-          {chefMerges ? "Approve and merge" : "Approve"}
+          Approve and merge
         </Button>
       )}
       <SendBackDialog

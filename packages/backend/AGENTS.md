@@ -18,7 +18,10 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
   What a chef's token may not do is one fixed list (convex/lib/chefs.ts, `checkChefWrite` in mcp.ts); a new MCP
   write tool has to say whether chefs may use it. Answering a decision and changing a chef are app-only, never MCP.
 - Who merges a chef's work is `chefStations.merging`. What the agent is told about it comes only from `mergePlan`
-  (convex/lib/runs.ts), never from the copied instructions, so changing the setting is enough.
+  (convex/lib/runs.ts), and its other rules from convex/lib/chefRules.ts, never from the copied instructions, so
+  changing them here is enough.
+- Whether a chef runs is `apiTokens.checkedInAt` (written by `check_in`), never `lastUsedAt` or having a token.
+- What a chef takes next is `chefQueue` (convex/lib/runs.ts), for its agent and the app alike.
 - Chefs are optional (`workspaces.chefs`, off when missing). Anything that offers, assigns or reviews with chefs checks
   `chefsOn` (convex/lib/chefs.ts); in the app that's `usesChefs`.
 - `members.userId` is missing on chefs: `requireMember` returns a person, `isChef`/`isPerson` tell rows apart.

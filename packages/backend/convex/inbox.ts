@@ -3,13 +3,21 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { reviewDesk } from "./lib/chefs";
+import { chefsOn, liveToken, reviewDesk } from "./lib/chefs";
 import { addComment } from "./lib/comments";
 import { fail } from "./lib/errors";
 import { changeStatus, firstStatus, getIssue } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
-import { isChef, needsPersonReview, personFor, reviewRoundsOf } from "./lib/rules";
-import { requeue, takeBack } from "./lib/runs";
+import {
+  isActiveChef,
+  isChef,
+  needsPersonReview,
+  personFor,
+  reviewRoundsOf,
+  type Chef,
+} from "./lib/rules";
+import { stopRun } from "./lib/runMarkers";
+import { requeue, takeOver } from "./lib/runs";
 
 /**
  * "Needs you" (spec "Chefs", PAN-19): what waits on the caller across every active space, and what they
@@ -29,8 +37,9 @@ const summaryRow = (issue: Doc<"issues">) => ({
 });
 
 /**
- * Decisions for me, issues waiting for my review and my chefs' live and given-back runs. Which runs
- * have gone quiet depends on the time, so the app decides that (`isStaleRun`) without a new read.
+ * Decisions for me, issues waiting for my review, my chefs' live and given-back runs, and when each of my
+ * chefs last checked in. Who and what has gone quiet depends on the time, so the app decides that
+ * (`isStaleRun`, `isQuietChef`) without a new read.
  */
 export const list = query({
   args: {},
@@ -113,15 +122,29 @@ export const list = query({
           issue: summaryRow(issue),
           /** Its chef merges it once I approve; otherwise that's up to me. */
           chefMerges: merging !== "person",
+          /** Who did the work, also when the issue changed hands since. */
+          workerId: work?.chefId ?? null,
           previewUrl: work?.previewUrl ?? null,
           branch: work?.branch ?? null,
+          links: work?.links ?? [],
           summary: work?.summary ?? null,
           notes: check?.summary ?? null,
         };
       }),
     );
 
-    const mine = members.filter((member) => isChef(member) && member.chef.ownerId === me._id);
+    const mine = members.filter(
+      (member): member is Chef => isChef(member) && member.chef.ownerId === me._id,
+    );
+    const atWork = (await chefsOn(ctx, me.workspaceId))
+      ? mine.filter((chef) => isActiveChef(chef) && chef.chef.pausedAt === undefined)
+      : [];
+    const checkIns = await Promise.all(
+      atWork.map(async (chef) => ({
+        chefId: chef._id,
+        checkedInAt: (await liveToken(ctx, chef._id))?.checkedInAt,
+      })),
+    );
     const runs = (
       await Promise.all(
         mine.flatMap((chef) =>
@@ -158,13 +181,18 @@ export const list = query({
       decisions: decisions.sort((a, b) => a._creationTime - b._creationTime),
       reviews: reviewItems.sort((a, b) => a.issue.updatedAt - b.issue.updatedAt),
       runs: chefRuns.sort((a, b) => a.updatedAt - b.updatedAt),
+      /** My chefs that have run before. One that never did is being set up: its page says so. */
+      chefs: checkIns.flatMap(({ chefId, checkedInAt }) =>
+        checkedInAt === undefined ? [] : [{ chefId, checkedInAt }],
+      ),
     };
   },
 });
 
 /**
- * My OK on an issue in review. It doesn't merge anything or change the status: a person does that, or the
- * issue's chef the next time it wakes, where it may (`chefStations.merging`).
+ * My OK on an issue in review, for its chef to merge the next time it wakes, where it may
+ * (`chefStations.merging`). Where it may not, there's nothing to approve: a person merges the work and moves
+ * the issue to Done. A person outranks a reviewing chef, so this ends a review that's going on.
  */
 export const approve = mutation({
   args: {
@@ -176,9 +204,8 @@ export const approve = mutation({
     const me = await requireMember(ctx);
     const issue = await getIssue(ctx, me.workspaceId, issueId);
     if (issue.statusCategory !== "review") fail("NOT_IN_REVIEW", `${issue.key} isn't in review.`);
-    if (issue.run && issue.run.state !== "givenBack")
-      fail("HELD", `${issue.key} is being reviewed right now. Take it back first.`);
-    await requeue(ctx, me, issue);
+    if (issue.run?.state === "givenBack") await requeue(ctx, me, issue);
+    else await stopRun(ctx, issue);
     const round = issue.review?.round ?? 1;
     const chefMerges =
       merge &&
@@ -213,16 +240,16 @@ export const sendBack = mutation({
   },
 });
 
-/** Take an issue away from the chef that has it. */
+/** Take an issue over from the chef that has it, or gave it back. It's mine from then on. */
 export const takeFromChef = mutation({
   args: { issueId: v.id("issues") },
   handler: async (ctx, { issueId }) => {
     const me = await requireMember(ctx);
-    await takeBack(ctx, me, await getIssue(ctx, me.workspaceId, issueId));
+    await takeOver(ctx, me, await getIssue(ctx, me.workspaceId, issueId));
   },
 });
 
-/** Let chefs try an issue again after one gave it back. */
+/** Put an issue back in line for chefs, after one gave it back or went quiet on it. */
 export const letChefsRetry = mutation({
   args: { issueId: v.id("issues") },
   handler: async (ctx, { issueId }) => {

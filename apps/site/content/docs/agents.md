@@ -6,8 +6,7 @@ and update your issues. There are two ways to connect, and both act as you:
 - **API token** (Claude Code, Cursor and other clients that let you set a header): create a token and paste a
   snippet.
 
-For an agent that works by itself on a schedule, create a [chef](/docs/chefs) instead: it gets its own name, token and
-limits.
+For an agent that works by itself, create a [chef](/docs/chefs) instead: it gets its own name, token and limits.
 
 ## Connect Claude (claude.ai, Desktop, mobile)
 

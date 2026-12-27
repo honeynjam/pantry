@@ -469,6 +469,7 @@ describe("chef tools", () => {
 
   it("check_in links every issue it mentions", async () => {
     const { backend, calls } = fakeBackend({
+      "mcp:markCheckIn": () => null,
       "mcp:checkIn": () => ({
         you: { name: "Toast" },
         next: "Claim the first issue in ready with claim_issue.",
@@ -480,7 +481,8 @@ describe("chef tools", () => {
     });
     const client = await connect(backend, stubAuth, "chefs");
     const desk = (await call(client, "check_in", {})).json();
-    expect(calls).toEqual([{ fn: "mcp:checkIn", args: { token: TOKEN } }]);
+    // Marked first: that's how the app knows this chef's agent runs.
+    expect(calls.map((entry) => entry.fn)).toEqual(["mcp:markCheckIn", "mcp:checkIn"]);
     expect(desk).toMatchObject({
       working: [{ key: "PAN-1", url: "https://pantry.example.com/issues/PAN-1" }],
       sentBack: [{ url: "https://pantry.example.com/issues/PAN-2" }],

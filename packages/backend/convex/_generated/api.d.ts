@@ -24,6 +24,7 @@ import type * as lib_activity from "../lib/activity.js";
 import type * as lib_auth from "../lib/auth.js";
 import type * as lib_avatar from "../lib/avatar.js";
 import type * as lib_brand from "../lib/brand.js";
+import type * as lib_chefRules from "../lib/chefRules.js";
 import type * as lib_chefs from "../lib/chefs.js";
 import type * as lib_comments from "../lib/comments.js";
 import type * as lib_decisions from "../lib/decisions.js";
@@ -79,6 +80,7 @@ declare const fullApi: ApiFromModules<{
   "lib/auth": typeof lib_auth;
   "lib/avatar": typeof lib_avatar;
   "lib/brand": typeof lib_brand;
+  "lib/chefRules": typeof lib_chefRules;
   "lib/chefs": typeof lib_chefs;
   "lib/comments": typeof lib_comments;
   "lib/decisions": typeof lib_decisions;

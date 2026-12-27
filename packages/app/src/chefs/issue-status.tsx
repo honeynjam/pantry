@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import type { Doc } from "@pantry/backend/dataModel";
+import type { Doc, Id } from "@pantry/backend/dataModel";
 import {
   isStaleRun,
   needsPersonReview,
@@ -12,6 +12,8 @@ import {
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import type { ChefMood } from "@pantry/ui/lib/pantry-avatars";
+import { focusRing } from "@pantry/ui/lib/styles";
+import { cn } from "@pantry/ui/lib/utils";
 import { useMutation } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { ExternalLinkIcon, GitBranchIcon } from "lucide-react";
@@ -21,6 +23,7 @@ import type { IssueActions } from "../issues/actions";
 import type { Lookups } from "../issues/lookups";
 import { timeAgo } from "../lib/format";
 import { personOf } from "../lib/people";
+import { routes, useNavigation } from "../navigation";
 import { describeError } from "../screens/form-error";
 import { DecisionCard } from "./decision-card";
 import { ReviewActions } from "./review-actions";
@@ -58,16 +61,36 @@ function Strip({
   );
 }
 
+/** The branch to look at or merge. Clicking copies it: the next step is in a terminal or on GitHub. */
+function Branch({ name }: { name: string }) {
+  return (
+    <button
+      type="button"
+      title="Copy the branch name"
+      onClick={async () => {
+        await navigator.clipboard.writeText(name);
+        toast("Copied the branch name");
+      }}
+      className={cn(
+        "hover:text-foreground flex min-w-0 items-center gap-1 rounded-xs font-mono transition-colors duration-(--duration-instant)",
+        focusRing,
+      )}
+    >
+      <GitBranchIcon className="size-3 shrink-0" aria-hidden />
+      <span className="truncate">{name}</span>
+    </button>
+  );
+}
+
 /** Branch, preview and other links a chef recorded. */
-export function RunLinks({ run }: { run: Pick<Doc<"runs">, "branch" | "previewUrl" | "links"> }) {
+export function RunLinks({
+  run,
+}: {
+  run: { branch?: string | null; previewUrl?: string | null; links?: Doc<"runs">["links"] };
+}) {
   return (
     <>
-      {run.branch && (
-        <span className="flex min-w-0 items-center gap-1 font-mono">
-          <GitBranchIcon className="size-3 shrink-0" aria-hidden />
-          <span className="truncate">{run.branch}</span>
-        </span>
-      )}
+      {run.branch && <Branch name={run.branch} />}
       {[
         ...(run.previewUrl ? [{ label: "Preview", url: run.previewUrl }] : []),
         ...(run.links ?? []),
@@ -89,7 +112,8 @@ export function RunLinks({ run }: { run: Pick<Doc<"runs">, "branch" | "previewUr
 
 /**
  * Whose move it is on an issue chefs or decisions touch: open questions, the chef working on it, a
- * given-back run, or a review waiting for you. Renders nothing for every other issue.
+ * given-back run, a review waiting for you, or the chef that takes it next. Renders nothing for every
+ * other issue.
  */
 export function IssueChefStatus({
   result,
@@ -100,13 +124,15 @@ export function IssueChefStatus({
   lookups: Lookups;
   actions: IssueActions;
 }) {
-  const { issue, space, decisions, runs, hasReviewer, merging } = result;
+  const { issue, space, decisions, runs, hasReviewer, merging, takers } = result;
   const open = decisions.filter((decision) => decision.state === "open");
   const run = issue.run ? runs.find((row) => row._id === issue.run!.id) : undefined;
   const strip = run ? (
-    <RunStrip issue={issue} run={run} lookups={lookups} />
+    <RunStrip issue={issue} run={run} merging={merging} lookups={lookups} />
   ) : issue.statusCategory === "review" && (issue.review || runs.length > 0) ? (
-    reviewStrip({ issue, space, runs, hasReviewer, merging, lookups, actions })
+    reviewStrip({ issue, space, runs, hasReviewer, merging, lookups })
+  ) : takers.length > 0 ? (
+    <TakersStrip issue={issue} takers={takers} lookups={lookups} actions={actions} />
   ) : null;
   if (open.length === 0 && !strip) return null;
   return (
@@ -124,27 +150,129 @@ export function IssueChefStatus({
   );
 }
 
+/** "Toast", "Toast or Jam", "Toast, Jam or Egg". */
+const anyOf = (names: string[]) =>
+  names.length < 2 ? names.join("") : `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+
+/** Nobody is on it yet: which chef takes it, or what's in the way. So labelling or assigning one gets an answer. */
+function TakersStrip({
+  issue,
+  takers,
+  lookups,
+  actions,
+}: {
+  issue: Doc<"issues">;
+  takers: IssueData["takers"];
+  lookups: Lookups;
+  actions: IssueActions;
+}) {
+  const { Link } = useNavigation();
+  const nameOf = (chefId: Id<"members">) => lookups.member(chefId)?.displayName ?? "A chef";
+  const here = takers.filter((row) => row.moveTo === undefined);
+  const going = here.filter((row) => row.runs && !row.paused);
+  if (going.length > 0)
+    return (
+      <Strip
+        member={lookups.member(going[0]!.chefId)}
+        title={`${anyOf(going.map((row) => nameOf(row.chefId)))} ${issue.statusCategory === "started" ? "carries on with this" : "takes this"} at its next check-in`}
+      />
+    );
+  const first = here[0];
+  if (first) {
+    const name = nameOf(first.chefId);
+    return (
+      <Strip
+        member={lookups.member(first.chefId)}
+        title={
+          first.paused
+            ? `This is for ${name}, but it's paused`
+            : `This is for ${name}, but it isn't running yet`
+        }
+      >
+        <Button
+          size="sm"
+          variant="secondary"
+          nativeButton={false}
+          render={<Link href={routes.chef(first.chefId)} />}
+        >
+          {first.paused ? `Open ${name}` : `Start ${name}`}
+        </Button>
+      </Strip>
+    );
+  }
+  const other = takers[0]!;
+  const status = lookups.data.statuses.find((row) => row._id === other.moveTo);
+  if (!status) return null;
+  return (
+    <Strip
+      member={lookups.member(other.chefId)}
+      title={`${nameOf(other.chefId)} only takes issues from ${status.name}`}
+    >
+      <Button
+        size="sm"
+        variant="secondary"
+        onClick={() => void actions.move(issue._id, status._id)}
+      >
+        Move to {status.name}
+      </Button>
+    </Strip>
+  );
+}
+
+/**
+ * What a person can do about an issue a chef has or gave back: make it theirs, or put it back in line. In
+ * Needs you and on the issue.
+ */
+export function RunActions({
+  issueId,
+  stuck,
+}: {
+  issueId: Id<"issues">;
+  /** It gave the issue back or went quiet, so chefs could try again. */
+  stuck: boolean;
+}) {
+  const takeFromChef = useMutation(api.inbox.takeFromChef);
+  const letChefsRetry = useMutation(api.inbox.letChefsRetry);
+  const act = async (action: () => Promise<unknown>) => {
+    try {
+      await action();
+    } catch (err) {
+      toast.error(describeError(err, "Couldn't do that."));
+    }
+  };
+  return (
+    <div className="flex shrink-0 items-center gap-1.5">
+      <Button size="sm" variant="ghost" onClick={() => void act(() => takeFromChef({ issueId }))}>
+        Take over
+      </Button>
+      {stuck && (
+        <Button
+          size="sm"
+          variant="secondary"
+          onClick={() => void act(() => letChefsRetry({ issueId }))}
+        >
+          Let chefs try again
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function RunStrip({
   issue,
   run,
+  merging,
   lookups,
 }: {
   issue: Doc<"issues">;
   run: Doc<"runs">;
+  merging: MergeRule;
   lookups: Lookups;
 }) {
-  const takeFromChef = useMutation(api.inbox.takeFromChef);
-  const letChefsRetry = useMutation(api.inbox.letChefsRetry);
   const now = useNow();
   const chef = lookups.member(run.chefId);
   const name = chef?.displayName ?? "A chef";
-  const act = async (action: () => Promise<unknown>, failure: string) => {
-    try {
-      await action();
-    } catch (err) {
-      toast.error(describeError(err, failure));
-    }
-  };
+  const worker = lookups.member(issue.assigneeId);
 
   if (run.state === "givenBack") {
     return (
@@ -154,13 +282,7 @@ function RunStrip({
         title={`${name} gave this back`}
         detail={<span>{run.summary}</span>}
       >
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void act(() => letChefsRetry({ issueId: issue._id }), "Couldn't do that.")}
-        >
-          Let chefs try again
-        </Button>
+        <RunActions issueId={issue._id} stuck />
       </Strip>
     );
   }
@@ -188,13 +310,16 @@ function RunStrip({
         </>
       }
     >
-      <Button
-        size="sm"
-        variant="ghost"
-        onClick={() => void act(() => takeFromChef({ issueId: issue._id }), "Couldn't take it.")}
-      >
-        Take it back
-      </Button>
+      {run.kind === "review" ? (
+        // Nobody has to wait for a reviewer: a person's word ends the review.
+        <ReviewActions
+          issue={issue}
+          chefName={worker?.chef ? worker.displayName : undefined}
+          chefMerges={merging !== "person"}
+        />
+      ) : (
+        <RunActions issueId={issue._id} stuck={quiet} />
+      )}
     </Strip>
   );
 }
@@ -207,7 +332,6 @@ function reviewStrip({
   hasReviewer,
   merging,
   lookups,
-  actions,
 }: {
   issue: Doc<"issues">;
   space: Doc<"spaces"> | null;
@@ -215,7 +339,6 @@ function reviewStrip({
   hasReviewer: boolean;
   merging: MergeRule;
   lookups: Lookups;
-  actions: IssueActions;
 }) {
   if (!space) return null;
   const finished = runs.filter((row) => row.state === "finished");
@@ -243,28 +366,27 @@ function reviewStrip({
       </Strip>
     );
   }
+  const chefName =
+    issue.assigneeId === work?.chefId ? lookups.member(work?.chefId)?.displayName : undefined;
+  const reviewActions = (
+    <ReviewActions issue={issue} chefName={chefName} chefMerges={merging !== "person"} />
+  );
+  const done = lookups.data.statuses.find((status) => status.category === "done")?.name ?? "Done";
+  const yours =
+    merging === "person" ? <span>Merge or publish it, then move it to {done}.</span> : null;
   if (issue.review?.state === "accepted") {
-    const done = lookups.data.statuses.find((status) => status.category === "done");
     return (
       <Strip
         member={by}
         title={`${byName} approved this`}
         detail={
           <>
-            <span>Merge or publish it, then move it to {done?.name ?? "Done"}.</span>
+            {yours}
             {links}
           </>
         }
       >
-        {done && (
-          <Button
-            size="sm"
-            variant="secondary"
-            onClick={() => void actions.move(issue._id, done._id)}
-          >
-            Move to {done.name}
-          </Button>
-        )}
+        {reviewActions}
       </Strip>
     );
   }
@@ -283,7 +405,9 @@ function reviewStrip({
             {links}
           </>
         }
-      />
+      >
+        {reviewActions}
+      </Strip>
     );
   }
   const title =
@@ -297,15 +421,14 @@ function reviewStrip({
       member={issue.review ? by : worker}
       mood={issue.review?.state === "changes" ? "stuck" : "done"}
       title={title}
-      detail={links}
+      detail={
+        <>
+          {yours}
+          {links}
+        </>
+      }
     >
-      <ReviewActions
-        issue={issue}
-        chefName={
-          issue.assigneeId === work?.chefId ? lookups.member(work?.chefId)?.displayName : undefined
-        }
-        chefMerges={merging !== "person"}
-      />
+      {reviewActions}
     </Strip>
   );
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import type { Chef } from "@pantry/backend/rules";
+import { isQuietChef, type Chef } from "@pantry/backend/rules";
 import { Button } from "@pantry/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pantry/ui/components/tabs";
 import { useAction, useMutation } from "convex/react";
@@ -11,32 +11,42 @@ import { ConfirmDialog } from "../components/confirm-dialog";
 import { CopyButton } from "../components/copy-button";
 import { timeAgo } from "../lib/format";
 import { describeError } from "../screens/form-error";
-import {
-  claudeCodeSnippet,
-  codexSnippet,
-  cursorEnvSnippet,
-  cursorSnippet,
-  mcpUrl,
-} from "../screens/settings/mcp-snippets";
+import { mcpUrl } from "../screens/settings/mcp-snippets";
 import { SettingsGroup } from "../screens/settings/parts";
 import { Snippet } from "../screens/settings/tokens";
-import { chefPrompt, chefServerName, chefTokenVar } from "./setup";
+import { dropFreshToken, freshToken, keepFreshToken } from "./fresh-tokens";
+import {
+  ALLOWED_COMMANDS,
+  chefCommands,
+  chefPrompt,
+  chefServerName,
+  CLIENTS,
+  WAKE_MINUTES,
+  type ClientId,
+} from "./setup";
+import { useNow } from "./use-now";
 
-type TokenInfo = { tokenPrefix: string; createdAt: number; lastUsedAt: number | null } | null;
+type TokenInfo = { tokenPrefix: string; checkedInAt: number | null } | null;
 
-/** The chef's agent: its token, how to add it to a client, and the instructions to put on a schedule. */
+/**
+ * The chef's agent. Until it has checked in, this is the one thing to do: paste a command and watch it start.
+ * After that it only says that it runs, and how to start it again when it stopped.
+ */
 export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
   const createToken = useAction(api.chefs.createToken);
   const revokeToken = useMutation(api.chefs.revokeToken);
-  const [secret, setSecret] = useState<string | null>(null);
+  const now = useNow();
+  const [secret, setSecret] = useState(() => freshToken(chef._id));
   const [pending, setPending] = useState(false);
   const [confirming, setConfirming] = useState<"replace" | "disconnect" | null>(null);
   // Kept after the dialog closes, so its words don't change while it animates out.
   const [asked, setAsked] = useState<"replace" | "disconnect">("replace");
+  const [showSetup, setShowSetup] = useState(false);
   const name = chef.displayName;
-  // Once an agent has checked in, the steps are only there for whoever asks.
-  const [showSteps, setShowSteps] = useState(false);
-  const settled = token !== null && token.lastUsedAt !== null && !secret;
+  const checkedInAt = token?.checkedInAt ?? null;
+  const quiet = isQuietChef(checkedInAt, now);
+  // Two turns missed. Often only a closed laptop, so it isn't a problem yet, but "is running" would be a guess.
+  const recent = checkedInAt !== null && now - checkedInAt < 2 * WAKE_MINUTES * 60_000;
 
   const ask = (what: "replace" | "disconnect") => {
     setAsked(what);
@@ -45,7 +55,9 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
   async function make() {
     setPending(true);
     try {
-      setSecret((await createToken({ chefId: chef._id })).token);
+      const made = (await createToken({ chefId: chef._id })).token;
+      keepFreshToken(chef._id, made);
+      setSecret(made);
     } catch (err) {
       toast.error(describeError(err, "Couldn't create the token."));
     } finally {
@@ -55,16 +67,9 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
 
   return (
     <SettingsGroup
-      title="Agent"
-      hint={
-        token
-          ? token.lastUsedAt
-            ? `Checked in ${timeAgo(token.lastUsedAt)}`
-            : "Connected, hasn't checked in yet"
-          : "Not connected"
-      }
+      title={checkedInAt === null ? `Start ${name}` : "Agent"}
       actions={
-        token && !secret ? (
+        checkedInAt !== null ? (
           <>
             <Button size="sm" variant="ghost" onClick={() => ask("disconnect")}>
               Disconnect
@@ -77,28 +82,41 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
       }
     >
       <div className="border-border bg-surface flex flex-col gap-5 rounded-lg border p-4">
-        {settled && !showSteps ? (
-          <div className="flex items-center gap-4">
-            <p className="text-text-secondary flex-1 text-sm text-pretty">
-              An agent works as {name} with the token{" "}
-              <code className="text-foreground font-mono text-xs">{token.tokenPrefix}…</code>
+        {checkedInAt !== null && (
+          <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start">
+            <p className="text-text-secondary flex-1 text-sm text-pretty" role="status">
+              <span className="text-foreground">
+                {quiet
+                  ? `${name} has stopped.`
+                  : recent
+                    ? `${name} is running.`
+                    : `${name} hasn't checked in for a while.`}
+              </span>{" "}
+              Last checked in {timeAgo(checkedInAt, now)}.
+              {!recent && " It only runs while its terminal is open and the computer is awake."}
             </p>
-            <Button variant="secondary" onClick={() => setShowSteps(true)}>
-              Show setup
+            <Button
+              variant="secondary"
+              aria-expanded={showSetup}
+              onClick={() => setShowSetup(!showSetup)}
+            >
+              {showSetup ? "Hide setup" : recent ? "Show setup" : "Start it again"}
             </Button>
           </div>
-        ) : !token && !secret ? (
+        )}
+        {checkedInAt === null && !secret && (
           <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start">
             <p className="text-text-secondary flex-1 text-sm text-pretty">
-              {name} needs an agent to do the work. Create its token, add it to Claude Code, Codex
-              or Cursor on the machine it runs on, and put its instructions on a schedule.
+              {name} needs an agent on your computer to do the work: Claude Code, Codex or Cursor.
+              You get one command to paste, with a new token in it.
             </p>
             <Button variant="secondary" disabled={pending} onClick={() => void make()}>
-              {pending ? "Creating…" : "Create token"}
+              {pending ? "Creating…" : "Get the command"}
             </Button>
           </div>
-        ) : (
-          <Steps chef={chef} secret={secret} />
+        )}
+        {(checkedInAt === null ? secret !== null : showSetup) && (
+          <Setup chef={chef} secret={secret} started={checkedInAt !== null} />
         )}
       </div>
       <ConfirmDialog
@@ -107,8 +125,8 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
         title={asked === "replace" ? `New token for ${name}?` : `Disconnect ${name}?`}
         description={
           asked === "replace"
-            ? "The current token stops working at once. Update the agent with the new one."
-            : `${name}'s token stops working at once. What it has stays with it until you take it back.`
+            ? `The current token stops working at once, so ${name} stops until you set it up again with the new one.`
+            : `${name} stops at once. The issues it has stay with it until you take them over.`
         }
         confirmLabel={asked === "replace" ? "Create new token" : "Disconnect"}
         destructive={asked === "disconnect"}
@@ -116,6 +134,8 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
           if (asked === "replace") return make();
           try {
             await revokeToken({ chefId: chef._id });
+            dropFreshToken(chef._id);
+            setSecret(null);
           } catch (err) {
             toast.error(describeError(err, "Couldn't disconnect it."));
           }
@@ -125,12 +145,23 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
   );
 }
 
-function Step({ number, title, children }: { number: number; title: string; children: ReactNode }) {
+/** `number` is left out when there's only one thing to do. */
+function Step({
+  number,
+  title,
+  children,
+}: {
+  number?: number;
+  title: string;
+  children: ReactNode;
+}) {
   return (
     <li className="flex gap-3">
-      <span className="bg-surface-muted text-text-secondary tabular flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium">
-        {number}
-      </span>
+      {number !== undefined && (
+        <span className="bg-surface-muted text-text-secondary tabular flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-medium">
+          {number}
+        </span>
+      )}
       <div className="flex min-w-0 flex-1 flex-col gap-2 pt-0.5">
         <span className="text-foreground text-sm font-medium">{title}</span>
         {children}
@@ -139,64 +170,132 @@ function Step({ number, title, children }: { number: number; title: string; chil
   );
 }
 
-function Steps({ chef, secret }: { chef: Chef; secret: string | null }) {
-  const url = mcpUrl(window.location.origin);
+const Note = ({ children }: { children: ReactNode }) => (
+  <p className="text-text-secondary text-sm text-pretty">{children}</p>
+);
+
+/** The one thing to copy in a step, so its button says so instead of being a small icon. */
+const Commands = ({ text, label }: { text: string; label: string }) => (
+  <>
+    <pre className="bg-surface-muted text-foreground max-h-60 overflow-y-auto rounded-md p-3 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap">
+      <code>{text}</code>
+    </pre>
+    <CopyButton text={text} label={label} variant="secondary" className="self-start">
+      {label}
+    </CopyButton>
+  </>
+);
+
+/** What each client may do without anyone there to say yes. */
+function permissions(client: ClientId, does: "work" | "review"): string {
+  if (client === "codex")
+    return "Codex may change files in that folder and use the network without asking.";
+  if (client === "cursor") return "Cursor runs any command without asking (--force).";
+  const commands = `${ALLOWED_COMMANDS.slice(0, -1).join(", ")} or ${ALLOWED_COMMANDS.at(-1)}`;
+  return does === "review"
+    ? `It may run ${commands} without asking. If your project needs more, add it to --allowedTools.`
+    : `It may edit files and run ${commands} without asking. If your project needs more, add it to --allowedTools.`;
+}
+
+function Setup({
+  chef,
+  secret,
+  started,
+}: {
+  chef: Chef;
+  secret: string | null;
+  /** It has checked in before, so it's connected: only starting it is left. */
+  started: boolean;
+}) {
+  const [client, setClient] = useState<ClientId>("claude-code");
+  const [scheduler, setScheduler] = useState(false);
   const name = chef.displayName;
-  const server = chefServerName(name);
-  const tokenVar = chefTokenVar(name);
-  const token = secret ?? undefined;
-  const prompt = chefPrompt({ name, job: chef.chef.job, does: chef.chef.does });
+  const work = { name, does: chef.chef.does };
+  const { file, connect, run } = chefCommands(client, work, {
+    url: mcpUrl(window.location.origin),
+    token: secret ?? undefined,
+  });
+  // Claude Code keeps the token itself; the others read it from the terminal they're started in.
+  const connects = client !== "claude-code" || !started || secret !== null;
+  const command = [connects ? connect : null, scheduler ? null : run].filter(Boolean).join("\n\n");
+  const steps: { title: string; body: ReactNode }[] = [];
+  if (file)
+    steps.push({
+      title: `Add this to ${file.path} in your project`,
+      body: <Snippet text={file.text} label={`Copy ${file.path}`} />,
+    });
+  if (command)
+    steps.push({
+      title: "Run this in a terminal, in your project's folder",
+      body: (
+        <>
+          <Commands text={command} label="Copy command" />
+          {connects && !secret && (
+            <Note>
+              The token was only shown once. Use the one you saved, or create a new one above.
+            </Note>
+          )}
+          {!scheduler && (
+            <Note>
+              Leave the terminal open: {name} checks in now, and again {WAKE_MINUTES} minutes after
+              every turn. Ctrl+C stops it. {permissions(client, chef.chef.does)}
+            </Note>
+          )}
+        </>
+      ),
+    });
+  if (scheduler)
+    steps.push({
+      title: "Schedule these instructions",
+      body: (
+        <>
+          <Commands text={chefPrompt(work)} label="Copy instructions" />
+          <Note>
+            Use your agent app&apos;s scheduled tasks, or cron, in the same folder and with a fresh
+            session each time. Allow {chefServerName(name)} to run without asking, or {name} stops
+            at its first step.
+          </Note>
+        </>
+      ),
+    });
+
   return (
-    <ol className="flex flex-col gap-5">
-      <Step number={1} title={`Add ${name} to your agent`}>
-        {secret ? (
-          <p className="text-text-secondary text-sm text-pretty">
-            The token is in the command. Copy it now: you won&apos;t see it again.
-          </p>
-        ) : (
-          <p className="text-text-secondary text-sm text-pretty">
-            The token was only shown once. Create a new one if you need to set this up again.
-          </p>
-        )}
-        <Tabs defaultValue="claude-code" className="gap-3">
-          <TabsList>
-            <TabsTrigger value="claude-code">Claude Code</TabsTrigger>
-            <TabsTrigger value="codex">Codex</TabsTrigger>
-            <TabsTrigger value="cursor">Cursor</TabsTrigger>
-          </TabsList>
-          <TabsContent value="claude-code" className="flex flex-col gap-2">
-            <Snippet
-              text={claudeCodeSnippet(url, token, server)}
-              label="Copy Claude Code command"
-            />
-            <p className="text-text-secondary text-xs text-pretty">
-              Run it in the folder of the project {name} works on.
-            </p>
-          </TabsContent>
-          <TabsContent value="codex" className="flex flex-col gap-2">
-            <Snippet text={cursorEnvSnippet(token, tokenVar)} label="Copy environment line" />
-            <Snippet text={codexSnippet(url, server, tokenVar)} label="Copy Codex command" />
-          </TabsContent>
-          <TabsContent value="cursor" className="flex flex-col gap-2">
-            <Snippet text={cursorEnvSnippet(token, tokenVar)} label="Copy environment line" />
-            <Snippet text={cursorSnippet(url, server, tokenVar)} label="Copy Cursor config" />
-          </TabsContent>
-        </Tabs>
-      </Step>
-      <Step number={2} title="Give it these instructions, on a schedule">
-        <p className="text-text-secondary text-sm text-pretty">
-          Every 15 to 30 minutes works well, in a fresh session each time. Use your agent app&apos;s
-          scheduled tasks, or cron.
-        </p>
-        <div className="bg-surface-muted relative rounded-md">
-          <pre className="text-foreground max-h-52 overflow-y-auto p-3 pr-12 font-mono text-xs leading-5 wrap-anywhere whitespace-pre-wrap">
-            {prompt}
-          </pre>
-          <div className="absolute top-1.5 right-1.5">
-            <CopyButton text={prompt} label="Copy instructions" />
-          </div>
-        </div>
-      </Step>
-    </ol>
+    <Tabs value={client} onValueChange={(value) => setClient(value as ClientId)} className="gap-4">
+      <TabsList>
+        {CLIENTS.map((option) => (
+          <TabsTrigger key={option.id} value={option.id}>
+            {option.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      <TabsContent value={client} className="flex flex-col gap-5">
+        <ol className="flex flex-col gap-5">
+          {steps.map((step, index) => (
+            <Step
+              key={step.title}
+              number={started && steps.length === 1 ? undefined : index + 1}
+              title={step.title}
+            >
+              {step.body}
+            </Step>
+          ))}
+          {!started && (
+            <Step number={steps.length + 1} title={`Wait for ${name} to check in`}>
+              <p className="text-text-secondary text-sm text-pretty" role="status">
+                Nothing yet. This page changes by itself when it does, usually within a minute.
+              </p>
+            </Step>
+          )}
+        </ol>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="-ml-1 self-start"
+          onClick={() => setScheduler(!scheduler)}
+        >
+          {scheduler ? "Run it in a terminal instead" : "Use a scheduler instead"}
+        </Button>
+      </TabsContent>
+    </Tabs>
   );
 }

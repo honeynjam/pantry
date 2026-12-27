@@ -7,10 +7,10 @@ import { Button } from "@pantry/ui/components/button";
 import { IssueKey } from "@pantry/ui/components/issue-key";
 import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
 import { useMutation } from "convex/react";
-import { ExternalLinkIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import { DecisionCard } from "../chefs/decision-card";
+import { RunActions, RunLinks } from "../chefs/issue-status";
 import { useNeedsYou } from "../chefs/needs-you";
 import { ReviewActions } from "../chefs/review-actions";
 import { useNow } from "../chefs/use-now";
@@ -89,9 +89,12 @@ function NeedsYou({ data }: { data: WorkspaceData }) {
           </ul>
         </Section>
       )}
-      {items.stuck.length > 0 && (
-        <Section title="Stuck" count={items.stuck.length}>
+      {items.stuck.length + items.stopped.length > 0 && (
+        <Section title="Stuck" count={items.stuck.length + items.stopped.length}>
           <Rows>
+            {items.stopped.map((chef) => (
+              <StoppedRow key={chef.chefId} stopped={chef} lookups={lookups} />
+            ))}
             {items.stuck.map((run) => (
               <StuckRow key={run._id} run={run} data={data} lookups={lookups} />
             ))}
@@ -189,17 +192,21 @@ function ReviewRow({
   const assignee = lookups.member(issue.assigneeId);
   const reviewer = issue.review ? lookups.member(issue.review.byId) : undefined;
   const text = item.notes ?? item.summary;
-  const says = !reviewer
-    ? assignee
-      ? `${assignee.displayName} is done with it`
-      : "In review"
-    : issue.review?.state === "changes"
-      ? `${reviewer.displayName} still wants changes after ${issue.review.round} rounds`
-      : `${reviewer.displayName} approved it`;
+  const worker = lookups.member(item.workerId ?? undefined);
+  const says =
+    issue.review?.state === "accepted"
+      ? `Approved by ${reviewer?.displayName ?? "someone"}, not finished yet`
+      : issue.review?.state === "changes" && reviewer
+        ? `${reviewer.displayName} still wants changes after ${issue.review.round} rounds`
+        : reviewer
+          ? `${reviewer.displayName} approved it`
+          : worker || (assignee && assignee._id !== lookups.data.me._id)
+            ? `${(worker ?? assignee)!.displayName} is done with it`
+            : "In review";
   return (
     <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
       <PersonAvatar
-        person={personOf(reviewer ?? assignee ?? lookups.data.me)}
+        person={personOf(reviewer ?? worker ?? assignee ?? lookups.data.me)}
         mood={issue.review?.state === "changes" ? "stuck" : "done"}
         size="lg"
         className="mt-0.5"
@@ -209,17 +216,7 @@ function ReviewRow({
         <span className="text-muted-foreground flex flex-wrap items-center gap-x-3 text-xs">
           <span>{says}</span>
           <Ago at={issue.updatedAt} now={now} />
-          {item.previewUrl && (
-            <a
-              href={item.previewUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="text-link flex items-center gap-1 hover:underline"
-            >
-              Preview
-              <ExternalLinkIcon className="size-3" aria-hidden />
-            </a>
-          )}
+          <RunLinks run={item} />
         </span>
         {text && (
           <p className="text-text-secondary line-clamp-2 text-sm text-pretty">{plain(text)}</p>
@@ -250,18 +247,9 @@ function StuckRow({
   data: WorkspaceData;
   lookups: Lookups;
 }) {
-  const letChefsRetry = useMutation(api.inbox.letChefsRetry);
-  const takeFromChef = useMutation(api.inbox.takeFromChef);
   const now = useNow();
   const chef: Doc<"members"> | undefined = lookups.member(run.chefId);
   const name = chef?.displayName ?? "A chef";
-  const act = async (action: () => Promise<unknown>) => {
-    try {
-      await action();
-    } catch (err) {
-      toast.error(describeError(err, "Couldn't do that."));
-    }
-  };
   const gaveBack = run.state === "givenBack";
   return (
     <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
@@ -274,23 +262,59 @@ function StuckRow({
         </span>
         <p className="text-text-secondary text-sm text-pretty">
           {run.reason ??
-            `Check that ${name}'s agent is still running, or take the issue back so another chef can have it.`}
+            `Check that ${name}'s agent is still running. You can take the issue over, or let chefs try again.`}
         </p>
       </div>
-      <Button
-        size="sm"
-        variant="secondary"
-        className="max-sm:ml-11"
-        onClick={() =>
-          void act(() =>
-            gaveBack
-              ? letChefsRetry({ issueId: run.issue._id })
-              : takeFromChef({ issueId: run.issue._id }),
-          )
-        }
-      >
-        {gaveBack ? "Let chefs try again" : "Take it back"}
-      </Button>
+      <div className="max-sm:pl-11">
+        <RunActions issueId={run.issue._id} stuck />
+      </div>
+    </li>
+  );
+}
+
+/** A chef that was running and isn't any more: nothing it should be doing gets done until somebody starts it. */
+function StoppedRow({ stopped, lookups }: { stopped: Items["stopped"][number]; lookups: Lookups }) {
+  const { Link } = useNavigation();
+  const update = useMutation(api.chefs.update);
+  const now = useNow();
+  const chef = lookups.member(stopped.chefId);
+  const name = chef?.displayName ?? "A chef";
+  return (
+    <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
+      <PersonAvatar person={personOf(chef)} mood="stuck" size="lg" className="mt-0.5" />
+      <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
+        <span className="text-foreground text-sm font-medium">{name} has stopped</span>
+        <span className="text-muted-foreground text-xs">
+          Last checked in <Ago at={stopped.checkedInAt} now={now} />
+        </span>
+        <p className="text-text-secondary text-sm text-pretty">
+          It only runs while its terminal or scheduler does. Start it again, or pause it if you
+          don&apos;t need it now.
+        </p>
+      </div>
+      <div className="flex items-center gap-1.5 max-sm:pl-11">
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={async () => {
+            try {
+              await update({ chefId: stopped.chefId, paused: true });
+            } catch (err) {
+              toast.error(describeError(err, "Couldn't pause it."));
+            }
+          }}
+        >
+          Pause
+        </Button>
+        <Button
+          size="sm"
+          variant="secondary"
+          nativeButton={false}
+          render={<Link href={routes.chef(stopped.chefId)} />}
+        >
+          Start it again
+        </Button>
+      </div>
     </li>
   );
 }

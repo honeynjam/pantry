@@ -184,7 +184,7 @@ export function describeActivity(row: Activity): ReactNode {
       // A chef says why; a person takes it from a chef.
       return row.from ? (
         <>
-          took this back from <Value>{row.from}</Value>
+          took this from <Value>{row.from}</Value>
         </>
       ) : (
         <>

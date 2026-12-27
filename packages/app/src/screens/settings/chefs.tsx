@@ -53,11 +53,14 @@ export function ChefsSettings({ data }: { data: WorkspaceData }) {
           </div>
           <div className="text-text-secondary flex max-w-prose flex-col gap-2 text-sm text-pretty">
             <p>
-              A chef is a member that an agent works as. The agent runs on your machine (Claude
-              Code, Codex, Cursor) on a schedule you set. This app keeps the board, the limits and
-              the questions, and never runs a model or touches your code.
+              Create one, paste one command in a terminal, and assign it an issue. It works on your
+              own computer with Claude Code, Codex or Cursor. This app keeps the board, the limits
+              and the questions, and never runs a model or touches your code.
             </p>
-            <p>Chefs can&apos;t delete issues, change settings or mark anything done.</p>
+            <p>
+              Chefs can&apos;t delete issues or change settings, and they only merge where you let
+              them.
+            </p>
           </div>
           <Button variant="secondary" onClick={() => newChef()} data-icon="inline-start">
             <PlusIcon />

@@ -16,6 +16,7 @@ import {
 } from "./lib/issues";
 import { isProject } from "./lib/model";
 import { isTerminal, OPEN_CATEGORIES } from "./lib/rules";
+import { takersOf } from "./lib/runs";
 import { searchIssues } from "./lib/search";
 import { getProject } from "./lib/spaces";
 import { priority } from "./schema";
@@ -164,7 +165,10 @@ export const get = query({
           .order("desc")
           .take(20),
       ]);
-    const desk = issue.spaceId ? await reviewDesk(ctx, issue.spaceId) : null;
+    const [desk, takers] = await Promise.all([
+      issue.spaceId ? reviewDesk(ctx, issue.spaceId) : null,
+      takersOf(ctx, issue),
+    ]);
     return {
       issue,
       space,
@@ -183,6 +187,8 @@ export const get = query({
       hasReviewer: desk?.hasReviewer(issue) ?? false,
       /** Who merges it once it's approved: a person, or the chef it's assigned to. */
       merging: desk?.merging(issue) ?? ("person" as const),
+      /** The chefs that would take it next, when nobody is on it. */
+      takers,
     };
   },
 });

@@ -33,8 +33,8 @@ export async function requireChefsOn(ctx: QueryCtx, workspaceId: Id<"workspaces"
 }
 
 /**
- * Takes everything a chef has off it (it's retired, or chefs were turned off). The issues stay where they
- * are, with nobody on them, and its open questions go.
+ * Stops everything a chef is doing, because chefs were turned off. The issues stay where they are and stay
+ * its own, so it carries on when chefs are turned on again. Its open questions go.
  */
 export async function clearPlate(ctx: MutationCtx, person: Doc<"members">, chef: Chef) {
   const actor: Actor = { member: person, via: "app" };
@@ -79,6 +79,16 @@ export function chefStations(ctx: QueryCtx, chefId: Id<"members">) {
     .collect();
 }
 
+/** A chef's one working token, if it has any. `checkedInAt` says whether an agent really runs with it. */
+export async function liveToken(ctx: QueryCtx, chefId: Id<"members">) {
+  const tokens = await ctx.db
+    .query("apiTokens")
+    .withIndex("by_member", (q) => q.eq("memberId", chefId))
+    .order("desc")
+    .take(5);
+  return tokens.find((row) => row.revokedAt === undefined);
+}
+
 /** Whether a chef works in the space. */
 export async function worksIn(ctx: QueryCtx, chefId: Id<"members">, spaceId: Id<"spaces">) {
   const stations = await chefStations(ctx, chefId);
@@ -87,8 +97,8 @@ export async function worksIn(ctx: QueryCtx, chefId: Id<"members">, spaceId: Id<
 
 /**
  * What the chefs of a space do with an issue once it's in review, from one read of its stations. Only
- * chefs at work count (not paused, not retired), so nothing waits for a review or a merge that never
- * comes: it goes to a person instead.
+ * chefs at work count (an agent has checked in, not paused, not retired), so nothing waits for a review or
+ * a merge that never comes: it goes to a person instead.
  */
 export async function reviewDesk(ctx: QueryCtx, spaceId: Id<"spaces">) {
   const space = await ctx.db.get("spaces", spaceId);
@@ -99,17 +109,15 @@ export async function reviewDesk(ctx: QueryCtx, spaceId: Id<"spaces">) {
           .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
           .collect()
       : [];
-  const chefs = await Promise.all(rows.map((row) => ctx.db.get("members", row.chefId)));
+  const chefs = await Promise.all(
+    rows.map(async (row) => {
+      const chef = await ctx.db.get("members", row.chefId);
+      if (!chef || !isActiveChef(chef) || chef.chef.pausedAt !== undefined) return null;
+      return (await liveToken(ctx, chef._id))?.checkedInAt === undefined ? null : chef;
+    }),
+  );
   const at = (does: "work" | "review") =>
-    rows.filter((_, index) => {
-      const chef = chefs[index];
-      return (
-        chef != null &&
-        isActiveChef(chef) &&
-        chef.chef.does === does &&
-        chef.chef.pausedAt === undefined
-      );
-    });
+    rows.filter((_, index) => chefs[index]?.chef.does === does);
   const reviewers = at("review");
   const workers = at("work");
   return {

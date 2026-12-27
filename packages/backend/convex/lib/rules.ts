@@ -51,6 +51,19 @@ export const STALE_RUN_MS = 2 * 60 * 60 * 1000;
 export const isStaleRun = (run: { state: string; updatedAt: number }, now: number) =>
   (run.state === "running" || run.state === "answered") && now - run.updatedAt > STALE_RUN_MS;
 
+/**
+ * A run updated this recently is probably being worked on right now, by another session of the same chef:
+ * a session that wakes in the meantime leaves it alone. Longer than that, it takes over.
+ */
+export const LIVE_RUN_MS = 45 * 60 * 1000;
+
+/** A chef that was running and hasn't checked in for this long has probably stopped. Longer than a day, for daily ones. */
+export const QUIET_CHEF_MS = 36 * 60 * 60 * 1000;
+
+/** Whether a chef that has run before went quiet. One that never checked in isn't quiet: it isn't set up yet. */
+export const isQuietChef = (checkedInAt: number | null | undefined, now: number) =>
+  checkedInAt != null && now - checkedInAt > QUIET_CHEF_MS;
+
 /** Agent review rounds before the issue goes to a person whatever the verdict. */
 export const DEFAULT_REVIEW_ROUNDS = 2;
 export const reviewRoundsOf = (space: { reviewRounds?: number }) =>
@@ -85,16 +98,18 @@ export const readyToMerge = (
   (issue.review.state === "accepted" || (rule === "chef" && issue.review.state === "approved"));
 
 /**
- * Whether an issue in In Review is waiting for a person rather than for a reviewing chef: no chef will
- * review it, one approved it (and its own chef won't merge it by itself), or it ran out of rounds.
+ * Whether an issue in In Review is waiting for a person rather than for a chef: no chef will review it,
+ * one approved it (and its own chef won't merge it by itself), it ran out of rounds, or a person approved
+ * it and it's theirs to finish.
  */
 export function needsPersonReview(
   issue: Pick<Doc<"issues">, "statusCategory" | "review" | "run">,
   space: { hasReviewer: boolean; rounds: number; merging: MergeRule },
 ): boolean {
-  if (issue.statusCategory !== "review" || issue.review?.state === "accepted") return false;
+  if (issue.statusCategory !== "review") return false;
   if (readyToMerge(issue, space.merging)) return false;
   if (issue.run) return false; // being reviewed right now, or given back (listed as stuck instead)
+  if (issue.review?.state === "accepted") return true;
   if (!space.hasReviewer) return true;
   if (!issue.review) return false;
   return (

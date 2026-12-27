@@ -1,12 +1,13 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
-import { chefStations, reviewDesk } from "./chefs";
+import { chefsOn, chefStations, liveToken, reviewDesk } from "./chefs";
 import { withdrawDecisionsOf } from "./decisions";
 import { fail } from "./errors";
-import { changeStatus, firstStatus } from "./issues";
+import { changeStatus, firstStatus, updateIssue } from "./issues";
 import { issueSpaceId } from "./model";
 import {
+  isActiveChef,
   matchesLabels,
   mergeRuleOf,
   readyToMerge,
@@ -113,6 +114,113 @@ export function blockerFor(desk: Desk, issue: Doc<"issues">): Blocker | null {
   return desk.held >= chef.chef.limit ? { why: "full" } : null;
 }
 
+/** Urgent first, no priority last; then the order of the column. */
+const byPriority = (a: Doc<"issues">, b: Doc<"issues">) =>
+  (a.priority || 5) - (b.priority || 5) || a.sortOrder - b.sortOrder;
+
+/**
+ * What a chef could claim now, best first: approved work that's its own to merge, its issues that came back,
+ * and what's ready. For check_in and for "Up next" on its page, so the app never promises something else than
+ * the agent is told. "Ready" means claimable if there were room: the limit is reported next to it.
+ */
+export async function chefQueue(ctx: QueryCtx, desk: Desk) {
+  const { chef } = desk;
+  const spaces = await Promise.all(desk.stations.map((row) => ctx.db.get("spaces", row.spaceId)));
+  const stations = desk.stations.filter(
+    (_, index) => spaces[index] && spaces[index].archivedAt === undefined,
+  );
+  const reviews = chef.chef.does === "review";
+  const statusIds = reviews
+    ? (
+        await ctx.db
+          .query("statuses")
+          .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", chef.workspaceId))
+          .collect()
+      )
+        .filter((status) => status.category === "review")
+        .map((status) => status._id)
+    : null;
+  const inColumns = await Promise.all(
+    stations.flatMap((station) =>
+      (statusIds ?? [station.statusId]).map((statusId) =>
+        ctx.db
+          .query("issues")
+          .withIndex("by_space_and_status", (q) =>
+            q.eq("spaceId", station.spaceId).eq("statusId", statusId),
+          )
+          .collect(),
+      ),
+    ),
+  );
+  const assigned = reviews
+    ? []
+    : (
+        await Promise.all(
+          (["review", "started", "unstarted", "backlog"] as const).map((category) =>
+            ctx.db
+              .query("issues")
+              .withIndex("by_assignee_and_category", (q) =>
+                q.eq("assigneeId", chef._id).eq("statusCategory", category),
+              )
+              .collect(),
+          ),
+        )
+      ).flat();
+  const roomy: Desk = { ...desk, stations, held: 0 };
+  const claimable = (issue: Doc<"issues">) => blockerFor(roomy, issue) === null;
+  const mine = assigned.filter(claimable);
+  const ids = new Set(assigned.map((issue) => issue._id));
+  const open = inColumns.flat().filter((issue) => !ids.has(issue._id) && claimable(issue));
+  const handed = mine.filter((issue) => !["started", "review"].includes(issue.statusCategory));
+  return {
+    toMerge: mine.filter((issue) => issue.statusCategory === "review").sort(byPriority),
+    sentBack: mine.filter((issue) => issue.statusCategory === "started").sort(byPriority),
+    /** What a person handed it comes before what it finds itself. */
+    ready: [...handed.sort(byPriority), ...open.sort(byPriority)],
+  };
+}
+
+/**
+ * Which chefs would take an issue nobody is on, for the line on the issue that says so. `moveTo`: it has the
+ * chef's labels but sits in another status than the one the chef takes from.
+ */
+export async function takersOf(
+  ctx: QueryCtx,
+  issue: Doc<"issues">,
+): Promise<{ chefId: Id<"members">; runs: boolean; paused: boolean; moveTo?: Id<"statuses"> }[]> {
+  const { spaceId, statusCategory } = issue;
+  if (!spaceId || issue.run || issue.openDecisions) return [];
+  if (!["backlog", "unstarted", "started"].includes(statusCategory)) return [];
+  if (!(await chefsOn(ctx, issue.workspaceId))) return [];
+  const stations = await ctx.db
+    .query("chefStations")
+    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+    .collect();
+  const takers = await Promise.all(
+    stations.map(async (station) => {
+      const chef = await ctx.db.get("members", station.chefId);
+      if (!chef || !isActiveChef(chef) || chef.chef.does !== "work") return null;
+      const paused = chef.chef.pausedAt !== undefined;
+      const awake: Chef = { ...chef, chef: { ...chef.chef, pausedAt: undefined } };
+      const blocker = blockerFor({ chef: awake, stations: [station], runs: [], held: 0 }, issue);
+      const elsewhere =
+        blocker?.why === "notInStation" &&
+        statusCategory !== "started" &&
+        station.allLabelIds.length + station.anyLabelIds.length > 0 &&
+        matchesLabels(issue, station);
+      if (blocker && !elsewhere) return null;
+      const runs = (await liveToken(ctx, chef._id))?.checkedInAt !== undefined;
+      return {
+        chefId: chef._id,
+        runs,
+        paused,
+        ...(elsewhere ? { moveTo: station.statusId } : {}),
+      };
+    }),
+  );
+  return takers.filter((row) => row !== null);
+}
+
 async function explain(
   ctx: QueryCtx,
   desk: Desk,
@@ -167,7 +275,8 @@ export async function claim(ctx: MutationCtx, chef: Chef, issue: Doc<"issues">) 
   const now = Date.now();
   // Claiming its own approved work is a run too, so a merge that goes wrong shows up like any other.
   const merging = kind === "work" && issue.statusCategory === "review";
-  const built = merging ? await lastWork(ctx, issue._id) : undefined;
+  // Where the work is so far, so whoever takes it (again) carries on with the same branch.
+  const built = await lastBranch(ctx, issue._id);
   const runId = await ctx.db.insert("runs", {
     workspaceId: issue.workspaceId,
     issueId: issue._id,
@@ -195,14 +304,14 @@ export async function claim(ctx: MutationCtx, chef: Chef, issue: Doc<"issues">) 
   return runId;
 }
 
-/** The latest finished work on an issue: where the branch and the preview are. */
-export async function lastWork(ctx: QueryCtx, issueId: Id<"issues">) {
+/** The latest work on an issue that recorded a branch or a preview, finished or not. */
+export async function lastBranch(ctx: QueryCtx, issueId: Id<"issues">) {
   const runs = await ctx.db
     .query("runs")
     .withIndex("by_issue", (q) => q.eq("issueId", issueId))
     .order("desc")
     .take(10);
-  return runs.find((run) => run.kind === "work" && run.state === "finished");
+  return runs.find((run) => run.kind === "work" && (run.branch || run.previewUrl));
 }
 
 /** How to merge, spelled out: an agent left to itself merges into a stale copy and never pushes it. */
@@ -469,30 +578,72 @@ export async function giveVerdict(
 // A person steps in
 // ---------------------------------------------------------------------------------------------
 
-/** A person takes an issue away from a chef: it goes back to where it was, unassigned. */
-export async function takeBack(ctx: MutationCtx, person: Doc<"members">, issue: Doc<"issues">) {
-  if (!issue.run || issue.run.state === "givenBack")
-    return fail("NOT_HELD", `No chef has ${issue.key}.`);
-  const run = await ctx.db.get("runs", issue.run.id);
-  const chef = await ctx.db.get("members", issue.run.chefId);
-  const actor: Actor = { member: person, via: "app" };
-  await withdrawDecisionsOf(ctx, issue, issue.run.chefId);
+/**
+ * A person takes an issue over from the chef that has it, or that gave it back. It becomes theirs and stays
+ * where it is: put back in the column it came from, the same chef would take it straight up again.
+ */
+export async function takeOver(ctx: MutationCtx, person: Doc<"members">, issue: Doc<"issues">) {
+  if (!issue.run) return fail("NOT_HELD", `No chef has ${issue.key}.`);
+  const { chefId, kind } = issue.run;
+  const chef = await ctx.db.get("members", chefId);
+  await withdrawDecisionsOf(ctx, issue, chefId);
   await stopRun(ctx, issue);
-  if (run?.kind === "work") {
-    await restoreStatus(ctx, actor, issue, run);
-    if (issue.assigneeId === run.chefId)
-      await ctx.db.patch("issues", issue._id, {
-        assigneeId: run.previousAssigneeId === run.chefId ? undefined : run.previousAssigneeId,
-      });
-  }
-  await ctx.db.patch("issues", issue._id, { updatedAt: Date.now() });
-  await logActivity(ctx, actor, issue, "released", { from: chef?.displayName ?? "a chef" });
+  await ctx.db.patch("issues", issue._id, {
+    // A review stays the work of whoever made it; only the reviewer is gone.
+    ...(kind === "work" ? { assigneeId: person._id } : {}),
+    updatedAt: Date.now(),
+  });
+  await logActivity(ctx, { member: person, via: "app" }, issue, "released", {
+    from: chef?.displayName ?? "a chef",
+  });
 }
 
-/** A person has seen why it was given back: chefs may take it again. */
+/**
+ * Puts an issue back in line, once a person has seen that a chef gave it back or went quiet on it (or the chef
+ * retires): it's as it was before the claim, with the same status and assignee, and chefs may take it again.
+ */
 export async function requeue(ctx: MutationCtx, person: Doc<"members">, issue: Doc<"issues">) {
-  if (issue.run?.state !== "givenBack") return;
+  const run = issue.run ? await ctx.db.get("runs", issue.run.id) : null;
+  if (!run) return;
+  const actor: Actor = { member: person, via: "app" };
+  await withdrawDecisionsOf(ctx, issue, run.chefId);
   await stopRun(ctx, issue);
-  await ctx.db.patch("issues", issue._id, { updatedAt: Date.now() });
-  await logActivity(ctx, { member: person, via: "app" }, issue, "requeued");
+  // Giving it back already did the rest.
+  const undo = run.kind === "work" && run.state !== "givenBack";
+  if (undo) await restoreStatus(ctx, actor, issue, run);
+  await ctx.db.patch("issues", issue._id, {
+    ...(undo ? { assigneeId: run.previousAssigneeId } : {}),
+    updatedAt: Date.now(),
+  });
+  await logActivity(ctx, actor, issue, "requeued");
+}
+
+/**
+ * Before a chef is retired: what it was doing goes back in line, and the other open issues that are its own go
+ * to its owner, so nothing stays with a chef that isn't there any more.
+ */
+export async function handBackAll(ctx: MutationCtx, person: Doc<"members">, chef: Chef) {
+  for (const state of ["running", "waiting", "answered", "givenBack"] as const) {
+    const runs = await ctx.db
+      .query("runs")
+      .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", state))
+      .collect();
+    for (const run of runs) {
+      const issue = await ctx.db.get("issues", run.issueId);
+      if (issue?.run?.id !== run._id) continue;
+      await requeue(ctx, person, issue);
+    }
+  }
+  for (const category of ["backlog", "unstarted", "started", "review"] as const) {
+    const issues = await ctx.db
+      .query("issues")
+      .withIndex("by_assignee_and_category", (q) =>
+        q.eq("assigneeId", chef._id).eq("statusCategory", category),
+      )
+      .collect();
+    for (const issue of issues)
+      await updateIssue(ctx, { member: person, via: "app" }, issue, {
+        assigneeId: chef.chef.ownerId,
+      });
+  }
 }

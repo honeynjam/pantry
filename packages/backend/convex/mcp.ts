@@ -3,6 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { findToken, requireChef, requireToken } from "./lib/auth";
+import { chefRules } from "./lib/chefRules";
 import { checkOwnLabels, peopleOnly, requireOwnSpace } from "./lib/chefs";
 import { addComment as insertComment } from "./lib/comments";
 import { DEFAULT_STATUSES } from "./lib/defaults";
@@ -49,17 +50,18 @@ import {
   isPerson,
   isStaleRun,
   isTerminal,
+  LIVE_RUN_MS,
   reviewRoundsOf,
   type Chef,
 } from "./lib/rules";
 import {
-  blockerFor,
   chefDesk,
+  chefQueue,
   claim,
   giveBack,
   giveVerdict,
   handOver as finishRun,
-  lastWork,
+  lastBranch,
   mergePlan,
   updateRun as patchRun,
 } from "./lib/runs";
@@ -1039,10 +1041,6 @@ export const reorderStatuses = mutation({
 // ---------------------------------------------------------------------------------------------
 
 const MAX_READY = 10;
-/** Urgent first, no priority last; then the order of the column. */
-const byPriority = (a: Doc<"issues">, b: Doc<"issues">) =>
-  (a.priority || 5) - (b.priority || 5) || a.sortOrder - b.sortOrder;
-
 async function lastReviewNotes(ctx: QueryCtx, issueId: Id<"issues">) {
   const runs = await ctx.db
     .query("runs")
@@ -1052,9 +1050,37 @@ async function lastReviewNotes(ctx: QueryCtx, issueId: Id<"issues">) {
   return runs.find((run) => run.kind === "review" && run.state === "finished")?.summary ?? null;
 }
 
+/** What a person last wrote on an issue: why they sent it back. */
+async function lastPersonComment(ctx: QueryCtx, issueId: Id<"issues">) {
+  const comments = await ctx.db
+    .query("comments")
+    .withIndex("by_issue", (q) => q.eq("issueId", issueId))
+    .order("desc")
+    .take(10);
+  for (const comment of comments) {
+    const author = await ctx.db.get("members", comment.authorId);
+    if (author && isPerson(author)) return comment.body;
+  }
+  return null;
+}
+
+/**
+ * The half of `check_in` that writes: this chef's agent really runs. The app shows it and trusts it (a chef
+ * that never checked in doesn't review or merge anything), so connecting alone doesn't count.
+ */
+export const markCheckIn = mutation({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    await requireChef(ctx, token);
+    const { apiToken } = await requireToken(ctx, token);
+    const now = Date.now();
+    await ctx.db.patch("apiTokens", apiToken._id, { checkedInAt: now, lastUsedAt: now });
+  },
+});
+
 /**
  * `check_in`: the first thing a chef calls each time it wakes. Everything it needs to carry on without
- * remembering anything: its settings, what it has, what came back, and what it could take next.
+ * remembering anything: its rules and settings, what it has, what came back, and what it could take next.
  */
 export const checkIn = query({
   args: { token: v.string() },
@@ -1062,10 +1088,9 @@ export const checkIn = query({
     const chef = await requireChef(ctx, token);
     const workspaceId = chef.workspaceId;
     const now = Date.now();
-    const [desk, names, statuses, labels, spaces] = await Promise.all([
+    const [desk, names, labels, spaces] = await Promise.all([
       chefDesk(ctx, chef),
       namer(ctx, workspaceId),
-      workspaceStatuses(ctx, workspaceId),
       workspaceLabels(ctx, workspaceId),
       ctx.db
         .query("spaces")
@@ -1091,6 +1116,7 @@ export const checkIn = query({
               row._creationTime >= run._creationTime,
           );
           return {
+            id: run._id,
             key: issue.key,
             title: issue.title,
             ...runRow(run, names.member),
@@ -1106,50 +1132,8 @@ export const checkIn = query({
       )
     ).filter((row) => row !== null);
 
-    // Candidates come from the columns the chef takes from, plus what people assigned to it by hand.
     const reviews = chef.chef.does === "review";
-    const columns = await Promise.all(
-      stations.flatMap((station) =>
-        (reviews
-          ? statuses.filter((status) => status.category === "review").map((status) => status._id)
-          : [station.statusId]
-        ).map((statusId) =>
-          ctx.db
-            .query("issues")
-            .withIndex("by_space_and_status", (q) =>
-              q.eq("spaceId", station.spaceId).eq("statusId", statusId),
-            )
-            .collect(),
-        ),
-      ),
-    );
-    const assigned = reviews
-      ? []
-      : (
-          await Promise.all(
-            (["review", "started", "unstarted", "backlog"] as const).map((category) =>
-              ctx.db
-                .query("issues")
-                .withIndex("by_assignee_and_category", (q) =>
-                  q.eq("assigneeId", chef._id).eq("statusCategory", category),
-                )
-                .collect(),
-            ),
-          )
-        ).flat();
-    // Ready means "claimable if there were room": the limit is reported next to it.
-    const roomy = { ...desk, held: 0 };
-    const claimable = (issue: Doc<"issues">) => blockerFor(roomy, issue) === null;
-    const back = assigned.filter((issue) => issue.statusCategory === "started" && claimable(issue));
-    const toMerge = assigned.filter(
-      (issue) => issue.statusCategory === "review" && claimable(issue),
-    );
-    const handed = assigned.filter(
-      (issue) => !["started", "review"].includes(issue.statusCategory) && claimable(issue),
-    );
-    const mine = new Set(assigned.map((issue) => issue._id));
-    const open = columns.flat().filter((issue) => !mine.has(issue._id) && claimable(issue));
-    const ready = [...handed.sort(byPriority), ...open.sort(byPriority)];
+    const { toMerge, sentBack, ready } = await chefQueue(ctx, desk);
     const brief = (issue: Doc<"issues">) => ({
       key: issue.key,
       title: issue.title,
@@ -1172,33 +1156,39 @@ export const checkIn = query({
         free,
       },
       next: nextStep(chef, {
-        working,
+        runs: desk.runs.flatMap((run) => {
+          const row = working.find((item) => item.id === run._id);
+          return row ? [{ ...run, key: row.key }] : [];
+        }),
         merge: toMerge.length,
-        back: back.length,
+        back: sentBack.length,
         ready: ready.length,
         free,
         paused,
+        now,
       }),
+      rules: chefRules(chef.chef.does),
       /** What you have now. `answered` means your question was answered: carry on. */
-      working,
+      working: working.map(({ id: _, ...row }) => row),
       /** Yours, approved, and yours to merge. Claim it first; it comes with the steps. */
       ...(toMerge.length
         ? {
             toMerge: await Promise.all(
-              toMerge.sort(byPriority).map(async (issue) => ({
+              toMerge.map(async (issue) => ({
                 ...brief(issue),
-                branch: (await lastWork(ctx, issue._id))?.branch ?? null,
+                branch: (await lastBranch(ctx, issue._id))?.branch ?? null,
               })),
             ),
           }
         : {}),
       /** Yours, but nobody is on it: sent back by a review or a person. Claim it again first. */
       sentBack: await Promise.all(
-        back.sort(byPriority).map(async (issue) => ({
+        sentBack.map(async (issue) => ({
           ...brief(issue),
+          branch: (await lastBranch(ctx, issue._id))?.branch ?? null,
           ...(issue.review?.state === "changes"
             ? { reviewNotes: await lastReviewNotes(ctx, issue._id) }
-            : {}),
+            : { comment: await lastPersonComment(ctx, issue._id) }),
         })),
       ),
       /** What you could claim, best first. */
@@ -1229,30 +1219,47 @@ export const checkIn = query({
   },
 });
 
+const minutes = (ms: number) => {
+  const count = Math.max(1, Math.round(ms / 60_000));
+  return count < 120 ? `${count} min` : `${Math.round(count / 60)} hours`;
+};
+
 /** One line on what to do now, so an agent that just woke up doesn't have to work it out. */
 function nextStep(
   chef: Chef,
   desk: {
-    working: { key: string; state: string }[];
+    runs: (Doc<"runs"> & { key: string })[];
     merge: number;
     back: number;
     ready: number;
     free: number;
     paused: boolean;
+    now: number;
   },
 ): string {
-  const answered = desk.working.find((row) => row.state === "answered");
+  const finish = chef.chef.does === "review" ? "review_issue" : "hand_over";
+  const answered = desk.runs.find((run) => run.state === "answered");
   if (answered) return `${answered.key}: your question was answered. Carry on with it.`;
-  const running = desk.working.find((row) => row.state === "running");
-  if (running)
-    return `${running.key}: check on the work, then update_run, ${chef.chef.does === "review" ? "review_issue" : "hand_over"} or release_issue.`;
-  if (desk.paused) return "You're paused and have nothing left to finish. Stop here.";
-  if (desk.free === 0) return "You're at your limit. Stop here.";
+
+  // A session that wakes while another one is still at it must not start on the same issue.
+  const running = desk.runs.filter((run) => run.state === "running");
+  const quiet = (run: Doc<"runs">) => desk.now - run.updatedAt;
+  const left = running.find((run) => run.thread || quiet(run) >= LIVE_RUN_MS);
+  if (left?.thread)
+    return `${left.key}: check on the work in its thread, then update_run, ${finish} or release_issue.`;
+  if (left)
+    return `${left.key}: the session that had it stopped, there's been nothing for ${minutes(quiet(left))}. Call update_run, carry on where it left off${left.branch ? ` (branch ${left.branch})` : ""}, then ${finish} or release_issue.`;
+  const busy = running[0]
+    ? `${running[0].key} was updated ${minutes(quiet(running[0]))} ago, so another session of yours is on it. Leave it alone. `
+    : "";
+
+  if (desk.paused) return `${busy}You're paused, so take nothing new. Stop here.`;
+  if (desk.free === 0) return `${busy}You're at your limit. Stop here.`;
   if (desk.merge > 0)
-    return "Your work was approved and is yours to merge. Claim it from toMerge first.";
-  if (desk.back > 0) return "Something came back to you. Claim it from sentBack first.";
-  if (desk.ready > 0) return "Claim the first issue in ready with claim_issue.";
-  return "Nothing to do. Stop here.";
+    return `${busy}Your work was approved and is yours to merge. Claim it from toMerge first.`;
+  if (desk.back > 0) return `${busy}Something came back to you. Claim it from sentBack first.`;
+  if (desk.ready > 0) return `${busy}Claim the first issue in ready with claim_issue.`;
+  return `${busy}Nothing to do. Stop here.`;
 }
 
 /** `claim_issue`: take an issue, or an error that says why not. */
@@ -1272,6 +1279,7 @@ export const claimIssue = mutation({
       doing: run.merging ? ("merge" as const) : chef.chef.does,
       ...(run.kind === "work" ? { merging: (await mergePlan(ctx, chef, issue, run)).steps } : {}),
       ...(run.branch ? { branch: run.branch } : {}),
+      ...(run.previewUrl ? { previewUrl: run.previewUrl } : {}),
       issue: await names.row((await ctx.db.get("issues", issue._id))!),
       ...(station?.brief.trim() ? { brief: station.brief } : {}),
       ...(station?.alwaysAsk ? { alwaysAsk: station.alwaysAsk } : {}),

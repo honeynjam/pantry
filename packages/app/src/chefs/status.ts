@@ -1,6 +1,6 @@
 import type { api } from "@pantry/backend/api";
 import type { Doc } from "@pantry/backend/dataModel";
-import { isStaleRun, type Chef } from "@pantry/backend/rules";
+import { isQuietChef, isStaleRun, type Chef } from "@pantry/backend/rules";
 import type { ChefMood } from "@pantry/ui/lib/pantry-avatars";
 import type { FunctionReturnType } from "convex/server";
 import { timeAgo } from "../lib/format";
@@ -20,7 +20,8 @@ export type ChefStatus = {
 
 export function chefStatus(
   chef: Chef,
-  activity: { connected: boolean; lastUsedAt: number | null; runs: readonly LiveRun[] } | undefined,
+  activity:
+    { connected: boolean; checkedInAt: number | null; runs: readonly LiveRun[] } | undefined,
   now: number,
 ): ChefStatus {
   const runs = activity?.runs ?? [];
@@ -62,14 +63,24 @@ export function chefStatus(
       short: "Paused",
       long: "Paused. It takes nothing new until you resume it.",
     };
-  if (activity && !activity.connected)
-    return { mood: "off", short: "Not connected", long: "Not connected to an agent yet." };
+  const checkedInAt = activity?.checkedInAt ?? null;
+  // A token alone says nothing: only a check-in shows that an agent really runs.
+  if (activity && checkedInAt === null)
+    return {
+      mood: "off",
+      short: activity.connected ? "Not started" : "Not connected",
+      long: "Not started yet: no agent has checked in.",
+    };
+  if (isQuietChef(checkedInAt, now))
+    return {
+      mood: "stuck",
+      short: "Stopped",
+      long: `Last checked in ${timeAgo(checkedInAt!, now)}, so it has probably stopped.`,
+    };
   return {
     mood: "off",
     short: "Off shift",
-    long: activity?.lastUsedAt
-      ? `Off shift. Last checked in ${timeAgo(activity.lastUsedAt, now)}.`
-      : "Off shift. It hasn't checked in yet.",
+    long: checkedInAt ? `Off shift. Last checked in ${timeAgo(checkedInAt, now)}.` : "Off shift.",
   };
 }
 
