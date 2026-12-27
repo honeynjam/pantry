@@ -61,7 +61,8 @@ import { personOf } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
-import { lastListLocation } from "../shell/locations";
+import { backFromIssue, projectFromIssue } from "../shell/locations";
+import { projectColor } from "../shell/space-color";
 import { useAutoHeight } from "../lib/auto-height";
 import { copyText } from "../lib/clipboard";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
@@ -93,7 +94,8 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
   const spaceKey = issueKey.split("-")[0]?.toUpperCase() ?? "";
   const space = data.spaces.find((row) => row.key === spaceKey);
   // The same subscription as the page's, so it costs nothing extra.
-  const title = useQuery(api.issues.get, { key: issueKey })?.issue.title;
+  const issue = useQuery(api.issues.get, { key: issueKey })?.issue;
+  const project = data.projects.find((row) => row._id === issue?.projectId);
   return (
     <>
       {space && (
@@ -103,15 +105,32 @@ function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string 
             className="text-text-secondary hover:text-foreground flex min-w-0 items-center gap-2 rounded-xs text-sm transition-colors duration-(--duration-instant)"
           >
             <SpaceIcon space={space} size="xs" />
-            <span className="truncate">{space.name}</span>
+            {/* On a phone the project needs the room: the space is its icon. */}
+            <span className={cn("truncate", project && "max-sm:sr-only")}>{space.name}</span>
           </Link>
           <ChevronRightIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
         </>
       )}
-      <h1 className="flex text-sm tracking-normal">
+      {space && project && (
+        <>
+          <Link
+            href={projectFromIssue(space.key, project)}
+            className="text-text-secondary hover:text-foreground flex min-w-0 items-center gap-2 rounded-xs text-sm transition-colors duration-(--duration-instant)"
+          >
+            <span
+              className="size-2 shrink-0 rounded-[2px]"
+              style={{ background: projectColor(project) }}
+              aria-hidden
+            />
+            <span className="truncate">{project.name}</span>
+          </Link>
+          <ChevronRightIcon className="text-muted-foreground size-3.5 shrink-0" aria-hidden />
+        </>
+      )}
+      <h1 className="flex shrink-0 text-sm tracking-normal">
         <IssueKey value={issueKey.toUpperCase()} className="text-foreground text-sm" />
         {/* The title itself is a field in the page: headings say it too. */}
-        {title && <span className="sr-only">: {title}</span>}
+        {issue && <span className="sr-only">: {issue.title}</span>}
       </h1>
     </>
   );
@@ -125,9 +144,13 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
   const { navigate } = useNavigation();
   // Registered before the issue loads, so Esc works at once.
   useShortcutScope("issue");
-  // Back to the list or board it was opened from (filters included), else the space's list.
   useShortcut("escape", "issue", () =>
-    navigate(lastListLocation() ?? routes.space(issueKey.split("-")[0]?.toUpperCase() ?? "")),
+    navigate(
+      backFromIssue(
+        issueKey.split("-")[0]?.toUpperCase() ?? "",
+        lookups.project(result?.issue.projectId),
+      ),
+    ),
   );
   if (result === undefined || (result !== null && !editorReady)) return null;
   if (result === null) {
@@ -689,7 +712,7 @@ function IssueMenu({
           try {
             await remove({ issueId: issue._id });
             toast(`Deleted ${issue.key}`);
-            navigate(routes.space(spaceKey));
+            navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)));
           } catch (err) {
             toast.error(describeError(err, "Couldn't delete the issue."));
           }

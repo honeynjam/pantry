@@ -31,6 +31,10 @@ export type Filters = {
 /** "In Review" → "in-review". */
 export const slug = (name: string) => name.trim().toLowerCase().replace(/\s+/g, "-");
 
+/** The query string that filters a space's list or board to one project. */
+export const projectSearch = (project: { name: string }) =>
+  `?project=${encodeURIComponent(slug(project.name))}`;
+
 export type FilterFacet = Exclude<keyof Filters, "q">;
 
 export const EMPTY_FILTERS: Filters = {

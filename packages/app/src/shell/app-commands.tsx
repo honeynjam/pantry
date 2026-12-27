@@ -21,7 +21,7 @@ import { parseFilters, slug } from "../issues/filters";
 import { routes, useNavigation } from "../navigation";
 import { useShortcut, useShortcutListener } from "../use-shortcuts";
 import type { WorkspaceData } from "./app-shell";
-import { lastSpace, spaceKeyFromPath, rememberSpace } from "./locations";
+import { lastSpace, rememberList, rememberSpace, spaceKeyFromPath } from "./locations";
 import { ShortcutHelp } from "./shortcut-help";
 import { modeOf, vocabulary, type Kind } from "../lib/vocabulary";
 
@@ -96,6 +96,7 @@ export function AppCommandsProvider({
 
   const keyOnScreen = spaceKeyFromPath(pathname);
   useEffect(() => rememberSpace(keyOnScreen), [keyOnScreen]);
+  useEffect(() => rememberList(pathname, search), [pathname, search]);
   const currentSpace =
     data.spaces.find((space) => space.key === keyOnScreen) ??
     data.spaces.find((space) => space.key === lastSpace()) ??
