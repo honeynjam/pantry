@@ -27,6 +27,10 @@ Split work with sub-issues. They go one level deep, and always stay in their par
 
 Lists filter by status, assignee, priority and label. Filters live in the URL, so you can bookmark or share them.
 
+An issue's header shows its space and project: click either one to go there. `Esc` takes you back to the list or board
+you opened the issue from, with its filters. If you opened it some other way, like a link, `Esc` goes to its project,
+or to its space when it has no project.
+
 ### The board
 
 Columns are a quiet header (status, name and count) over the cards; point at a header for **+** (new issue in

@@ -43,7 +43,7 @@ import {
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../components/confirm-dialog";
-import { slug } from "../issues/filters";
+import { projectSearch } from "../issues/filters";
 import { absoluteUrl, copyText, openInNewTab } from "../lib/clipboard";
 import { kindOf, KIND_LABEL } from "../lib/vocabulary";
 import { routes, useNavigation } from "../navigation";
@@ -197,7 +197,7 @@ function ProjectItems({
   const commands = useAppCommands();
   const update = useMutation(api.projects.update);
   if (!space) return null;
-  const filter = `?project=${encodeURIComponent(slug(project.name))}`;
+  const filter = projectSearch(project);
   const recolor = async (color: string) => {
     try {
       await update({ projectId: project._id, color });

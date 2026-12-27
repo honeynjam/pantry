@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- **Going back from an issue returns to its project.** An issue's header now shows its project next to the space, and
+  clicking it opens that project, with the view and filters you came from. `Esc` goes there too when you opened the
+  issue from a link, Home or a search in another space; it used to go to the space, or to the last list you had open.
+  Deleting an issue leaves you in the same place.
+
 ## [0.1.41] - 2026-12-27
 
 ### Added

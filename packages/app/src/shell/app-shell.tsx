@@ -53,7 +53,7 @@ import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
 import { preloadMarkdownEditor, whenIdle } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
-import { parseFilters, slug } from "../issues/filters";
+import { parseFilters, projectSearch, slug } from "../issues/filters";
 import { useStable } from "../lib/stable";
 import { activeChefs, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
@@ -131,9 +131,7 @@ function SpaceNavItem({ space, projects }: { space: Doc<"spaces">; projects: Pro
                 key={project._id}
                 data-project-id={project._id}
                 render={
-                  <Link
-                    href={`${pathname === board ? board : list}?project=${encodeURIComponent(value)}`}
-                  />
+                  <Link href={(pathname === board ? board : list) + projectSearch(project)} />
                 }
                 icon={
                   <span

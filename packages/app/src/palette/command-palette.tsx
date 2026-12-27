@@ -50,7 +50,7 @@ import { routes, useNavigation, type SettingsSection } from "../navigation";
 import { useAuthClient } from "../providers";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
-import { slug } from "../issues/filters";
+import { projectSearch } from "../issues/filters";
 import { shortcut } from "../shortcuts";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import {
@@ -210,8 +210,7 @@ function PaletteBody({
             icon: (
               <span className="size-2 rounded-[2px]" style={{ background: projectColor(row) }} />
             ),
-            run: () =>
-              navigate(`${routes.space(parent.key)}?project=${encodeURIComponent(slug(row.name))}`),
+            run: () => navigate(routes.space(parent.key) + projectSearch(row)),
           },
         ];
       }),
