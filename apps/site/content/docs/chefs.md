@@ -1,5 +1,5 @@
 A chef is an agent with its own name, job and limits. It picks up issues you mark ready, asks when something is yours
-to decide, and hands the work back for review. You approve and merge.
+to decide, and hands the work back for review. You approve and merge, or let it merge for you.
 
 Chefs are optional, and off until the workspace's owner turns them on. You don't need them to use agents: any agent can
 [work as you](/docs/agents). Chefs are for agents that run by themselves, on a schedule.
@@ -40,6 +40,7 @@ On the chef's page, under **Works in**, each space has:
 - **With all of** and **And any of**: the labels an issue needs. "Ready for chefs" is there from the start. Without
   any label, the chef takes everything in that status.
 - **Always ask**: what it must never decide by itself, like pricing or copy.
+- **Merging**: who merges its finished work. See [Who merges](#who-merges).
 - **Brief**: how it should work here. It reads this with the space's [context doc](/docs/context-docs).
 
 **At once** is how many issues it works on at the same time. Issues waiting for your answer or for a review don't
@@ -47,6 +48,26 @@ count. These limits are checked by Pantry when a chef claims an issue, so a conf
 another chef has, or change its own settings.
 
 You can also assign an issue to a chef by hand. It takes that one first, whatever its labels.
+
+## Who merges
+
+An agent on your computer can do whatever your Git login can, so decide this per space. On the chef's page, under
+**Works in**, set **Merging** to one of these:
+
+| Merging | What happens when the work is done |
+| --- | --- |
+| **A person merges** | It pushes a branch, with a preview if your host makes one, and hands it over. You merge it and move the issue to Done. This is the default. |
+| **Merges once approved** | The same, but you click **Approve and merge**. The next time it wakes, it merges the branch and moves the issue to Done. |
+| **Merges when it's sure** | It decides per issue. If it's sure and the checks pass, it merges and moves the issue to Done. If it has any doubt, it pushes a branch and hands it over to you. |
+
+If the space has a reviewer, the reviewer always looks first, also when the chef may merge when it's sure. If the
+merge doesn't go cleanly or something has to change, the issue comes back for another look. While a chef is paused,
+merging is up to you. Changing this setting never merges work you approved before.
+
+If a push to your main branch deploys your site, a chef that merges also deploys it.
+
+Pantry can't see or lock your repo. This setting decides what the agent is told and what Pantry lets it mark as Done,
+not what Git allows. To be sure, protect your main branch on GitHub, or give the agent a login that can't push to it.
 
 ## Needs you
 
@@ -58,8 +79,8 @@ You can also assign an issue to a chef by hand. It takes that one first, whateve
 - **To review.** Finished work, with its preview link when there is one. **Approve** it, or **send it back** with a
   comment and the same chef picks it up again.
 
-Approving records your OK. It doesn't merge, deploy or change the status: do that yourself, then move the issue to
-Done.
+Approving records your OK. By default it doesn't merge, deploy or change the status: do that yourself, then move the
+issue to Done. Where the chef may merge, the button says **Approve and merge**.
 
 Everyone has their own list. Questions and work go to the issue's assignee, or to the person the chef belongs to.
 
@@ -78,10 +99,10 @@ reviewer is paused, finished work comes straight to you.
 ## What a chef can't do
 
 Change issues in spaces it doesn't work in, delete issues, change spaces, statuses or context docs, answer questions,
-mark its own work as ready, or move anything to Done. It can read every issue in the workspace, like a member.
+mark its own work as ready, or move anything to Done, except work you let it merge. It can read every issue in the workspace, like a member.
 
-Pantry can't see your code, so it can't stop an agent from pushing or merging. The instructions tell it not to. To be
-sure, protect your main branch, or give the agent credentials that can't push to it.
+Pantry can't see your code, so it can't stop an agent from pushing or merging. Unless you [allow it](#who-merges), the
+instructions tell it not to.
 
 ## Pause, disconnect, retire
 

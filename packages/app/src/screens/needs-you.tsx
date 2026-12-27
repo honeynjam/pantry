@@ -231,7 +231,11 @@ function ReviewRow({
           value={issue.statusId}
           onChange={(statusId) => void actions.move(issue._id, statusId)}
         />
-        <ReviewActions issue={issue} chefName={assignee?.chef ? assignee.displayName : undefined} />
+        <ReviewActions
+          issue={issue}
+          chefName={assignee?.chef ? assignee.displayName : undefined}
+          chefMerges={item.chefMerges}
+        />
       </div>
     </li>
   );

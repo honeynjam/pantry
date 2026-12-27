@@ -640,6 +640,229 @@ describe("agent review", () => {
   });
 });
 
+describe("merging", () => {
+  type Rule = "person" | "approved" | "chef";
+  async function kitchen(merging?: Rule, { reviewer = false } = {}) {
+    const s = await setUp();
+    const toast = await hire(s, "Toast");
+    const egg = reviewer ? await hire(s, "Egg", "review") : null;
+    const allow = (rule: Rule) =>
+      s.as.mutation(api.chefs.setStation, {
+        chefId: toast.chefId,
+        spaceId: s.spaceId,
+        merging: rule,
+      });
+    if (merging) await allow(merging);
+    const { key } = await mcpIssue(s, "Build it");
+    const issueId = (await issueRow(s.t, key))!._id;
+    const finish = (merged?: boolean) =>
+      s.t.mutation(api.mcp.handOver, {
+        token: toast.token,
+        key,
+        summary: "Done. Try it.",
+        branch: "pan-1-build-it",
+        ...(merged !== undefined ? { merged } : {}),
+      });
+    const review = async (verdict: "approved" | "changes") => {
+      await claim(s, egg!.token, key);
+      return s.t.mutation(api.mcp.reviewIssue, { token: egg!.token, key, verdict, notes: "Read." });
+    };
+    const approve = (merge = true) => s.as.mutation(api.inbox.approve, { issueId, merge });
+    return { s, toast, key, issueId, allow, finish, review, approve };
+  }
+
+  it("is a person's job unless they say otherwise", async () => {
+    const { s, toast, key, finish, approve } = await kitchen();
+    expect(await claim(s, toast.token, key)).toMatchObject({
+      doing: "work",
+      merging: expect.stringMatching(/^Don't merge this\./),
+    });
+    expect(await messageOf(finish(true))).toMatch(/isn't yours to do/);
+    // Refused as a whole: it still has the issue and can hand it over properly.
+    expect(await finish()).toMatchObject({ status: "In Review" });
+    expect((await inbox(s)).reviews).toMatchObject([{ chefMerges: false }]);
+    await approve();
+    const desk = await checkIn(s, toast.token);
+    expect(desk).not.toHaveProperty("toMerge");
+    expect(desk.next).toMatch(/Nothing to do/);
+    expect(await messageOf(claim(s, toast.token, key))).toMatch(/is in review/);
+  });
+
+  it("comes back to the chef once a person approved it, and ends in Done", async () => {
+    const { s, toast, key, finish, approve } = await kitchen("approved");
+    expect((await claim(s, toast.token, key)).merging).toMatch(/^Don't merge this yet/);
+    expect(await messageOf(finish(true))).toMatch(/isn't yours to do/);
+    await finish();
+    // Not before the OK.
+    expect(await messageOf(claim(s, toast.token, key))).toMatch(/is in review/);
+    expect((await inbox(s)).reviews).toMatchObject([{ chefMerges: true }]);
+    await approve();
+    const desk = await checkIn(s, toast.token);
+    expect(desk.toMerge).toMatchObject([{ key, branch: "pan-1-build-it" }]);
+    expect(desk.next).toMatch(/toMerge/);
+    expect(await claim(s, toast.token, key)).toMatchObject({
+      doing: "merge",
+      branch: "pan-1-build-it",
+      merging: expect.stringMatching(
+        /yours to merge: get the latest main branch.*push the main branch/,
+      ),
+    });
+    // The next session sees the same steps without having claimed it itself.
+    expect((await checkIn(s, toast.token)).working[0]!.merging).toMatch(/^This was approved/);
+    expect(await finish(true)).toMatchObject({ status: "Done" });
+    const issue = await s.t.query(api.mcp.getIssue, { token: s.token, key });
+    expect(issue.runs!.at(-1)).toMatchObject({ chef: "Toast", state: "finished", merged: true });
+  });
+
+  it("asks for another look when the merge needed changes", async () => {
+    const { s, toast, key, finish, approve } = await kitchen("approved");
+    await claim(s, toast.token, key);
+    await finish();
+    await approve();
+    await claim(s, toast.token, key);
+    await finish(false);
+    expect(await issueRow(s.t, key)).toMatchObject({ statusCategory: "review" });
+    // The first OK was for something else, so it doesn't count any more.
+    expect((await inbox(s)).reviews).toHaveLength(1);
+    expect(await checkIn(s, toast.token)).not.toHaveProperty("toMerge");
+  });
+
+  it("goes back to review when the chef can't merge it", async () => {
+    const { s, toast, key, finish, approve } = await kitchen("approved");
+    await claim(s, toast.token, key);
+    await finish();
+    await approve();
+    await claim(s, toast.token, key);
+    await s.t.mutation(api.mcp.releaseIssue, { token: toast.token, key, reason: "Conflicts." });
+    expect(await issueRow(s.t, key)).toMatchObject({
+      statusCategory: "review",
+      run: { state: "givenBack" },
+    });
+    expect((await inbox(s)).runs).toMatchObject([{ state: "givenBack", reason: "Conflicts." }]);
+  });
+
+  it("can be the chef's own call: merged, or left on a branch for a person", async () => {
+    const sure = await kitchen("chef");
+    expect((await claim(sure.s, sure.toast.token, sure.key)).merging).toMatch(/is your call/);
+    expect(await sure.finish(true)).toMatchObject({ status: "Done" });
+    expect((await inbox(sure.s)).reviews).toEqual([]);
+
+    const unsure = await kitchen("chef");
+    await claim(unsure.s, unsure.toast.token, unsure.key);
+    expect(await unsure.finish()).toMatchObject({ status: "In Review" });
+    expect((await inbox(unsure.s)).reviews).toMatchObject([{ chefMerges: true }]);
+  });
+
+  it("waits for the reviewer first, even when it's the chef's own call", async () => {
+    const { s, toast, key, finish, review } = await kitchen("chef", { reviewer: true });
+    expect((await claim(s, toast.token, key)).merging).toMatch(/a reviewer looks at it first/);
+    expect(await messageOf(finish(true))).toMatch(/isn't yours to do/);
+    await finish();
+    expect(await review("approved")).toMatchObject({ goesTo: "chef" });
+    // Nothing for a person to do: Toast merges it.
+    expect((await inbox(s)).reviews).toEqual([]);
+    expect((await checkIn(s, toast.token)).toMerge).toMatchObject([{ key }]);
+    await claim(s, toast.token, key);
+    expect(await finish(true)).toMatchObject({ status: "Done" });
+  });
+
+  it("is a person's call when the reviewer still isn't happy after the last round", async () => {
+    const { s, toast, key, finish, review } = await kitchen("chef", { reviewer: true });
+    for (let round = 1; round <= 2; round++) {
+      await claim(s, toast.token, key);
+      await finish();
+      await review("changes");
+    }
+    expect((await inbox(s)).reviews).toHaveLength(1);
+    expect(await checkIn(s, toast.token)).not.toHaveProperty("toMerge");
+  });
+
+  it("falls to a person when the setting is taken away, or the chef is paused", async () => {
+    const { s, toast, key, issueId, allow, finish, review } = await kitchen("chef", {
+      reviewer: true,
+    });
+    await claim(s, toast.token, key);
+    await finish();
+    await review("approved");
+    expect((await inbox(s)).reviews).toEqual([]);
+    await s.as.mutation(api.chefs.update, { chefId: toast.chefId, paused: true });
+    expect((await inbox(s)).reviews).toMatchObject([{ chefMerges: false }]);
+    expect((await s.as.query(api.issues.get, { key }))!.merging).toBe("person");
+    expect(await messageOf(claim(s, toast.token, key))).toMatch(/paused/);
+    await s.as.mutation(api.chefs.update, { chefId: toast.chefId, paused: false });
+    await allow("person");
+    expect((await inbox(s)).reviews).toMatchObject([{ issue: { _id: issueId } }]);
+    expect(await messageOf(claim(s, toast.token, key))).toMatch(/is in review/);
+  });
+
+  it("never turns an older OK into a merge when the setting changes", async () => {
+    const plain = await kitchen("person");
+    await claim(plain.s, plain.toast.token, plain.key);
+    await plain.finish();
+    // Even asked to: the setting doesn't allow it at this point.
+    await plain.approve(true);
+    for (const rule of ["approved", "chef"] as const) {
+      await plain.allow(rule);
+      expect(await checkIn(plain.s, plain.toast.token)).not.toHaveProperty("toMerge");
+      expect(await messageOf(claim(plain.s, plain.toast.token, plain.key))).toMatch(/is in review/);
+    }
+
+    const reviewed = await kitchen("person", { reviewer: true });
+    await claim(reviewed.s, reviewed.toast.token, reviewed.key);
+    await reviewed.finish();
+    expect(await reviewed.review("approved")).toMatchObject({ goesTo: "person" });
+    await reviewed.allow("chef");
+    // Still waiting for a person, who can now let Toast merge it.
+    expect((await inbox(reviewed.s)).reviews).toMatchObject([{ chefMerges: true }]);
+    expect(await checkIn(reviewed.s, reviewed.toast.token)).not.toHaveProperty("toMerge");
+    await reviewed.approve();
+    expect((await checkIn(reviewed.s, reviewed.toast.token)).toMerge).toHaveLength(1);
+  });
+
+  it("takes an OK that didn't mention merging as just an OK", async () => {
+    const { s, toast, key, finish, approve } = await kitchen("approved");
+    await claim(s, toast.token, key);
+    await finish();
+    await approve(false);
+    expect(await checkIn(s, toast.token)).not.toHaveProperty("toMerge");
+  });
+
+  it("only merges its own work", async () => {
+    const { s, key, finish, approve, toast } = await kitchen("approved");
+    const jam = await hire(s, "Jam");
+    await s.as.mutation(api.chefs.setStation, {
+      chefId: jam.chefId,
+      spaceId: s.spaceId,
+      merging: "chef",
+    });
+    await claim(s, toast.token, key);
+    await finish();
+    await approve();
+    expect(await messageOf(claim(s, jam.token, key))).toMatch(/is in review/);
+  });
+
+  it("is set by people who manage the chef, and never for a reviewer", async () => {
+    const { s, toast } = await kitchen();
+    const set = (as: typeof s.as, chefId: Id<"members">) =>
+      as.mutation(api.chefs.setStation, { chefId, spaceId: s.spaceId, merging: "chef" });
+    expect(await messageOf(set(s.t.withIdentity(partner) as typeof s.as, toast.chefId))).toMatch(
+      /Only Toast's owner/,
+    );
+    const egg = await hire(s, "Egg", "review");
+    expect(await messageOf(set(s.as, egg.chefId))).toMatch(/only reviews/);
+    // Changing something else on the station keeps it.
+    await set(s.as, toast.chefId);
+    await s.as.mutation(api.chefs.setStation, {
+      chefId: toast.chefId,
+      spaceId: s.spaceId,
+      brief: "Small steps.",
+    });
+    expect((await s.as.query(api.chefs.get, { chefId: toast.chefId }))!.stations).toMatchObject([
+      { merging: "chef", brief: "Small steps." },
+    ]);
+  });
+});
+
 describe("needs you, with chefs off", () => {
   it("gives each issue in review to one person", async () => {
     const s = await setUpWorkspace();

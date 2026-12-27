@@ -59,6 +59,8 @@ import {
   giveBack,
   giveVerdict,
   handOver as finishRun,
+  lastWork,
+  mergePlan,
   updateRun as patchRun,
 } from "./lib/runs";
 import { searchIssues as findIssues } from "./lib/search";
@@ -286,6 +288,7 @@ const runRow = (run: Doc<"runs">, member: (id: Id<"members"> | undefined) => str
   ...(run.links?.length ? { links: run.links } : {}),
   ...(run.note ? { note: run.note } : {}),
   ...(run.verdict ? { verdict: run.verdict, round: run.round } : {}),
+  ...(run.merged ? { merged: true } : {}),
   ...(run.summary ? { summary: run.summary } : {}),
 });
 
@@ -440,7 +443,8 @@ export const listIssues = query({
 
 /**
  * What a chef's token may not do to an issue directly, because it would go around its station and
- * limit: take one by assigning it (that's `claim_issue`), or move it past Todo (that's `hand_over`).
+ * limit: take one by assigning it (that's `claim_issue`), or move it past Todo (that's `hand_over`, also
+ * for Done when the chef may merge).
  */
 function checkChefWrite(
   me: Doc<"members">,
@@ -459,7 +463,7 @@ function checkChefWrite(
   if (category && category !== "backlog" && category !== "unstarted") {
     fail(
       "CHEFS_CANT",
-      `Chefs don't move issues to ${change.status!.name} themselves. claim_issue starts work, hand_over sends it to review, and a person closes it.`,
+      `Chefs don't move issues to ${change.status!.name} themselves. claim_issue starts work and hand_over finishes it. Anything else is for a person.`,
     );
   }
 }
@@ -1091,6 +1095,9 @@ export const checkIn = query({
             title: issue.title,
             ...runRow(run, names.member),
             stalled: isStaleRun(run, now),
+            ...(run.kind === "work"
+              ? { merging: (await mergePlan(ctx, chef, issue, run)).steps }
+              : {}),
             ...(decisions.length
               ? { decisions: decisions.map((row) => decisionRow(row, names.member)) }
               : {}),
@@ -1120,7 +1127,7 @@ export const checkIn = query({
       ? []
       : (
           await Promise.all(
-            (["started", "unstarted", "backlog"] as const).map((category) =>
+            (["review", "started", "unstarted", "backlog"] as const).map((category) =>
               ctx.db
                 .query("issues")
                 .withIndex("by_assignee_and_category", (q) =>
@@ -1134,8 +1141,11 @@ export const checkIn = query({
     const roomy = { ...desk, held: 0 };
     const claimable = (issue: Doc<"issues">) => blockerFor(roomy, issue) === null;
     const back = assigned.filter((issue) => issue.statusCategory === "started" && claimable(issue));
+    const toMerge = assigned.filter(
+      (issue) => issue.statusCategory === "review" && claimable(issue),
+    );
     const handed = assigned.filter(
-      (issue) => issue.statusCategory !== "started" && claimable(issue),
+      (issue) => !["started", "review"].includes(issue.statusCategory) && claimable(issue),
     );
     const mine = new Set(assigned.map((issue) => issue._id));
     const open = columns.flat().filter((issue) => !mine.has(issue._id) && claimable(issue));
@@ -1161,9 +1171,27 @@ export const checkIn = query({
         limit: chef.chef.limit,
         free,
       },
-      next: nextStep(chef, { working, back: back.length, ready: ready.length, free, paused }),
+      next: nextStep(chef, {
+        working,
+        merge: toMerge.length,
+        back: back.length,
+        ready: ready.length,
+        free,
+        paused,
+      }),
       /** What you have now. `answered` means your question was answered: carry on. */
       working,
+      /** Yours, approved, and yours to merge. Claim it first; it comes with the steps. */
+      ...(toMerge.length
+        ? {
+            toMerge: await Promise.all(
+              toMerge.sort(byPriority).map(async (issue) => ({
+                ...brief(issue),
+                branch: (await lastWork(ctx, issue._id))?.branch ?? null,
+              })),
+            ),
+          }
+        : {}),
       /** Yours, but nobody is on it: sent back by a review or a person. Claim it again first. */
       sentBack: await Promise.all(
         back.sort(byPriority).map(async (issue) => ({
@@ -1206,6 +1234,7 @@ function nextStep(
   chef: Chef,
   desk: {
     working: { key: string; state: string }[];
+    merge: number;
     back: number;
     ready: number;
     free: number;
@@ -1219,6 +1248,8 @@ function nextStep(
     return `${running.key}: check on the work, then update_run, ${chef.chef.does === "review" ? "review_issue" : "hand_over"} or release_issue.`;
   if (desk.paused) return "You're paused and have nothing left to finish. Stop here.";
   if (desk.free === 0) return "You're at your limit. Stop here.";
+  if (desk.merge > 0)
+    return "Your work was approved and is yours to merge. Claim it from toMerge first.";
   if (desk.back > 0) return "Something came back to you. Claim it from sentBack first.";
   if (desk.ready > 0) return "Claim the first issue in ready with claim_issue.";
   return "Nothing to do. Stop here.";
@@ -1230,14 +1261,17 @@ export const claimIssue = mutation({
   handler: async (ctx, { token, key }) => {
     const chef = await requireChef(ctx, token);
     const issue = await issueByKey(ctx, chef.workspaceId, key);
-    await claim(ctx, chef, issue);
+    const runId = await claim(ctx, chef, issue);
+    const run = (await ctx.db.get("runs", runId))!;
     const station = (await chefDesk(ctx, chef)).stations.find(
       (row) => row.spaceId === issue.spaceId,
     );
     const names = await namer(ctx, chef.workspaceId);
     return {
       claimed: issue.key,
-      doing: chef.chef.does,
+      doing: run.merging ? ("merge" as const) : chef.chef.does,
+      ...(run.kind === "work" ? { merging: (await mergePlan(ctx, chef, issue, run)).steps } : {}),
+      ...(run.branch ? { branch: run.branch } : {}),
       issue: await names.row((await ctx.db.get("issues", issue._id))!),
       ...(station?.brief.trim() ? { brief: station.brief } : {}),
       ...(station?.alwaysAsk ? { alwaysAsk: station.alwaysAsk } : {}),
@@ -1265,9 +1299,15 @@ export const updateRun = mutation({
   },
 });
 
-/** `hand_over`: the work is done; the issue moves to In Review. */
+/** `hand_over`: the work is done; the issue moves to In Review, or to Done when the chef merged it. */
 export const handOver = mutation({
-  args: { token: v.string(), key: v.string(), summary: v.string(), ...runDetails },
+  args: {
+    token: v.string(),
+    key: v.string(),
+    summary: v.string(),
+    merged: v.optional(v.boolean()),
+    ...runDetails,
+  },
   handler: async (ctx, { token, key, summary, ...details }) => {
     const chef = await requireChef(ctx, token);
     const issue = await issueByKey(ctx, chef.workspaceId, key);

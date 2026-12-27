@@ -2,7 +2,13 @@
 
 import { api } from "@pantry/backend/api";
 import type { Doc } from "@pantry/backend/dataModel";
-import { isStaleRun, needsPersonReview, reviewRoundsOf } from "@pantry/backend/rules";
+import {
+  isStaleRun,
+  needsPersonReview,
+  readyToMerge,
+  reviewRoundsOf,
+  type MergeRule,
+} from "@pantry/backend/rules";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import type { ChefMood } from "@pantry/ui/lib/pantry-avatars";
@@ -94,13 +100,13 @@ export function IssueChefStatus({
   lookups: Lookups;
   actions: IssueActions;
 }) {
-  const { issue, space, decisions, runs, hasReviewer } = result;
+  const { issue, space, decisions, runs, hasReviewer, merging } = result;
   const open = decisions.filter((decision) => decision.state === "open");
   const run = issue.run ? runs.find((row) => row._id === issue.run!.id) : undefined;
   const strip = run ? (
     <RunStrip issue={issue} run={run} lookups={lookups} />
   ) : issue.statusCategory === "review" && (issue.review || runs.length > 0) ? (
-    reviewStrip({ issue, space, runs, hasReviewer, lookups, actions })
+    reviewStrip({ issue, space, runs, hasReviewer, merging, lookups, actions })
   ) : null;
   if (open.length === 0 && !strip) return null;
   return (
@@ -159,7 +165,8 @@ function RunStrip({
     );
   }
   const quiet = isStaleRun(run, now);
-  const doing = run.kind === "review" ? "reviewing this" : "working on this";
+  const doing =
+    run.kind === "review" ? "reviewing this" : run.merging ? "merging this" : "working on this";
   return (
     <Strip
       member={chef}
@@ -198,6 +205,7 @@ function reviewStrip({
   space,
   runs,
   hasReviewer,
+  merging,
   lookups,
   actions,
 }: {
@@ -205,6 +213,7 @@ function reviewStrip({
   space: Doc<"spaces"> | null;
   runs: Doc<"runs">[];
   hasReviewer: boolean;
+  merging: MergeRule;
   lookups: Lookups;
   actions: IssueActions;
 }) {
@@ -216,6 +225,24 @@ function reviewStrip({
   const by = lookups.member(issue.review?.byId);
   const byName = by?.displayName ?? "Someone";
 
+  if (readyToMerge(issue, merging)) {
+    const merger = lookups.member(issue.assigneeId)?.displayName ?? "Its chef";
+    return (
+      <Strip
+        member={by}
+        mood="done"
+        title={`${byName} approved this`}
+        detail={
+          <>
+            <span>{merger} merges it the next time it wakes.</span>
+            {links}
+          </>
+        }
+      >
+        <ReviewActions issue={issue} chefName={merger} approved />
+      </Strip>
+    );
+  }
   if (issue.review?.state === "accepted") {
     const done = lookups.data.statuses.find((status) => status.category === "done");
     return (
@@ -242,7 +269,7 @@ function reviewStrip({
     );
   }
   const rounds = reviewRoundsOf(space);
-  if (!needsPersonReview(issue, { hasReviewer, rounds })) {
+  if (!needsPersonReview(issue, { hasReviewer, rounds, merging })) {
     return (
       <Strip
         member={worker}
@@ -277,6 +304,7 @@ function reviewStrip({
         chefName={
           issue.assigneeId === work?.chefId ? lookups.member(work?.chefId)?.displayName : undefined
         }
+        chefMerges={merging !== "person"}
       />
     </Strip>
   );

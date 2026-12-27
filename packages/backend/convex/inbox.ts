@@ -3,12 +3,12 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { reviewStations } from "./lib/chefs";
+import { reviewDesk } from "./lib/chefs";
 import { addComment } from "./lib/comments";
 import { fail } from "./lib/errors";
 import { changeStatus, firstStatus, getIssue } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
-import { isChef, matchesLabels, needsPersonReview, personFor, reviewRoundsOf } from "./lib/rules";
+import { isChef, needsPersonReview, personFor, reviewRoundsOf } from "./lib/rules";
 import { requeue, takeBack } from "./lib/runs";
 
 /**
@@ -85,20 +85,23 @@ export const list = query({
             )
           ).flat();
           if (issues.length === 0) return [];
-          const reviewers = await reviewStations(ctx, space._id);
+          const desk = await reviewDesk(ctx, space._id);
           const rounds = reviewRoundsOf(space);
-          return issues.filter(
-            (issue) =>
-              needsPersonReview(issue, {
-                hasReviewer: reviewers.some((station) => matchesLabels(issue, station)),
-                rounds,
-              }) && personFor(issue, (id) => memberById.get(id)) === me._id,
-          );
+          return issues.flatMap((issue) => {
+            const merging = desk.merging(issue);
+            return needsPersonReview(issue, {
+              hasReviewer: desk.hasReviewer(issue),
+              rounds,
+              merging,
+            }) && personFor(issue, (id) => memberById.get(id)) === me._id
+              ? [{ issue, merging }]
+              : [];
+          });
         }),
       )
     ).flat();
     const reviewItems = await Promise.all(
-      reviews.map(async (issue) => {
+      reviews.map(async ({ issue, merging }) => {
         const runs = await ctx.db
           .query("runs")
           .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
@@ -108,6 +111,8 @@ export const list = query({
         const check = runs.find((run) => run.kind === "review" && run.state === "finished");
         return {
           issue: summaryRow(issue),
+          /** Its chef merges it once I approve; otherwise that's up to me. */
+          chefMerges: merging !== "person",
           previewUrl: work?.previewUrl ?? null,
           branch: work?.branch ?? null,
           summary: work?.summary ?? null,
@@ -157,10 +162,17 @@ export const list = query({
   },
 });
 
-/** My OK on an issue in review. It doesn't merge anything or change the status: a person does that. */
+/**
+ * My OK on an issue in review. It doesn't merge anything or change the status: a person does that, or the
+ * issue's chef the next time it wakes, where it may (`chefStations.merging`).
+ */
 export const approve = mutation({
-  args: { issueId: v.id("issues") },
-  handler: async (ctx, { issueId }) => {
+  args: {
+    issueId: v.id("issues"),
+    /** The button said its chef merges it. Without this an OK is only an OK. */
+    merge: v.optional(v.boolean()),
+  },
+  handler: async (ctx, { issueId, merge = false }) => {
     const me = await requireMember(ctx);
     const issue = await getIssue(ctx, me.workspaceId, issueId);
     if (issue.statusCategory !== "review") fail("NOT_IN_REVIEW", `${issue.key} isn't in review.`);
@@ -168,8 +180,17 @@ export const approve = mutation({
       fail("HELD", `${issue.key} is being reviewed right now. Take it back first.`);
     await requeue(ctx, me, issue);
     const round = issue.review?.round ?? 1;
+    const chefMerges =
+      merge &&
+      issue.spaceId !== undefined &&
+      (await reviewDesk(ctx, issue.spaceId)).merging(issue) !== "person";
     await ctx.db.patch("issues", issue._id, {
-      review: { state: "accepted", round, byId: me._id },
+      review: {
+        state: "accepted",
+        round,
+        byId: me._id,
+        ...(chefMerges ? { merge: true } : {}),
+      },
       updatedAt: Date.now(),
     });
     await logActivity(ctx, { member: me, via: "app" }, issue, "reviewed", {

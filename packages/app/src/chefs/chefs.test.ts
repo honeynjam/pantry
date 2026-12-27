@@ -133,7 +133,8 @@ describe("setting a chef up", () => {
     expect(work).toMatch(/`pantry-toast`.*check_in/);
     for (const word of ["claim_issue", "update_run", "ask_decision", "hand_over", "release_issue"])
       expect(work).toContain(word);
-    expect(work).toMatch(/Never merge, deploy or publish/);
+    expect(work).toMatch(/Nobody reads your replies/);
+    expect(work).toMatch(/Unless `merging` says so, never merge, deploy or publish/);
     const review = chefPrompt({ name: "Egg", job: "Reviewer", does: "review" });
     expect(review).toContain("review_issue");
     expect(review).not.toContain("hand_over");

@@ -175,7 +175,11 @@ export function describeActivity(row: Activity): ReactNode {
     case "commented":
       return "commented";
     case "claimed":
-      return row.to === "review" ? "started reviewing this" : "took this on";
+      return row.to === "review"
+        ? "started reviewing this"
+        : row.to === "merge"
+          ? "started merging this"
+          : "took this on";
     case "released":
       // A chef says why; a person takes it from a chef.
       return row.from ? (
@@ -294,7 +298,9 @@ function RunItem({ run, lookups }: { run: Run; lookups: Lookups }) {
               ? run.verdict === "changes"
                 ? "asked for changes"
                 : "approved this"
-              : "handed this over"}
+              : run.merged
+                ? "merged this"
+                : "handed this over"}
           </span>
         </span>
         <time dateTime={new Date(at).toISOString()} title={fullDate(at)}>

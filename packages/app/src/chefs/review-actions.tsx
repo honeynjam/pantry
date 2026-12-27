@@ -22,10 +22,16 @@ import { useShortcutScope } from "../use-shortcuts";
 export function ReviewActions({
   issue,
   chefName,
+  chefMerges = false,
+  approved = false,
 }: {
   issue: Pick<Doc<"issues">, "_id" | "key">;
   /** The chef it's assigned to, which picks it up again when it's sent back. */
   chefName?: string;
+  /** That chef merges it once it's approved, so the button says so. */
+  chefMerges?: boolean;
+  /** Already approved: all that's left is stopping it. */
+  approved?: boolean;
 }) {
   const approve = useMutation(api.inbox.approve);
   const [pending, setPending] = useState(false);
@@ -35,26 +41,30 @@ export function ReviewActions({
       <Button size="sm" variant="ghost" onClick={() => setReturning(true)}>
         Send back
       </Button>
-      <Button
-        size="sm"
-        variant="secondary"
-        disabled={pending}
-        onClick={async () => {
-          setPending(true);
-          try {
-            await approve({ issueId: issue._id });
-            toast(`Approved ${issue.key}`, {
-              description: "Merge or publish it, then move it to Done.",
-            });
-          } catch (err) {
-            toast.error(describeError(err, "Couldn't approve it."));
-          } finally {
-            setPending(false);
-          }
-        }}
-      >
-        Approve
-      </Button>
+      {!approved && (
+        <Button
+          size="sm"
+          variant="secondary"
+          disabled={pending}
+          onClick={async () => {
+            setPending(true);
+            try {
+              await approve({ issueId: issue._id, merge: chefMerges });
+              toast(`Approved ${issue.key}`, {
+                description: chefMerges
+                  ? `${chefName ?? "Its chef"} merges it the next time it wakes.`
+                  : "Merge or publish it, then move it to Done.",
+              });
+            } catch (err) {
+              toast.error(describeError(err, "Couldn't approve it."));
+            } finally {
+              setPending(false);
+            }
+          }}
+        >
+          {chefMerges ? "Approve and merge" : "Approve"}
+        </Button>
+      )}
       <SendBackDialog
         open={returning}
         onOpenChange={setReturning}

@@ -27,11 +27,11 @@ import {
 import { fail } from "./lib/errors";
 import { defaultStatus, getLabels, getStatus } from "./lib/issues";
 import { workspaceMembers } from "./lib/names";
-import { isActiveChef, isPerson, isRetired } from "./lib/rules";
+import { isActiveChef, isPerson, isRetired, type MergeRule } from "./lib/rules";
 import { getSpace, nameKey } from "./lib/spaces";
 import { randomToken, sha256Hex, TOKEN_PREFIX_LENGTH } from "./lib/tokens";
 import { cleanName } from "./lib/validate";
-import { chefWork } from "./schema";
+import { chefWork, mergeRule } from "./schema";
 
 /**
  * Chefs in the app (spec "Chefs"): any member can create one and becomes its owner; the owner and the
@@ -177,6 +177,7 @@ type StationInput = {
   anyLabelIds: Id<"labels">[];
   brief: string;
   alwaysAsk: string;
+  merging?: MergeRule;
 };
 
 async function writeStation(
@@ -206,6 +207,7 @@ async function writeStation(
     anyLabelIds: any.map((label) => label._id),
     brief: input.brief,
     alwaysAsk: input.alwaysAsk.trim(),
+    merging: input.merging,
   };
   const current = (await chefStations(ctx, chefId)).find((row) => row.spaceId === space._id);
   if (current) await ctx.db.patch("chefStations", current._id, fields);
@@ -227,12 +229,15 @@ export const setStation = mutation({
     anyLabelIds: v.optional(v.array(v.id("labels"))),
     brief: v.optional(v.string()),
     alwaysAsk: v.optional(v.string()),
+    merging: v.optional(mergeRule),
   },
   handler: async (ctx, { chefId, spaceId, ...changes }) => {
     const me = await requireMember(ctx);
     const chef = await getChef(ctx, me.workspaceId, chefId);
     requireChefManager(me, chef);
     if (isRetired(chef)) fail("RETIRED", `${chef.displayName} is retired.`);
+    if (chef.chef.does === "review" && changes.merging && changes.merging !== "person")
+      fail("REVIEWS_ONLY", `${chef.displayName} only reviews, so it has nothing to merge.`);
     const current = (await chefStations(ctx, chefId)).find((row) => row.spaceId === spaceId);
     await writeStation(ctx, me, chefId, {
       spaceId,
@@ -247,6 +252,7 @@ export const setStation = mutation({
             anyLabelIds: current.anyLabelIds,
             brief: current.brief,
             alwaysAsk: current.alwaysAsk,
+            merging: current.merging,
           }
         : {}),
       ...Object.fromEntries(Object.entries(changes).filter(([, value]) => value !== undefined)),

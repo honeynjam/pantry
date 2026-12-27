@@ -65,15 +65,35 @@ export const matchesLabels = (
   (station.anyLabelIds.length === 0 ||
     station.anyLabelIds.some((id) => issue.labelIds.includes(id)));
 
+/** Who merges a chef's finished work in a space (`chefStations.merging`). */
+export type MergeRule = NonNullable<Doc<"chefStations">["merging"]>;
+export const mergeRuleOf = (station: Pick<Doc<"chefStations">, "merging"> | undefined): MergeRule =>
+  station?.merging ?? "person";
+
+/**
+ * Whether an issue in review is the working chef's to merge now: a person approved it, or a reviewing
+ * chef did and the chef may merge on its own judgement. The OK has to have included merging
+ * (`review.merge`), so changing the setting never makes old approvals merge.
+ */
+export const readyToMerge = (
+  issue: Pick<Doc<"issues">, "statusCategory" | "review">,
+  rule: MergeRule,
+): boolean =>
+  issue.statusCategory === "review" &&
+  rule !== "person" &&
+  issue.review?.merge === true &&
+  (issue.review.state === "accepted" || (rule === "chef" && issue.review.state === "approved"));
+
 /**
  * Whether an issue in In Review is waiting for a person rather than for a reviewing chef: no chef will
- * review it, one approved it, or it ran out of rounds.
+ * review it, one approved it (and its own chef won't merge it by itself), or it ran out of rounds.
  */
 export function needsPersonReview(
   issue: Pick<Doc<"issues">, "statusCategory" | "review" | "run">,
-  space: { hasReviewer: boolean; rounds: number },
+  space: { hasReviewer: boolean; rounds: number; merging: MergeRule },
 ): boolean {
   if (issue.statusCategory !== "review" || issue.review?.state === "accepted") return false;
+  if (readyToMerge(issue, space.merging)) return false;
   if (issue.run) return false; // being reviewed right now, or given back (listed as stuck instead)
   if (!space.hasReviewer) return true;
   if (!issue.review) return false;

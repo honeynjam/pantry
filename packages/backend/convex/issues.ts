@@ -3,7 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { reviewStations } from "./lib/chefs";
+import { reviewDesk } from "./lib/chefs";
 import { decisionsOf } from "./lib/decisions";
 import { notFound } from "./lib/errors";
 import {
@@ -15,7 +15,7 @@ import {
   updateIssue,
 } from "./lib/issues";
 import { isProject } from "./lib/model";
-import { isTerminal, matchesLabels, OPEN_CATEGORIES } from "./lib/rules";
+import { isTerminal, OPEN_CATEGORIES } from "./lib/rules";
 import { searchIssues } from "./lib/search";
 import { getProject } from "./lib/spaces";
 import { priority } from "./schema";
@@ -164,6 +164,7 @@ export const get = query({
           .order("desc")
           .take(20),
       ]);
+    const desk = issue.spaceId ? await reviewDesk(ctx, issue.spaceId) : null;
     return {
       issue,
       space,
@@ -179,9 +180,9 @@ export const get = query({
       decisions: decisions.filter((row) => row.state !== "withdrawn"),
       runs: runs.reverse(),
       /** Whether a chef will check this issue before a person does. */
-      hasReviewer: issue.spaceId
-        ? (await reviewStations(ctx, issue.spaceId)).some((row) => matchesLabels(issue, row))
-        : false,
+      hasReviewer: desk?.hasReviewer(issue) ?? false,
+      /** Who merges it once it's approved: a person, or the chef it's assigned to. */
+      merging: desk?.merging(issue) ?? ("person" as const),
     };
   },
 });

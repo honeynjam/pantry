@@ -73,6 +73,11 @@ export const issueRunState = v.union(
   v.literal("answered"),
   v.literal("givenBack"),
 );
+/**
+ * Who merges a working chef's finished work into the main branch: a person (the default, also when
+ * missing), the chef once a person approved it, or the chef on its own judgement.
+ */
+export const mergeRule = v.union(v.literal("person"), v.literal("approved"), v.literal("chef"));
 /** Agent review on an issue: `accepted` is the person's own OK. Missing = not reviewed by an agent. */
 export const reviewState = v.union(
   v.literal("waiting"),
@@ -220,7 +225,13 @@ export default defineSchema({
     ),
     openDecisions: v.optional(v.number()), // missing = none
     review: v.optional(
-      v.object({ state: reviewState, round: v.number(), byId: v.id("members") }), // byId: who said so last
+      v.object({
+        state: reviewState,
+        round: v.number(),
+        byId: v.id("members"), // who said so last
+        // The OK included letting its chef merge it. An older OK never turns into one when the setting changes.
+        merge: v.optional(v.boolean()),
+      }),
     ),
   })
     .index("by_space_and_status", ["spaceId", "statusId", "sortOrder"])
@@ -291,6 +302,7 @@ export default defineSchema({
     anyLabelIds: v.array(v.id("labels")), // …and at least one of these (when there are any)
     brief: v.string(), // markdown, read with the space's context doc
     alwaysAsk: v.string(), // what it must raise as a decision ("pricing, copy")
+    merging: v.optional(mergeRule), // working chefs; missing = a person merges
   })
     .index("by_chef", ["chefId"])
     .index("by_space", ["spaceId"])
@@ -317,6 +329,8 @@ export default defineSchema({
     summary: v.optional(v.string()), // markdown: the handover, the review notes, or why it was given back
     verdict: v.optional(v.union(v.literal("approved"), v.literal("changes"))), // review runs
     round: v.optional(v.number()), // review runs
+    merging: v.optional(v.boolean()), // this claim is only to merge what was approved
+    merged: v.optional(v.boolean()), // the chef says it merged the work itself
   })
     .index("by_issue", ["issueId"])
     // Kept next to by_chef_and_state: a chef's latest runs, newest first.

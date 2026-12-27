@@ -41,5 +41,6 @@ export function reviewAfterMove(
   if (!issue.review) return {};
   if (to !== "review") return { review: undefined };
   if (from === "review") return {};
-  return { review: { ...issue.review, state: "waiting", round: issue.review.round + 1 } };
+  const { byId, round } = issue.review;
+  return { review: { state: "waiting", round: round + 1, byId } };
 }

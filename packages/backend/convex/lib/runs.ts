@@ -1,12 +1,19 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
-import { chefStations } from "./chefs";
+import { chefStations, reviewDesk } from "./chefs";
 import { withdrawDecisionsOf } from "./decisions";
 import { fail } from "./errors";
 import { changeStatus, firstStatus } from "./issues";
 import { issueSpaceId } from "./model";
-import { matchesLabels, reviewRoundsOf, type Chef } from "./rules";
+import {
+  matchesLabels,
+  mergeRuleOf,
+  readyToMerge,
+  reviewRoundsOf,
+  type Chef,
+  type MergeRule,
+} from "./rules";
 import { stopRun } from "./runMarkers";
 import { getSpace } from "./spaces";
 
@@ -94,7 +101,9 @@ export function blockerFor(desk: Desk, issue: Doc<"issues">): Blocker | null {
     if (issue.review && issue.review.state !== "waiting") return { why: "reviewed" };
     if (!matchesLabels(issue, station)) return { why: "notInStation" };
   } else {
-    if (issue.statusCategory === "review") return { why: "inReview" };
+    // Work in review is out of its hands, until it's approved and the chef's to merge.
+    if (issue.statusCategory === "review" && !(mine && readyToMerge(issue, mergeRuleOf(station))))
+      return { why: "inReview" };
     if (!mine) {
       if (issue.assigneeId) return { why: "assigned", by: issue.assigneeId };
       if (issue.statusId !== station.statusId || !matchesLabels(issue, station))
@@ -156,6 +165,9 @@ export async function claim(ctx: MutationCtx, chef: Chef, issue: Doc<"issues">) 
   const actor = asChef(chef);
   const kind = chef.chef.does;
   const now = Date.now();
+  // Claiming its own approved work is a run too, so a merge that goes wrong shows up like any other.
+  const merging = kind === "work" && issue.statusCategory === "review";
+  const built = merging ? await lastWork(ctx, issue._id) : undefined;
   const runId = await ctx.db.insert("runs", {
     workspaceId: issue.workspaceId,
     issueId: issue._id,
@@ -165,6 +177,9 @@ export async function claim(ctx: MutationCtx, chef: Chef, issue: Doc<"issues">) 
     updatedAt: now,
     previousStatusId: issue.statusId,
     ...(issue.assigneeId ? { previousAssigneeId: issue.assigneeId } : {}),
+    ...(merging ? { merging } : {}),
+    ...(built?.branch ? { branch: built.branch } : {}),
+    ...(built?.previewUrl ? { previewUrl: built.previewUrl } : {}),
   });
   if (kind === "work" && issue.statusCategory !== "started") {
     const started = await firstStatus(ctx, issue.workspaceId, "started");
@@ -176,8 +191,70 @@ export async function claim(ctx: MutationCtx, chef: Chef, issue: Doc<"issues">) 
     run: { id: runId, chefId: chef._id, kind, state: "running" },
     updatedAt: now,
   });
-  await logActivity(ctx, actor, issue, "claimed", { to: kind });
+  await logActivity(ctx, actor, issue, "claimed", { to: merging ? "merge" : kind });
   return runId;
+}
+
+/** The latest finished work on an issue: where the branch and the preview are. */
+export async function lastWork(ctx: QueryCtx, issueId: Id<"issues">) {
+  const runs = await ctx.db
+    .query("runs")
+    .withIndex("by_issue", (q) => q.eq("issueId", issueId))
+    .order("desc")
+    .take(10);
+  return runs.find((run) => run.kind === "work" && run.state === "finished");
+}
+
+/** How to merge, spelled out: an agent left to itself merges into a stale copy and never pushes it. */
+const HOW_TO_MERGE =
+  "get the latest main branch from the remote, merge the issue's branch into it (or merge its pull request, if that's how this project works), run the project's checks on the result, and push the main branch. Then call hand_over with merged: true. It only counts as merged once it's on the remote's main branch";
+
+/**
+ * What a chef may do with its work on an issue once it's done. `steps` is what the agent is told, in
+ * check_in and claim_issue, so its own instructions never have to change with the setting. Pantry can't
+ * see the repo: this decides what it's told and what Pantry records, not what git allows.
+ */
+export async function mergePlan(
+  ctx: QueryCtx,
+  chef: Chef,
+  issue: Doc<"issues">,
+  run?: Pick<Doc<"runs">, "merging">,
+): Promise<{ rule: MergeRule; may: boolean; steps: string }> {
+  const station = (await chefStations(ctx, chef._id)).find((row) => row.spaceId === issue.spaceId);
+  const rule = mergeRuleOf(station);
+  if (rule === "person")
+    return {
+      rule,
+      may: false,
+      steps:
+        "Don't merge this. When it's done, push its branch (with a preview if there is one) and call hand_over. A person merges it.",
+    };
+  if (run?.merging)
+    return {
+      rule,
+      may: true,
+      steps: `This was approved and is yours to merge: ${HOW_TO_MERGE}. Merge only what was approved: if it doesn't merge cleanly, the checks fail or anything has to change, leave the main branch as it was, fix it on the issue's branch, push that and call hand_over without merged, so it's looked at again.`,
+    };
+  if (rule === "approved")
+    return {
+      rule,
+      may: false,
+      steps:
+        "Don't merge this yet. When it's done, push its branch (with a preview if there is one) and call hand_over. Once a person approves it, check_in gives it back to you to merge.",
+    };
+  const checked = issue.spaceId ? (await reviewDesk(ctx, issue.spaceId)).hasReviewer(issue) : false;
+  if (checked)
+    return {
+      rule,
+      may: false,
+      steps:
+        "Don't merge this yet: a reviewer looks at it first. When it's done, push its branch (with a preview if there is one) and call hand_over. Once it's approved, check_in gives it back to you to merge.",
+    };
+  return {
+    rule,
+    may: true,
+    steps: `Merging this is your call. If you're sure it's right: ${HOW_TO_MERGE}. If you have any doubt, it doesn't merge cleanly or the checks fail, leave the main branch as it was, push the issue's branch (with a preview if there is one) and call hand_over without merged, so a person looks first.`,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------
@@ -265,13 +342,16 @@ export async function updateRun(
   return run._id;
 }
 
-/** Done: the run ends with a summary and the issue moves to In Review. */
+/**
+ * Done: the run ends with a summary. The issue moves to In Review, or to Done when the chef merged it
+ * itself, which only counts where a person let it (`mergePlan`).
+ */
 export async function handOver(
   ctx: MutationCtx,
   chef: Chef,
   issue: Doc<"issues">,
   summary: string,
-  details: RunDetails,
+  { merged = false, ...details }: RunDetails & { merged?: boolean },
 ) {
   const run = await myRun(ctx, chef, issue);
   if (run.kind === "review")
@@ -283,17 +363,23 @@ export async function handOver(
     );
   const clean = text(summary, MAX_SUMMARY, "The summary");
   if (!clean) fail("EMPTY", "Say what you did and how to check it.");
+  if (merged && !(await mergePlan(ctx, chef, issue, run)).may)
+    fail(
+      "CANT_MERGE",
+      `Merging ${issue.key} isn't yours to do. Call hand_over without merged. If you already merged it, say so at the top of the summary.`,
+    );
   const now = Date.now();
   await ctx.db.patch("runs", run._id, {
     ...cleanDetails(details),
     state: "finished",
+    ...(merged ? { merged } : {}),
     summary: clean,
     updatedAt: now,
     endedAt: now,
   });
   await ctx.db.patch("issues", issue._id, { run: undefined });
-  const review = await firstStatus(ctx, issue.workspaceId, "review");
-  await changeStatus(ctx, asChef(chef), issue, review, {}, { byRun: true });
+  const next = await firstStatus(ctx, issue.workspaceId, merged ? "done" : "review");
+  await changeStatus(ctx, asChef(chef), issue, next, {}, { byRun: true });
 }
 
 /**
@@ -360,14 +446,19 @@ export async function giveVerdict(
     updatedAt: now,
     endedAt: now,
   });
-  const goesTo = verdict === "changes" && round < rounds ? "chef" : "person";
-  if (goesTo === "chef") {
+  const again = verdict === "changes" && round < rounds;
+  const merges =
+    verdict === "approved" &&
+    issue.spaceId !== undefined &&
+    (await reviewDesk(ctx, issue.spaceId)).merging(issue) === "chef";
+  const goesTo = again || merges ? "chef" : "person";
+  if (again) {
     const started = await firstStatus(ctx, issue.workspaceId, "started");
     await changeStatus(ctx, actor, issue, started, {}, { byRun: true });
   }
   await ctx.db.patch("issues", issue._id, {
     run: undefined,
-    review: { state: verdict, round, byId: chef._id },
+    review: { state: verdict, round, byId: chef._id, ...(merges ? { merge: true } : {}) },
     updatedAt: now,
   });
   await logActivity(ctx, actor, issue, "reviewed", { from: String(round), to: verdict });

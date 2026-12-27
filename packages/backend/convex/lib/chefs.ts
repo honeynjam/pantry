@@ -3,7 +3,7 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
 import { withdrawDecisionsOf } from "./decisions";
 import { fail, notFound } from "./errors";
-import { isActiveChef, isChef, type Chef } from "./rules";
+import { isActiveChef, isChef, matchesLabels, mergeRuleOf, type Chef } from "./rules";
 import { stopRun } from "./runMarkers";
 
 /**
@@ -86,26 +86,40 @@ export async function worksIn(ctx: QueryCtx, chefId: Id<"members">, spaceId: Id<
 }
 
 /**
- * The stations of the chefs reviewing in a space right now (not paused, not retired). An issue none of
- * them takes (`matchesLabels`) goes straight to a person, so nothing waits for a review that never comes.
+ * What the chefs of a space do with an issue once it's in review, from one read of its stations. Only
+ * chefs at work count (not paused, not retired), so nothing waits for a review or a merge that never
+ * comes: it goes to a person instead.
  */
-export async function reviewStations(ctx: QueryCtx, spaceId: Id<"spaces">) {
+export async function reviewDesk(ctx: QueryCtx, spaceId: Id<"spaces">) {
   const space = await ctx.db.get("spaces", spaceId);
-  if (!space || !(await chefsOn(ctx, space.workspaceId))) return [];
-  const stations = await ctx.db
-    .query("chefStations")
-    .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
-    .collect();
-  const chefs = await Promise.all(stations.map((row) => ctx.db.get("members", row.chefId)));
-  return stations.filter((_, index) => {
-    const chef = chefs[index];
-    return (
-      chef != null &&
-      isActiveChef(chef) &&
-      chef.chef.does === "review" &&
-      chef.chef.pausedAt === undefined
-    );
-  });
+  const rows =
+    space && (await chefsOn(ctx, space.workspaceId))
+      ? await ctx.db
+          .query("chefStations")
+          .withIndex("by_space", (q) => q.eq("spaceId", spaceId))
+          .collect()
+      : [];
+  const chefs = await Promise.all(rows.map((row) => ctx.db.get("members", row.chefId)));
+  const at = (does: "work" | "review") =>
+    rows.filter((_, index) => {
+      const chef = chefs[index];
+      return (
+        chef != null &&
+        isActiveChef(chef) &&
+        chef.chef.does === does &&
+        chef.chef.pausedAt === undefined
+      );
+    });
+  const reviewers = at("review");
+  const workers = at("work");
+  return {
+    /** Whether a chef checks this issue before a person does. */
+    hasReviewer: (issue: Pick<Doc<"issues">, "labelIds">) =>
+      reviewers.some((station) => matchesLabels(issue, station)),
+    /** Who merges it once it's approved: the rule of the chef it's assigned to. */
+    merging: (issue: Pick<Doc<"issues">, "assigneeId">) =>
+      mergeRuleOf(workers.find((station) => station.chefId === issue.assigneeId)),
+  };
 }
 
 /** Revoke every live token of a chef (it has at most one). The next call with it gets a 401. */

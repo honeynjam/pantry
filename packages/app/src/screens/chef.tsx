@@ -2,13 +2,15 @@
 
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
-import type { Chef } from "@pantry/backend/rules";
+import { mergeRuleOf, type Chef, type MergeRule } from "@pantry/backend/rules";
 import { Badge } from "@pantry/ui/components/badge";
 import { Button } from "@pantry/ui/components/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@pantry/ui/components/dropdown-menu";
 import { Input } from "@pantry/ui/components/input";
@@ -19,10 +21,19 @@ import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import type { PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
 import { useMutation, useQuery } from "convex/react";
 import type { FunctionArgs, FunctionReturnType } from "convex/server";
-import { ChefHatIcon, ChevronRightIcon, PauseIcon, PlayIcon, PlusIcon, XIcon } from "lucide-react";
+import {
+  ChefHatIcon,
+  ChevronRightIcon,
+  GitMergeIcon,
+  PauseIcon,
+  PlayIcon,
+  PlusIcon,
+  XIcon,
+} from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConnectChef } from "../chefs/connect";
+import { MERGE_RULES } from "../chefs/setup";
 import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
 import { ConfirmDialog } from "../components/confirm-dialog";
@@ -31,7 +42,7 @@ import { InlineInput } from "../components/inline-input";
 import { MarkdownEditor } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { EntryGate } from "../entry";
-import { LabelsPicker, StatusPicker } from "../issues/pickers";
+import { LabelsPicker, pickerTrigger, StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
 import { people, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
@@ -325,11 +336,15 @@ function RunList({ runs }: { runs: ChefData["current"] }) {
         const words =
           run.kind === "review" && run.state === "running"
             ? { label: "Reviewing", tone: "default" as const }
-            : run.verdict
-              ? run.verdict === "approved"
-                ? { label: "Approved", tone: "success" as const }
-                : { label: "Asked for changes", tone: "warning" as const }
-              : RUN_WORDS[run.state];
+            : run.merged
+              ? { label: "Merged", tone: "success" as const }
+              : run.merging && run.state === "running"
+                ? { label: "Merging", tone: "default" as const }
+                : run.verdict
+                  ? run.verdict === "approved"
+                    ? { label: "Approved", tone: "success" as const }
+                    : { label: "Asked for changes", tone: "warning" as const }
+                  : RUN_WORDS[run.state];
         const at = run.endedAt ?? run.updatedAt;
         return (
           <li key={run._id}>
@@ -477,6 +492,21 @@ function Stations({
                       variant="chip"
                     />
                   </Row>
+                  {chef.chef.does === "work" && (
+                    <Row
+                      label="Merging"
+                      hint={
+                        mergeRuleOf(station) === "person"
+                          ? undefined
+                          : "If merging deploys your site, so does this. Pantry can't lock your repo: protect the main branch on GitHub to be sure."
+                      }
+                    >
+                      <MergingPicker
+                        value={mergeRuleOf(station)}
+                        onChange={(merging) => save({ merging })}
+                      />
+                    </Row>
+                  )}
                   <Row label="Always ask">
                     <AlwaysAsk
                       value={station.alwaysAsk}
@@ -502,6 +532,47 @@ function Stations({
         </div>
       )}
     </SettingsGroup>
+  );
+}
+
+/** Who merges its finished work here. Two-line choices: the difference matters more than the names. */
+function MergingPicker({
+  value,
+  onChange,
+}: {
+  value: MergeRule;
+  onChange: (rule: MergeRule) => void;
+}) {
+  const current = MERGE_RULES.find((row) => row.rule === value)!;
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        className={pickerTrigger("chip")}
+        aria-label={`Merging: ${current.title}. Change who merges`}
+      >
+        <GitMergeIcon className="size-3.5" aria-hidden />
+        {current.title}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" className="w-80">
+        <DropdownMenuRadioGroup value={value} onValueChange={(next) => onChange(next as MergeRule)}>
+          {MERGE_RULES.map((row) => (
+            <DropdownMenuRadioItem
+              key={row.rule}
+              value={row.rule}
+              closeOnClick
+              className="h-auto! items-start py-2"
+            >
+              <span className="flex min-w-0 flex-col gap-0.5">
+                <span>{row.title}</span>
+                <span className="text-muted-foreground text-xs text-pretty whitespace-normal">
+                  {row.description}
+                </span>
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }
 
