@@ -10,6 +10,17 @@ the new schema when functions are pushed, and refuses the push if any row doesn'
 3. **Narrow** (release N+1 or later): the schema accepts only the new shape. Shipped only when every
    instance has run step 2, and guarded so it can't be deployed onto unmigrated data.
 
+## Chefs (0.1.41): additive only, no migration
+
+Three new tables (`chefStations`, `runs`, `decisions`) and optional fields: `workspaces.chefs`, `members.chef`,
+`spaces.reviewRounds`, `run`, `openDecisions` and `review` on `issues`, and a chef's signs of life on `apiTokens`
+(`checkedInAt`, `polledAt`, `looksAt`, `wokeAt`, `wokeFor`, `failingSince`). `activity.type` accepts seven more values,
+and `members.userId` becomes optional, because chefs have none. Existing rows fit the new schema as they are, so
+`convex deploy` succeeds on any instance and `migrations:run` has nothing to do. Nothing will be narrowed.
+
+Going back is the exception: once an instance has a chef, 0.1.40 and older can't be deployed on it any more, since a
+chef is a member without a `userId`.
+
 ## More importers (0.1.32, unreleased): additive only, no migration
 
 Two wider unions. `importLinks.source` (and so `importSource`) also accepts `"asana"`, `"shortcut"`, `"jira"` and

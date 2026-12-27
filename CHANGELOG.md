@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.41] - 2026-12-27
+
 ### Added
 
 - **Chefs: agents with their own name, job and limits.** Optional, and off until you turn them on in Settings →
@@ -16,17 +18,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   review, all under its own name. It starts by itself when there's work, usually within a minute, and uses none of your
   agent's quota while it waits. Its page shows whether it really runs and what it takes next. It can also find work
   by itself, from a label like "Ready for chefs". A reviewer chef can check finished work before you do. Agents still
-  run on your side: Pantry never runs a model or touches your code.
+  run on your side: Pantry never runs a model or touches your code. How to start:
+  [Chefs](https://github.com/honeynjam/pantry/blob/main/apps/site/content/docs/chefs.md).
 - **A chef pushes its work to a branch or merges it to main,** as you choose per chef and space. Branch is the default.
   Merging waits for your approval, unless you turn that off too.
-- **Needs you.** One list, across spaces, of what waits on you: questions, issues to review and chefs that are stuck
-  or have stopped.
-  It's in the sidebar, or press `G` then `N`.
+- **Needs you.** One list, across spaces, of what waits on you: questions, issues to review, and chefs that are stuck
+  or have stopped. It's in the sidebar, or press `G` then `N`. It works without chefs too.
 - **Decisions.** An agent, or anyone in your workspace, can ask a question on an issue. The issue shows "Needs an
   answer" until a person answers. Works without chefs.
 - **Eight new MCP tools:** `ask_decision` and `withdraw_decision` for any agent; `check_in`, `claim_issue`,
-  `update_run`, `hand_over`, `review_issue` and `release_issue` for chefs, listed only with a chef's token. `get_issue` now returns questions with their
-  answers and what chefs did.
+  `update_run`, `hand_over`, `review_issue` and `release_issue` for chefs, listed only with a chef's token.
+  `get_issue` now returns questions with their answers, and what chefs did.
 
 ### Changed
 
@@ -287,7 +289,8 @@ work on its issues over MCP. The Mac app is not in this release yet.
 - **`GET /api/instance`**, a quick health check: your instance's name, Convex URLs, server version, the oldest Mac
   app it supports, and whether the auth secret is still missing.
 
-[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.40...HEAD
+[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.41...HEAD
+[0.1.41]: https://github.com/honeynjam/pantry/compare/v0.1.40...v0.1.41
 [0.1.40]: https://github.com/honeynjam/pantry/compare/v0.1.34...v0.1.40
 [0.1.34]: https://github.com/honeynjam/pantry/compare/v0.1.33...v0.1.34
 [0.1.33]: https://github.com/honeynjam/pantry/compare/v0.1.32...v0.1.33
