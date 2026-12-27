@@ -5,12 +5,14 @@ import { brand } from "@pantry/backend/brand";
 import { Button } from "@pantry/ui/components/button";
 import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pantry/ui/components/field";
 import { Input } from "@pantry/ui/components/input";
-import { useMutation } from "convex/react";
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@pantry/ui/components/input-group";
+import { useAction, useMutation } from "convex/react";
 import { CheckIcon, CopyIcon } from "lucide-react";
-import { useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { WorkspaceMark } from "../components/workspace-mark";
 import { EntryGate, type EntryState } from "../entry";
 import { useAuthClient } from "../providers";
-import { AuthLayout } from "./auth-layout";
+import { AuthLayout, QUIET_LINK } from "./auth-layout";
 import { describeError, FormError } from "./form-error";
 import { SlowHint } from "./slow-hint";
 
@@ -96,13 +98,63 @@ function MissingSecret() {
  * scope (not a ref) because the entry gate briefly shows its loading screen during that hand-off,
  * which unmounts the form.
  */
-let queuedWorkspace: { workspaceName: string; displayName?: string } | null = null;
+let queuedWorkspace: { workspaceName: string; displayName?: string; iconUrl?: string } | null =
+  null;
+
+type Suggestion = { domain: string; name: string; iconUrl: string | null };
+
+/**
+ * For a work address (you@acme.com), the name and icon of acme.com, read once by the backend. It
+ * fills the workspace name only while the owner hasn't typed one, and the icon goes with it unless
+ * they remove it. Personal mail and failures suggest nothing.
+ */
+function useWorkspaceSuggestion() {
+  const suggest = useAction(api.setup.suggestWorkspace);
+  const [suggestion, setSuggestion] = useState<Suggestion | null>(null);
+  const asked = useRef<string | null>(null);
+  const ask = useCallback(
+    (email: string) => {
+      const value = email.trim().toLowerCase();
+      if (!value.includes("@") || asked.current === value) return;
+      asked.current = value;
+      suggest({ email: value })
+        .then((result) => {
+          if (asked.current === value) setSuggestion(result);
+        })
+        .catch(() => {
+          if (asked.current === value) setSuggestion(null);
+        });
+    },
+    [suggest],
+  );
+  return { suggestion, ask };
+}
 
 function CreateWorkspace({ state }: { state: Extract<EntryState, { kind: "needs-setup" }> }) {
   const authClient = useAuthClient();
+  const session = authClient.useSession();
   const createWorkspace = useMutation(api.setup.createWorkspace);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
+  const { suggestion, ask } = useWorkspaceSuggestion();
+  const [workspaceName, setWorkspaceName] = useState("");
+  const [nameTyped, setNameTyped] = useState(false);
+  const [iconRemoved, setIconRemoved] = useState(false);
+  const signedInEmail = state.signedIn ? session.data?.user.email : undefined;
+
+  useEffect(() => {
+    if (signedInEmail) ask(signedInEmail);
+  }, [signedInEmail, ask]);
+
+  // A new suggestion fills the name until the owner types their own, and brings its icon back.
+  const [shown, setShown] = useState<Suggestion | null>(null);
+  if (suggestion !== shown) {
+    setShown(suggestion);
+    setIconRemoved(false);
+    if (!nameTyped) setWorkspaceName(suggestion?.name ?? "");
+  }
+  const iconUrl =
+    suggestion?.iconUrl && !iconRemoved && workspaceName.trim() ? suggestion.iconUrl : undefined;
   useEffect(() => {
     if (!state.signedIn || !queuedWorkspace) return;
     const args = queuedWorkspace;
@@ -120,13 +172,14 @@ function CreateWorkspace({ state }: { state: Extract<EntryState, { kind: "needs-
     event.preventDefault();
     if (pending) return;
     const form = new FormData(event.currentTarget);
-    const workspaceName = String(form.get("workspace") ?? "").trim();
+    const name = workspaceName.trim();
+    const workspace = { workspaceName: name, ...(iconUrl ? { iconUrl } : {}) };
     setPending(true);
     setError(null);
 
     if (state.signedIn) {
       try {
-        await createWorkspace({ workspaceName });
+        await createWorkspace(workspace);
       } catch (err) {
         setPending(false);
         setError(describeError(err, "Couldn't create the workspace. Try again."));
@@ -134,10 +187,10 @@ function CreateWorkspace({ state }: { state: Extract<EntryState, { kind: "needs-
       return;
     }
 
-    const name = String(form.get("name")).trim();
-    queuedWorkspace = { workspaceName, displayName: name };
+    const displayName = String(form.get("name")).trim();
+    queuedWorkspace = { ...workspace, displayName };
     const { error } = await authClient.signUp.email({
-      name,
+      name: displayName,
       email: String(form.get("email")).trim(),
       password: String(form.get("password")),
     });
@@ -164,7 +217,14 @@ function CreateWorkspace({ state }: { state: Extract<EntryState, { kind: "needs-
               </Field>
               <Field>
                 <FieldLabel htmlFor="setup-email">Email</FieldLabel>
-                <Input id="setup-email" name="email" type="email" autoComplete="email" required />
+                <Input
+                  id="setup-email"
+                  name="email"
+                  type="email"
+                  autoComplete="email"
+                  required
+                  onBlur={(event) => ask(event.currentTarget.value)}
+                />
               </Field>
               <Field>
                 <FieldLabel htmlFor="setup-password">Password</FieldLabel>
@@ -182,14 +242,45 @@ function CreateWorkspace({ state }: { state: Extract<EntryState, { kind: "needs-
           )}
           <Field>
             <FieldLabel htmlFor="setup-workspace">Workspace name</FieldLabel>
-            <Input
-              id="setup-workspace"
-              name="workspace"
-              placeholder="e.g. Home"
-              autoFocus={state.signedIn}
-            />
+            <InputGroup>
+              {iconUrl && (
+                <InputGroupAddon>
+                  <WorkspaceMark name={workspaceName} iconUrl={iconUrl} size="sm" />
+                </InputGroupAddon>
+              )}
+              <InputGroupInput
+                id="setup-workspace"
+                name="workspace"
+                placeholder="e.g. Home"
+                autoFocus={state.signedIn}
+                value={workspaceName}
+                onChange={(event) => {
+                  setWorkspaceName(event.target.value);
+                  setNameTyped(true);
+                }}
+              />
+            </InputGroup>
             <FieldDescription>
-              Optional. Next, a few quick questions to set it up for how you work.
+              {suggestion && workspaceName.trim() ? (
+                <>
+                  From {suggestion.domain}
+                  {iconUrl ? ", with its icon" : ""}. Change it if you like.
+                  {iconUrl && (
+                    <>
+                      {" "}
+                      <button
+                        type="button"
+                        className={QUIET_LINK}
+                        onClick={() => setIconRemoved(true)}
+                      >
+                        Remove icon
+                      </button>
+                    </>
+                  )}
+                </>
+              ) : (
+                "Optional. Next, a few quick questions to set it up for how you work."
+              )}
             </FieldDescription>
           </Field>
           <FormError message={error} />

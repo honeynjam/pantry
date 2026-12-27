@@ -7,7 +7,7 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
 
 - Every public Convex function calls requireMember(ctx) or requireToken(ctx, token) first.
   MCP functions resolve everything (spaces, projects, issues, …) inside the token's workspace and return "not found" otherwise.
-  The only exceptions are setup.status, setup.createWorkspace, invites.accept and invites.peek; keep them minimal
+  The only exceptions are setup.status, setup.createWorkspace, setup.suggestWorkspace, invites.accept and invites.peek; keep them minimal
   and don't add more without a reason written next to the function.
 - Every issue write updates updatedAt and inserts one activity row (via "app" or "mcp").
 - Status changes (app or MCP) go through the one helper behind issues.move; issues.update never changes status.

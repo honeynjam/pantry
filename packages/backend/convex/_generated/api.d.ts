@@ -42,6 +42,7 @@ import type * as lib_runMarkers from "../lib/runMarkers.js";
 import type * as lib_runs from "../lib/runs.js";
 import type * as lib_search from "../lib/search.js";
 import type * as lib_signup from "../lib/signup.js";
+import type * as lib_siteInfo from "../lib/siteInfo.js";
 import type * as lib_spaces from "../lib/spaces.js";
 import type * as lib_tokens from "../lib/tokens.js";
 import type * as lib_validate from "../lib/validate.js";
@@ -98,6 +99,7 @@ declare const fullApi: ApiFromModules<{
   "lib/runs": typeof lib_runs;
   "lib/search": typeof lib_search;
   "lib/signup": typeof lib_signup;
+  "lib/siteInfo": typeof lib_siteInfo;
   "lib/spaces": typeof lib_spaces;
   "lib/tokens": typeof lib_tokens;
   "lib/validate": typeof lib_validate;

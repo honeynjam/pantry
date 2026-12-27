@@ -10,7 +10,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@pantry/ui/components/dropdown-menu";
-import { LogoMark } from "@pantry/ui/components/logo-mark";
 import {
   RailTooltip,
   Sidebar,
@@ -53,6 +52,7 @@ import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
 import { preloadMarkdownEditor, whenIdle } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
+import { WorkspaceMark } from "../components/workspace-mark";
 import { parseFilters, slug } from "../issues/filters";
 import { useStable } from "../lib/stable";
 import { activeChefs, usesChefs } from "../lib/people";
@@ -158,7 +158,7 @@ function WorkspaceMenu({ data }: { data: WorkspaceData }) {
   return (
     <DropdownMenu>
       <SidebarWorkspace
-        mark={<LogoMark name={data.workspace.name} />}
+        mark={<WorkspaceMark name={data.workspace.name} iconUrl={data.workspace.iconUrl} />}
         name={data.workspace.name}
         render={<DropdownMenuTrigger />}
       />
