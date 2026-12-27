@@ -3,7 +3,14 @@ import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
 import { withdrawDecisionsOf } from "./decisions";
 import { fail, notFound } from "./errors";
-import { isActiveChef, isChef, matchesLabels, mergeRuleOf, type Chef } from "./rules";
+import {
+  isActiveChef,
+  isChef,
+  matchesLabels,
+  mergeRuleOf,
+  type Chef,
+  type ChefSigns,
+} from "./rules";
 import { stopRun } from "./runMarkers";
 
 /**
@@ -87,6 +94,28 @@ export async function liveToken(ctx: QueryCtx, chefId: Id<"members">) {
     .order("desc")
     .take(5);
   return tokens.find((row) => row.revokedAt === undefined);
+}
+
+/**
+ * What the app shows of a chef's agent. Nulls without a token, or before the first sign of it. `runs`: what it
+ * has now, since an agent busy with an issue for hours only shows there.
+ */
+export function chefSigns(
+  token: Doc<"apiTokens"> | undefined,
+  runs: Pick<Doc<"runs">, "state" | "updatedAt">[],
+): ChefSigns {
+  const seen = [
+    token?.checkedInAt,
+    token?.polledAt,
+    ...(token?.checkedInAt === undefined ? [] : runs)
+      .filter((run) => run.state === "running")
+      .map((run) => run.updatedAt),
+  ].filter((at) => at !== undefined);
+  return {
+    checkedInAt: token?.checkedInAt ?? null,
+    seenAt: seen.length > 0 ? Math.max(...seen) : null,
+    failingSince: token?.failingSince ?? null,
+  };
 }
 
 /** Whether a chef works in the space. */

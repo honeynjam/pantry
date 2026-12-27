@@ -1,6 +1,6 @@
 import type { api } from "@pantry/backend/api";
 import type { Doc } from "@pantry/backend/dataModel";
-import { isQuietChef, isStaleRun, type Chef } from "@pantry/backend/rules";
+import { chefHealth, isStaleRun, type Chef, type ChefSigns } from "@pantry/backend/rules";
 import type { ChefMood } from "@pantry/ui/lib/pantry-avatars";
 import type { FunctionReturnType } from "convex/server";
 import { timeAgo } from "../lib/format";
@@ -20,8 +20,7 @@ export type ChefStatus = {
 
 export function chefStatus(
   chef: Chef,
-  activity:
-    { connected: boolean; checkedInAt: number | null; runs: readonly LiveRun[] } | undefined,
+  activity: ({ connected: boolean; runs: readonly LiveRun[] } & ChefSigns) | undefined,
   now: number,
 ): ChefStatus {
   const runs = activity?.runs ?? [];
@@ -63,25 +62,32 @@ export function chefStatus(
       short: "Paused",
       long: "Paused. It takes nothing new until you resume it.",
     };
-  const checkedInAt = activity?.checkedInAt ?? null;
-  // A token alone says nothing: only a check-in shows that an agent really runs.
-  if (activity && checkedInAt === null)
-    return {
-      mood: "off",
-      short: activity.connected ? "Not started" : "Not connected",
-      long: "Not started yet: no agent has checked in.",
-    };
-  if (isQuietChef(checkedInAt, now))
-    return {
-      mood: "stuck",
-      short: "Stopped",
-      long: `Last checked in ${timeAgo(checkedInAt!, now)}, so it has probably stopped.`,
-    };
-  return {
-    mood: "off",
-    short: "Off shift",
-    long: checkedInAt ? `Off shift. Last checked in ${timeAgo(checkedInAt, now)}.` : "Off shift.",
-  };
+  if (!activity) return { mood: "off", short: "Off shift", long: "Off shift." };
+  const seen = activity.seenAt === null ? "" : timeAgo(activity.seenAt, now);
+  switch (chefHealth(activity, now)) {
+    // A token alone says nothing: only a check-in shows that an agent really runs.
+    case "new":
+      return {
+        mood: "off",
+        short: activity.connected ? "Not started" : "Not connected",
+        long: "Not started yet: no agent has checked in.",
+      };
+    case "stopped":
+      return {
+        mood: "stuck",
+        short: "Stopped",
+        long: `Last seen ${seen}, so it has probably stopped.`,
+      };
+    case "failing":
+      return {
+        mood: "stuck",
+        short: "Can't work",
+        long: "Its agent starts but doesn't check in. Its terminal says why.",
+      };
+    case "away":
+    case "running":
+      return { mood: "off", short: "Off shift", long: `Off shift. Last seen ${seen}.` };
+  }
 }
 
 /** The mood of an issue's chef, from the marker lists carry. A quiet run only shows on the issue itself. */

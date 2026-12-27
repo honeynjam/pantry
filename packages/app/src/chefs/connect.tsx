@@ -1,7 +1,7 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import { isQuietChef, type Chef } from "@pantry/backend/rules";
+import { chefHealth, type Chef, type ChefSigns } from "@pantry/backend/rules";
 import { Button } from "@pantry/ui/components/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@pantry/ui/components/tabs";
 import { useAction, useMutation } from "convex/react";
@@ -11,28 +11,26 @@ import { ConfirmDialog } from "../components/confirm-dialog";
 import { CopyButton } from "../components/copy-button";
 import { timeAgo } from "../lib/format";
 import { describeError } from "../screens/form-error";
-import { mcpUrl } from "../screens/settings/mcp-snippets";
 import { SettingsGroup } from "../screens/settings/parts";
 import { Snippet } from "../screens/settings/tokens";
-import { dropFreshToken, freshToken, keepFreshToken } from "./fresh-tokens";
+import { dropFreshToken, freshToken, keepFreshToken, type FreshToken } from "./fresh-tokens";
 import {
   ALLOWED_COMMANDS,
   chefCommands,
   chefPrompt,
   chefServerName,
+  chefTokenVar,
   CLIENTS,
-  WAKE_MINUTES,
+  tokenFile,
   type ClientId,
 } from "./setup";
 import { useNow } from "./use-now";
-
-type TokenInfo = { tokenPrefix: string; checkedInAt: number | null } | null;
 
 /**
  * The chef's agent. Until it has checked in, this is the one thing to do: paste a command and watch it start.
  * After that it only says that it runs, and how to start it again when it stopped.
  */
-export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
+export function ConnectChef({ chef, agent }: { chef: Chef; agent: ChefSigns }) {
   const createToken = useAction(api.chefs.createToken);
   const revokeToken = useMutation(api.chefs.revokeToken);
   const now = useNow();
@@ -43,10 +41,8 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
   const [asked, setAsked] = useState<"replace" | "disconnect">("replace");
   const [showSetup, setShowSetup] = useState(false);
   const name = chef.displayName;
-  const checkedInAt = token?.checkedInAt ?? null;
-  const quiet = isQuietChef(checkedInAt, now);
-  // Two turns missed. Often only a closed laptop, so it isn't a problem yet, but "is running" would be a guess.
-  const recent = checkedInAt !== null && now - checkedInAt < 2 * WAKE_MINUTES * 60_000;
+  const health = chefHealth(agent, now);
+  const started = health !== "new";
 
   const ask = (what: "replace" | "disconnect") => {
     setAsked(what);
@@ -56,8 +52,9 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
     setPending(true);
     try {
       const made = (await createToken({ chefId: chef._id })).token;
-      keepFreshToken(chef._id, made);
-      setSecret(made);
+      const fresh = { token: made, renewed: true };
+      keepFreshToken(chef._id, fresh);
+      setSecret(fresh);
     } catch (err) {
       toast.error(describeError(err, "Couldn't create the token."));
     } finally {
@@ -67,9 +64,9 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
 
   return (
     <SettingsGroup
-      title={checkedInAt === null ? `Start ${name}` : "Agent"}
+      title={started ? "Agent" : `Start ${name}`}
       actions={
-        checkedInAt !== null ? (
+        started ? (
           <>
             <Button size="sm" variant="ghost" onClick={() => ask("disconnect")}>
               Disconnect
@@ -82,29 +79,21 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
       }
     >
       <div className="border-border bg-surface flex flex-col gap-5 rounded-lg border p-4">
-        {checkedInAt !== null && (
+        {started && (
           <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start">
             <p className="text-text-secondary flex-1 text-sm text-pretty" role="status">
-              <span className="text-foreground">
-                {quiet
-                  ? `${name} has stopped.`
-                  : recent
-                    ? `${name} is running.`
-                    : `${name} hasn't checked in for a while.`}
-              </span>{" "}
-              Last checked in {timeAgo(checkedInAt, now)}.
-              {!recent && " It only runs while its terminal is open and the computer is awake."}
+              <Health name={name} agent={agent} health={health} now={now} />
             </p>
             <Button
               variant="secondary"
               aria-expanded={showSetup}
               onClick={() => setShowSetup(!showSetup)}
             >
-              {showSetup ? "Hide setup" : recent ? "Show setup" : "Start it again"}
+              {showSetup ? "Hide setup" : health === "running" ? "Show setup" : "Start it again"}
             </Button>
           </div>
         )}
-        {checkedInAt === null && !secret && (
+        {!started && !secret && (
           <div className="flex items-center gap-4 max-sm:flex-col max-sm:items-start">
             <p className="text-text-secondary flex-1 text-sm text-pretty">
               {name} needs an agent on your computer to do the work: Claude Code, Codex or Cursor.
@@ -115,8 +104,8 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
             </Button>
           </div>
         )}
-        {(checkedInAt === null ? secret !== null : showSetup) && (
-          <Setup chef={chef} secret={secret} started={checkedInAt !== null} />
+        {(started ? showSetup : secret !== null) && (
+          <Setup chef={chef} secret={secret} started={started} tried={agent.seenAt !== null} />
         )}
       </div>
       <ConfirmDialog
@@ -142,6 +131,42 @@ export function ConnectChef({ chef, token }: { chef: Chef; token: TokenInfo }) {
         }}
       />
     </SettingsGroup>
+  );
+}
+
+/** Whether it runs, and if not, what to look at. */
+function Health({
+  name,
+  agent,
+  health,
+  now,
+}: {
+  name: string;
+  agent: ChefSigns;
+  health: ReturnType<typeof chefHealth>;
+  now: number;
+}) {
+  const seen = agent.seenAt === null ? "" : `Last seen ${timeAgo(agent.seenAt, now)}.`;
+  const [title, detail] = {
+    new: ["", ""],
+    running: [`${name} is running.`, `${seen} It starts its agent when there's something to do.`],
+    away: [
+      `${name} hasn't been seen for a while.`,
+      `${seen} It only runs while its terminal is open and the computer is awake.`,
+    ],
+    stopped: [
+      `${name} has stopped.`,
+      `${seen} It only runs while its terminal is open and the computer is awake.`,
+    ],
+    failing: [
+      `${name} can't work.`,
+      "Its agent starts but doesn't check in. Its terminal says why: often it's signed out or out of quota.",
+    ],
+  }[health];
+  return (
+    <>
+      <span className="text-foreground">{title}</span> {detail}
+    </>
   );
 }
 
@@ -201,44 +226,46 @@ function Setup({
   chef,
   secret,
   started,
+  tried,
 }: {
   chef: Chef;
-  secret: string | null;
+  secret: FreshToken | null;
   /** It has checked in before, so it's connected: only starting it is left. */
   started: boolean;
+  /** The command runs somewhere, but its agent hasn't checked in. */
+  tried: boolean;
 }) {
   const [client, setClient] = useState<ClientId>("claude-code");
   const [scheduler, setScheduler] = useState(false);
   const name = chef.displayName;
   const work = { name, does: chef.chef.does };
-  const { file, connect, run } = chefCommands(client, work, {
-    url: mcpUrl(window.location.origin),
-    token: secret ?? undefined,
-  });
-  // Claude Code keeps the token itself; the others read it from the terminal they're started in.
-  const connects = client !== "claude-code" || !started || secret !== null;
-  const command = [connects ? connect : null, scheduler ? null : run].filter(Boolean).join("\n\n");
+  const origin = window.location.origin;
+  const { file, connect, run, again } = chefCommands(client, work, { origin, ...secret });
+  // With a new token everything has to be set up. Without one, it's a restart where it ran before.
+  const command = scheduler ? connect : secret ? `${connect}\n\n${run}` : again;
   const steps: { title: string; body: ReactNode }[] = [];
   if (file)
     steps.push({
       title: `Add this to ${file.path} in your project`,
       body: <Snippet text={file.text} label={`Copy ${file.path}`} />,
     });
-  if (command)
+  if (!scheduler || secret)
     steps.push({
       title: "Run this in a terminal, in your project's folder",
       body: (
         <>
           <Commands text={command} label="Copy command" />
-          {connects && !secret && (
-            <Note>
-              The token was only shown once. Use the one you saved, or create a new one above.
-            </Note>
-          )}
           {!scheduler && (
             <Note>
-              Leave the terminal open: {name} checks in now, and again {WAKE_MINUTES} minutes after
-              every turn. Ctrl+C stops it. {permissions(client, chef.chef.does)}
+              Leave the terminal open. {name} starts now, then looks for work every minute. It only
+              uses your agent&apos;s quota when there&apos;s something to do. Ctrl+C stops it, twice
+              while it&apos;s working. {permissions(client, chef.chef.does)}
+            </Note>
+          )}
+          {!secret && (
+            <Note>
+              This is for the computer it ran on before, where its token is saved. For another one,
+              create a new token first.
             </Note>
           )}
         </>
@@ -254,6 +281,8 @@ function Setup({
             Use your agent app&apos;s scheduled tasks, or cron, in the same folder and with a fresh
             session each time. Allow {chefServerName(name)} to run without asking, or {name} stops
             at its first step.
+            {client !== "claude-code" &&
+              ` It needs the token as ${chefTokenVar(name)}, which is saved in ${tokenFile(name, origin)}.`}
           </Note>
         </>
       ),
@@ -282,7 +311,9 @@ function Setup({
           {!started && (
             <Step number={steps.length + 1} title={`Wait for ${name} to check in`}>
               <p className="text-text-secondary text-sm text-pretty" role="status">
-                Nothing yet. This page changes by itself when it does, usually within a minute.
+                {tried
+                  ? `The command runs, but ${name}'s agent hasn't checked in. Look at what it says in the terminal: often it has to sign in first.`
+                  : "Nothing yet. This page changes by itself when it does, usually within a minute."}
               </p>
             </Step>
           )}

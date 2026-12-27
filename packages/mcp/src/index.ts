@@ -18,3 +18,4 @@ export {
   type Audience,
   type ToolName,
 } from "./tools";
+export { createWorkHandler, WORK_PATH } from "./work";

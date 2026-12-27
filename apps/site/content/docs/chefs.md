@@ -32,8 +32,9 @@ The command is written for macOS, Linux and WSL. On Windows without WSL, use [a 
 Pantry keeps the board, the limits and the questions. The agent runs on your side, on your own computer or a server.
 Pantry never runs a model and never touches your code.
 
-An agent wakes up, calls `check_in`, does what it says, and sleeps. It doesn't have to remember anything: its rules,
-what it has, what came back and what's ready all come from Pantry.
+The command you pasted asks Pantry every minute whether there's something to do. Only then it starts the agent, which
+calls `check_in`, does what it says, and stops. The agent doesn't have to remember anything: its rules, what it has,
+what came back and what's ready all come from Pantry.
 
 Nobody is there to click "allow", so the command says what the agent may do without asking:
 
@@ -45,20 +46,30 @@ Nobody is there to click "allow", so the command says what the agent may do with
 
 ## Keep it running
 
-The chef works for as long as that terminal is open and the computer is awake. It checks in 30 minutes after every
-turn. To change that, change `sleep 1800`, which is in seconds. Every check-in uses a little of your agent's quota, also
-when there's nothing to do. Ctrl+C stops it.
+The chef works for as long as that terminal is open and the computer is awake. Ctrl+C stops it, twice while it's
+working. While it waits it uses none of your agent's quota: that's only for when there's something to do. It starts
+within about a minute when you assign or label an issue, answer its question, send work back or approve it.
 
-If a chef hasn't checked in for a day and a half, **Needs you** says that it stopped. Its page has the command to start
-it again.
+Asking every minute is about 45,000 small requests a month per chef, which count on your Vercel and Convex plans. To
+ask less often, change `sleep 60`, which is in seconds.
+
+To start it again on the same computer, copy the command from its page. It needs no new token: the first time, the
+command saved it in a file in `~/.pantry` that only you can read. For another computer, click **New token** and use the
+command you get then. The old one stops working.
+
+**Needs you** says when something is wrong:
+
+- **It has stopped**: nothing has been heard from it for a day and a half. Start it again.
+- **It can't work**: its agent starts but doesn't check in. Look at its terminal. Often it's signed out or out of quota.
+  Pantry tries again every 30 minutes, so a broken agent doesn't run all day.
+
+Claude Code can sign you out after a while. For a chef that runs unattended, sign in with `claude setup-token`.
 
 To run it without a terminal, click **Use a scheduler instead**. You get the command that connects it and the
-instructions to schedule: in your agent app's scheduled tasks, or with cron. Then:
-
-- Run it in the project's folder, in a fresh session each time.
-- Allow its Pantry server (like `pantry-toast`) to be used without asking. If the agent has to ask, it stops at its
-  first step and never checks in.
-- Claude Code can sign you out after a while. For a chef that runs unattended, sign in with `claude setup-token`.
+instructions to schedule, in your agent app's scheduled tasks or with cron. Run them in the project's folder, in a fresh
+session each time, and allow its Pantry server (like `pantry-toast`) to be used without asking. If the agent has to ask,
+it stops at its first step and never checks in. On a schedule the agent starts every time, also when there's nothing to
+do, which uses a little of its quota.
 
 If two sessions of the same chef overlap, the second leaves the issue alone and stops, or takes the next one if the
 chef may work on more **At once**. After 45 minutes without a word it takes over what the first one left.

@@ -1,10 +1,24 @@
 import type { Doc, Id } from "@pantry/backend/dataModel";
-import { QUIET_CHEF_MS, STALE_RUN_MS, type Chef } from "@pantry/backend/rules";
+import {
+  FAILING_MS,
+  QUIET_CHEF_MS,
+  STALE_RUN_MS,
+  type Chef,
+  type ChefSigns,
+} from "@pantry/backend/rules";
 import { describe, expect, it } from "vitest";
 import { assignees, personOf } from "../lib/people";
 import { issueFlag } from "./issue-flags";
 import { needsYou, type Inbox } from "./needs-you";
-import { chefCommands, chefPrompt, chefServerName, chefTokenVar, JOBS, readyLabel } from "./setup";
+import {
+  chefCommands,
+  chefPrompt,
+  chefServerName,
+  chefTokenVar,
+  JOBS,
+  readyLabel,
+  tokenFile,
+} from "./setup";
 import { chefStatus, moodOf } from "./status";
 
 const NOW = 1_800_000_000_000;
@@ -39,11 +53,14 @@ const run = (state: string, key = "WEB-1", updatedAt = NOW) => ({
 
 describe("chefStatus", () => {
   const toast = member("Toast", {}) as Chef;
-  const status = (
-    runs: ReturnType<typeof run>[],
-    chef = toast,
-    checkedInAt: number | null = NOW - 60_000,
-  ) => chefStatus(chef, { connected: true, checkedInAt, runs }, NOW);
+  const signs = (seen: Partial<ChefSigns> = {}): ChefSigns => ({
+    checkedInAt: NOW - 60_000,
+    seenAt: NOW - 60_000,
+    failingSince: null,
+    ...seen,
+  });
+  const status = (runs: ReturnType<typeof run>[], chef = toast, agent = signs()) =>
+    chefStatus(chef, { connected: true, ...agent, runs }, NOW);
 
   it("puts what needs a person before what it's working on", () => {
     expect(status([run("running")])).toMatchObject({ mood: "working", short: "On WEB-1" });
@@ -62,20 +79,36 @@ describe("chefStatus", () => {
 
   it("never says a chef works before its agent checked in, and says so when it stopped", () => {
     // A token alone, or an agent that connected but wasn't allowed to do anything, looks like this.
-    expect(status([], toast, null).short).toBe("Not started");
-    expect(status([], toast, NOW - 24 * 60 * 60_000).short).toBe("Off shift");
-    expect(status([], toast, NOW - QUIET_CHEF_MS - 1)).toMatchObject({
+    const never = signs({ checkedInAt: null, seenAt: null });
+    expect(status([], toast, never).short).toBe("Not started");
+    // Even when the command that starts it runs.
+    expect(status([], toast, { ...never, seenAt: NOW }).short).toBe("Not started");
+    expect(status([], toast, signs({ seenAt: NOW - 24 * 60 * 60_000 })).short).toBe("Off shift");
+    const old = NOW - QUIET_CHEF_MS - 1;
+    expect(status([], toast, signs({ checkedInAt: old, seenAt: old }))).toMatchObject({
       mood: "stuck",
       short: "Stopped",
     });
+    // Nothing to do for days, but its loop still asks.
+    expect(status([], toast, signs({ checkedInAt: old })).short).toBe("Off shift");
+  });
+
+  it("tells an agent that can't work from one that just started", () => {
+    const failing = (ms: number) => status([], toast, signs({ failingSince: NOW - ms }));
+    expect(failing(60_000).short).toBe("Off shift");
+    expect(failing(FAILING_MS + 1)).toMatchObject({ mood: "stuck", short: "Can't work" });
   });
 
   it("tells paused, unconnected and idle apart", () => {
     expect(status([]).short).toBe("Off shift");
     expect(status([], member("Toast", { pausedAt: 1 }) as Chef).short).toBe("Paused");
-    expect(chefStatus(toast, { connected: false, checkedInAt: null, runs: [] }, NOW).short).toBe(
-      "Not connected",
-    );
+    expect(
+      chefStatus(
+        toast,
+        { connected: false, ...signs({ checkedInAt: null, seenAt: null }), runs: [] },
+        NOW,
+      ).short,
+    ).toBe("Not connected");
   });
 });
 
@@ -128,11 +161,18 @@ describe("needsYou", () => {
         run("givenBack", "WEB-3"),
       ],
       chefs: [
-        { chefId: "Toast", checkedInAt: NOW - 60_000 },
-        { chefId: "Jam", checkedInAt: NOW - QUIET_CHEF_MS - 1 },
+        { chefId: "Toast", checkedInAt: NOW, seenAt: NOW, failingSince: null },
+        { chefId: "Jam", checkedInAt: 1, seenAt: NOW - QUIET_CHEF_MS - 1, failingSince: null },
+        { chefId: "Egg", checkedInAt: 1, seenAt: NOW, failingSince: NOW - FAILING_MS - 1 },
       ],
     } as unknown as Inbox;
-    expect(needsYou(inbox, NOW)).toMatchObject({ count: 3, stopped: [{ chefId: "Jam" }] });
+    expect(needsYou(inbox, NOW)).toMatchObject({
+      count: 4,
+      stopped: [
+        { chefId: "Jam", health: "stopped" },
+        { chefId: "Egg", health: "failing" },
+      ],
+    });
     expect(needsYou(inbox, NOW).stuck.map((row) => row.issue.key)).toEqual(["WEB-2", "WEB-3"]);
   });
 });
@@ -167,18 +207,39 @@ describe("setting a chef up", () => {
   });
 
   describe("the command to paste", () => {
-    const at = { url: "https://pantry.example.com/api/mcp", token: "pan_secret" };
+    const at = { origin: "https://pantry.example.com", token: "pan_secret" };
     const toast = { name: "Toast", does: "work" as const };
 
-    it("connects, lets the agent work with nobody there, and never overlaps with itself", () => {
-      const { connect, run } = chefCommands("claude-code", toast, at);
-      expect(connect).toBe(
-        'claude mcp add --transport http pantry-toast https://pantry.example.com/api/mcp --header "Authorization: Bearer pan_secret"',
+    it("keeps the token, connects, and starts the agent again only when there's work", () => {
+      const { connect, run, again } = chefCommands("claude-code", toast, at);
+      expect(connect.split("\n")).toEqual([
+        "PANTRY_TOAST_TOKEN=pan_secret",
+        '(umask 077; mkdir -p ~/.pantry; echo "$PANTRY_TOAST_TOKEN" > ~/.pantry/pantry.example.com-pantry-toast)',
+        'claude mcp add --transport http pantry-toast https://pantry.example.com/api/mcp --header "Authorization: Bearer $PANTRY_TOAST_TOKEN"',
+      ]);
+      const [open, agent, wait, close] = run.split("\n");
+      expect([open, close]).toEqual(["while true; do", "done"]);
+      expect(agent).toMatch(/^ {2}claude -p '.*' --permission-mode acceptEdits --allowedTools '/);
+      expect(agent).toContain("'mcp__pantry-toast,WebSearch,Bash(git *),");
+      expect(wait).toBe(
+        `  until curl -sm 30 -X POST -H "Authorization: Bearer $PANTRY_TOAST_TOKEN" https://pantry.example.com/api/chef/work | grep -q '^work'; do sleep 60; done`,
       );
-      expect(run).toMatch(/^while true; do\n {2}claude -p '.*'\n {2}sleep 1800\ndone$/);
-      expect(run).toContain("--permission-mode acceptEdits");
-      expect(run).toContain("'mcp__pantry-toast,WebSearch,Bash(git *),");
-      expect(run).not.toContain("pan_secret");
+      // Starting it again needs no secret: it's where the first time left it.
+      expect(again).toBe(
+        `PANTRY_TOAST_TOKEN=$(cat ~/.pantry/pantry.example.com-pantry-toast)\n\n${run}`,
+      );
+      expect(again).not.toContain("pan_secret");
+    });
+
+    it("clears the entry with the old token first, since Claude Code refuses a second one", () => {
+      const { connect } = chefCommands("claude-code", toast, { ...at, renewed: true });
+      expect(connect).toMatch(/claude mcp remove pantry-toast\nclaude mcp add /);
+    });
+
+    it("keeps chefs of two instances on one computer apart", () => {
+      const local = "http://localhost:3218";
+      expect(tokenFile("Toast", local)).toBe("~/.pantry/localhost-3218-pantry-toast");
+      expect(tokenFile("Toast", at.origin)).not.toBe(tokenFile("Toast", local));
     });
 
     it("doesn't let a reviewer edit files", () => {
@@ -189,9 +250,9 @@ describe("setting a chef up", () => {
 
     it("sets up Codex and Cursor from the environment", () => {
       const codex = chefCommands("codex", toast, at);
-      expect(codex.connect).toMatch(
-        /^export PANTRY_TOAST_TOKEN=pan_secret\ncodex mcp add pantry-toast /,
-      );
+      expect(codex.connect).toMatch(/^export PANTRY_TOAST_TOKEN=pan_secret\n/);
+      expect(codex.connect).toMatch(/\ncodex mcp add pantry-toast .*PANTRY_TOAST_TOKEN$/);
+      expect(codex.again).toMatch(/^export PANTRY_TOAST_TOKEN=\$\(cat /);
       expect(codex.run).toContain("--sandbox workspace-write");
       const cursor = chefCommands("cursor", toast, at);
       expect(cursor.file).toMatchObject({ path: ".cursor/mcp.json" });

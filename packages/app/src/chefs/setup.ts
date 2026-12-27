@@ -3,8 +3,9 @@ import type { PantryShape } from "@pantry/ui/lib/pantry-avatars";
 import {
   claudeCodeSnippet,
   codexSnippet,
-  cursorEnvSnippet,
   cursorSnippet,
+  mcpUrl,
+  TOKEN_PLACEHOLDER,
 } from "../screens/settings/mcp-snippets";
 
 /** Everything the app writes for a new chef: what jobs there are, its label and the command that starts it. */
@@ -120,8 +121,8 @@ export const CLIENTS = [
 ] as const;
 export type ClientId = (typeof CLIENTS)[number]["id"];
 
-/** How long a chef sleeps between two check-ins. */
-export const WAKE_MINUTES = 30;
+/** Where a chef's loop asks whether there's work (apps/web/app/api/chef/work). */
+const workUrl = (origin: string) => `${origin.replace(/\/+$/, "")}/api/chef/work`;
 
 /** Safe inside a shell command, whatever is in the chef's name. */
 export const shellQuote = (text: string) => `'${text.replace(/'/g, `'\\''`)}'`;
@@ -151,35 +152,56 @@ function agentCommand(client: ClientId, chef: ChefWork): string {
   }
 }
 
+/** Where a chef's token is kept on the computer it runs on, so starting it again needs no secret from here. */
+export function tokenFile(name: string, origin: string): string {
+  const host = new URL(origin).host.replace(/[^a-zA-Z0-9.-]+/g, "-");
+  return `~/.${brand.name.toLowerCase()}/${host}-${chefServerName(name)}`;
+}
+
 /**
- * What to paste, in order. `connect` is needed once per machine; `run` starts it and keeps it going: it waits
- * for a turn to end before it sleeps, so a chef never overlaps with itself. `file` is for clients that take
- * their MCP servers from one.
+ * What to paste, in order. `connect` is needed once per computer, with the token; `run` starts the chef and
+ * keeps it going: the agent takes a turn, and only takes another once Pantry says there's work. Asking is a
+ * plain request every minute, so waiting uses no quota, and a chef never overlaps with itself. `again` is
+ * `run` with the token read from where `connect` left it. `file` is for clients that take their MCP servers
+ * from one.
  */
 export function chefCommands(
   client: ClientId,
   chef: ChefWork,
-  { url, token }: { url: string; token?: string },
-): { file?: { path: string; text: string }; connect: string | null; run: string } {
+  { origin, token, renewed = false }: { origin: string; token?: string; renewed?: boolean },
+): { file?: { path: string; text: string }; connect: string; run: string; again: string } {
   const server = chefServerName(chef.name);
   const tokenVar = chefTokenVar(chef.name);
-  const env = cursorEnvSnippet(token, tokenVar);
-  const loop = [
+  const url = mcpUrl(origin);
+  const saved = tokenFile(chef.name, origin);
+  // Codex and Cursor read the variable themselves. Claude Code doesn't, so its agent needn't see it.
+  const set = client === "claude-code" ? "" : "export ";
+  const add =
+    client === "claude-code"
+      ? [
+          // It refuses a name it already has, and would keep using the token that was replaced.
+          ...(renewed ? [`claude mcp remove ${server}`] : []),
+          claudeCodeSnippet(url, `$${tokenVar}`, server),
+        ]
+      : client === "codex"
+        ? [codexSnippet(url, server, tokenVar)]
+        : [];
+  const run = [
     "while true; do",
     `  ${agentCommand(client, chef)}`,
-    `  sleep ${WAKE_MINUTES * 60}`,
+    `  until curl -sm 30 -X POST -H "Authorization: Bearer $${tokenVar}" ${workUrl(origin)} | grep -q '^work'; do sleep 60; done`,
     "done",
   ].join("\n");
-  switch (client) {
-    case "claude-code":
-      return { connect: claudeCodeSnippet(url, token, server), run: loop };
-    case "codex":
-      return { connect: `${env}\n${codexSnippet(url, server, tokenVar)}`, run: loop };
-    case "cursor":
-      return {
-        file: { path: ".cursor/mcp.json", text: cursorSnippet(url, server, tokenVar) },
-        connect: env,
-        run: loop,
-      };
-  }
+  return {
+    ...(client === "cursor"
+      ? { file: { path: ".cursor/mcp.json", text: cursorSnippet(url, server, tokenVar) } }
+      : {}),
+    connect: [
+      `${set}${tokenVar}=${token ?? TOKEN_PLACEHOLDER}`,
+      `(umask 077; mkdir -p ${saved.slice(0, saved.lastIndexOf("/"))}; echo "$${tokenVar}" > ${saved})`,
+      ...add,
+    ].join("\n"),
+    run,
+    again: `${set}${tokenVar}=$(cat ${saved})\n\n${run}`,
+  };
 }

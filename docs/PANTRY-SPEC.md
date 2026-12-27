@@ -56,7 +56,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 - Time and budget tracking.
 
 ### Not in v0.1 (later)
-- Public REST API (MCP is the only integration surface in v0.1).
+- Public REST API (MCP is the only integration surface in v0.1; `POST /api/chef/work` is the one exception, see "Chefs").
 - Docs site and changelog page (README/GitHub cover docs initially).
 - Cycles (optional, off by default when they arrive), roadmaps, milestones.
 - AI helpers (notes → issues, split issue, duplicate detection, "what to do today").
@@ -82,8 +82,10 @@ A chef is an agent with a name, a job and limits that looks after a stream of wo
 - **Runs** (`runs`): one claim is one run: its state, worker thread, branch, preview, links and a summary. Plain text and URLs the agent fills in; Pantry doesn't read GitHub. No cost or usage.
 - **Decisions** (`decisions`): a question on an issue, for a person, with optional choices. The issue shows as waiting until a person answers in the app; agents can ask and withdraw, never answer. Works without chefs.
 - **Merging** (Kris, 27 Dec 2026; `chefStations.merging`), per chef and space, because the risk belongs to the repo: a person merges (default), the chef merges once a person approved it, or the chef merges when it's sure and pushes a branch when it isn't. The app shows this as one choice, push to a branch or merge to main, and for merging whether it waits for approval (on by default). A reviewer always looks first. Merging approved work is a run of its own, and `hand_over { merged: true }` moves the issue to Done. The agent does it with its own git; Pantry only tells it what it may do and refuses `merged` where it may not. No GitHub integration.
-- **Setup** is one command, made on the chef's page with its token in it: it adds the MCP server and runs the agent in a loop, with the permissions it needs to work with nobody there. What the agent is started with is one paragraph; its rules come from `check_in` (`convex/lib/chefRules.ts`), so they can change without anyone editing what they pasted.
-- **Running** means its agent called `check_in` (`apiTokens.checkedInAt`), never that a token exists or was used: an agent that connects but isn't allowed to call tools looks the same as one that works otherwise. A chef that has never checked in doesn't review or merge anything, so nothing waits for it. One that hasn't for 36 hours shows as stopped in Needs you.
+- **Setup** is one command, made on the chef's page with its token in it: it saves the token on that computer (`~/.pantry`, only readable by its owner), adds the MCP server and runs the agent in a loop, with the permissions it needs to work with nobody there. Starting it again takes the token from there.
+- **Starting the agent only for work** (Kris, 27 Dec 2026): between two turns the loop asks `POST /api/chef/work` every minute, and starts the agent when the answer is "work". It's the one exception to "no public REST API": a chef's token in, one word out, nothing to build on. The answer and `next` in `check_in` come from one rule (`chefSteps`). An agent that was started for something and did nothing about it isn't started for the same thing again for 30 minutes, and shows in Needs you as "can't work".
+- **What the agent is told** when it's started is one paragraph; its rules come from `check_in` (`convex/lib/chefRules.ts`), so they can change without anyone editing what they pasted.
+- **Running** means its agent called `check_in` (`apiTokens.checkedInAt`), never that a token exists or was used: an agent that connects but isn't allowed to call tools looks the same as one that works otherwise. A chef that has never checked in doesn't review or merge anything, so nothing waits for it. After that, its loop asking for work counts as a sign of life too; without any for 36 hours it shows as stopped in Needs you.
 - **Several sessions** of one chef: a run updated in the last 45 minutes belongs to another session, and `check_in` says to leave it alone. After that the next session takes over, with the branch.
 - **What it takes next** is one rule (`chefQueue`, `blockerFor`), used by `check_in`, by "Up next" on its page and by the line on the issue that says who takes it.
 - **Agent review:** a reviewing chef approves or asks for changes. After a set number of rounds (default 2, per space) the issue goes to the person whatever the verdict. A person never has to wait for it.
@@ -713,7 +715,7 @@ Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
-  a public REST API, webhooks, saved views UI, cycles, AI helpers, appearance themes,
+  a public REST API (except `POST /api/chef/work`), webhooks, saved views UI, cycles, AI helpers, appearance themes,
   local mode, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
 
 ## Commands

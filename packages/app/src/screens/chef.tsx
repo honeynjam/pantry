@@ -121,7 +121,7 @@ function ChefScreen({ data, chefId }: { data: WorkspaceData; chefId: string }) {
 
 function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData }) {
   const chef = result.chef as Chef;
-  const { canManage, current, next, past, token } = result;
+  const { agent, canManage, current, next, past } = result;
   const update = useMutation(api.chefs.update);
   const retire = useMutation(api.chefs.retire);
   const now = useNow();
@@ -131,11 +131,7 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
   const paused = chef.chef.pausedAt !== undefined;
   const retired = chef.chef.retiredAt !== undefined;
   const editable = canManage && !retired;
-  const status = chefStatus(
-    chef,
-    { connected: token !== null, checkedInAt: token?.checkedInAt ?? null, runs: current },
-    now,
-  );
+  const status = chefStatus(chef, { ...agent, runs: current }, now);
   const owner = data.members.find((member) => member._id === chef.chef.ownerId);
   const save = async (patch: Omit<FunctionArgs<typeof api.chefs.update>, "chefId">) => {
     try {
@@ -175,7 +171,7 @@ function ChefDetail({ data, result }: { data: WorkspaceData; result: ChefData })
         </SettingsGroup>
       )}
 
-      {editable && <ConnectChef chef={chef} token={token} />}
+      {editable && <ConnectChef chef={chef} agent={agent} />}
 
       {!retired && !paused && (
         <UpNext data={data} chef={chef} next={next} stations={result.stations} />

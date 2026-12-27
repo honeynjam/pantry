@@ -174,7 +174,7 @@ function TakersStrip({
     return (
       <Strip
         member={lookups.member(going[0]!.chefId)}
-        title={`${anyOf(going.map((row) => nameOf(row.chefId)))} ${issue.statusCategory === "started" ? "carries on with this" : "takes this"} at its next check-in`}
+        title={`${anyOf(going.map((row) => nameOf(row.chefId)))} ${issue.statusCategory === "started" ? "carries on with this next" : "takes this next"}`}
       />
     );
   const first = here[0];
@@ -297,7 +297,7 @@ function RunStrip({
         run.state === "waiting"
           ? `${name} is waiting for your answer`
           : run.state === "answered"
-            ? `${name} has your answer and carries on at its next check-in`
+            ? `${name} has your answer and carries on in a moment`
             : quiet
               ? `${name} has gone quiet`
               : `${name} is ${doing}`

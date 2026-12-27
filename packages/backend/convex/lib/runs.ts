@@ -8,10 +8,12 @@ import { changeStatus, firstStatus, updateIssue } from "./issues";
 import { issueSpaceId } from "./model";
 import {
   isActiveChef,
+  LIVE_RUN_MS,
   matchesLabels,
   mergeRuleOf,
   readyToMerge,
   reviewRoundsOf,
+  THREAD_CHECK_MS,
   type Chef,
   type MergeRule,
 } from "./rules";
@@ -178,6 +180,63 @@ export async function chefQueue(ctx: QueryCtx, desk: Desk) {
     /** What a person handed it comes before what it finds itself. */
     ready: [...handed.sort(byPriority), ...open.sort(byPriority)],
   };
+}
+
+export type Step = {
+  why: "answered" | "thread" | "left" | "merge" | "sentBack" | "ready";
+  /** What it's about: an issue, or the run it already has. */
+  id: Id<"issues"> | Id<"runs">;
+  run?: Doc<"runs">;
+  /** When it's time for it. 0 is now; a run is only looked at again once it has been quiet for a while. */
+  from: number;
+};
+
+/**
+ * Everything a chef has to do, most pressing first. The one rule behind both `next` in check_in and whether
+ * its agent is started at all (`mcp.chefWork`), so it's never started for nothing, and never left asleep. No
+ * clock in here: a cached query has to stay true.
+ */
+export function chefSteps(desk: Desk, queue: Awaited<ReturnType<typeof chefQueue>>): Step[] {
+  const { chef, runs, held } = desk;
+  const about = (run: Doc<"runs">, why: Step["why"], from: number) => ({
+    why,
+    id: run._id,
+    run,
+    from,
+  });
+  const claims = (why: Step["why"], issues: Doc<"issues">[]) =>
+    issues.map((issue) => ({ why, id: issue._id, from: 0 }));
+  const room = chef.chef.pausedAt === undefined && held < chef.chef.limit;
+  return [
+    ...runs.filter((run) => run.state === "answered").map((run) => about(run, "answered", 0)),
+    ...runs
+      .filter((run) => run.state === "running")
+      .map((run) =>
+        // Work in a thread of its own is looked after; anything else running belongs to another session,
+        // until that one has said nothing for so long that it must have stopped.
+        run.thread
+          ? about(run, "thread", run.updatedAt + THREAD_CHECK_MS)
+          : about(run, "left", run.updatedAt + LIVE_RUN_MS),
+      ),
+    ...(room
+      ? [
+          ...claims("merge", queue.toMerge),
+          ...claims("sentBack", queue.sentBack),
+          ...claims("ready", queue.ready),
+        ]
+      : []),
+  ];
+}
+
+/** Whether a chef has done anything to an issue since. */
+export async function movedSince(ctx: QueryCtx, desk: Desk, since: number) {
+  if (desk.runs.some((run) => run.updatedAt >= since)) return true;
+  const latest = await ctx.db
+    .query("runs")
+    .withIndex("by_chef", (q) => q.eq("chefId", desk.chef._id))
+    .order("desc")
+    .take(5);
+  return latest.some((run) => run.updatedAt >= since);
 }
 
 /**

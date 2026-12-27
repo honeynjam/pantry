@@ -1,7 +1,14 @@
 import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
-import { LIVE_RUN_MS, STALE_RUN_MS } from "./lib/rules";
+import {
+  chefHealth,
+  FAILING_MS,
+  LIVE_RUN_MS,
+  STALE_RUN_MS,
+  THREAD_CHECK_MS,
+  WAKE_RETRY_MS,
+} from "./lib/rules";
 import {
   activityOf,
   issueRow,
@@ -467,12 +474,14 @@ describe("one chef, several sessions", () => {
     expect((await checkIn(s, token)).next).toMatch(/stopped.*carry on where it left off/);
   });
 
-  it("checks on work that runs in a thread of its own, however recent", async () => {
+  it("looks after work that runs in a thread of its own, but not every minute", async () => {
     const s = await setUp();
     const { token } = await hire(s, "Toast");
     const { key } = await mcpIssue(s, "In a thread");
     await claim(s, token, key);
     await s.t.mutation(api.mcp.updateRun, { token, key, thread: "t-1" });
+    expect((await checkIn(s, token)).next).toMatch(/its thread is on it. Leave it alone/);
+    await quietFor(s, THREAD_CHECK_MS);
     expect((await checkIn(s, token)).next).toMatch(/check on the work in its thread/);
   });
 
@@ -502,6 +511,115 @@ describe("one chef, several sessions", () => {
     const review = (await checkIn(s, egg.token)).rules.join(" ");
     expect(review).toContain("review_issue");
     expect(review).not.toContain("hand_over");
+  });
+});
+
+describe("starting a chef only when there's work", () => {
+  const work = (s: Setup, token: string) => s.t.query(api.mcp.chefWork, { token });
+  /** What the loop does: ask, and start the agent if it's time. */
+  async function poll(s: Setup, token: string, at = Date.now()) {
+    const { from, reason } = await work(s, token);
+    const due = reason !== null && from <= at;
+    await s.t.mutation(api.mcp.markPoll, { token, ...(due ? { reason } : {}) });
+    return due;
+  }
+
+  it("is for what it can claim, and nothing else", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const { key } = await mcpIssue(s, "Not for it");
+    expect(await work(s, token)).toMatchObject({ from: null, reason: null });
+    const issueId = (await issueRow(s.t, key))!._id;
+    await s.as.mutation(api.issues.update, { issueId, assigneeId: chefId });
+    expect(await work(s, token)).toMatchObject({ from: 0, reason: `ready:${issueId}` });
+    await s.as.mutation(api.chefs.update, { chefId, paused: true });
+    expect(await work(s, token)).toMatchObject({ from: null });
+    await s.as.mutation(api.chefs.update, { chefId, paused: false });
+
+    // Busy: the next one waits until there's room. A question answered is work at once.
+    const next = await mcpIssue(s, "Also", { assignee: "Toast" });
+    await claim(s, token, key);
+    const busy = await work(s, token);
+    expect(busy.reason).toMatch(/^left:/);
+    expect(busy.from).toBeGreaterThan(Date.now() + LIVE_RUN_MS - 60_000);
+    await s.t.mutation(api.mcp.askDecision, { token, key, question: "Which?" });
+    expect((await work(s, token)).reason).toBe(`ready:${(await issueRow(s.t, next.key))!._id}`);
+    const [decision] = (await inbox(s)).decisions;
+    await s.as.mutation(api.decisions.answer, { decisionId: decision!._id, answer: "This" });
+    expect((await work(s, token)).reason).toMatch(/^answered:/);
+  });
+
+  it("agrees with what check_in then says", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    expect((await work(s, token)).from).toBeNull();
+    expect((await checkIn(s, token)).next).toMatch(/Nothing to do/);
+    const { key } = await mcpIssue(s, "One");
+    expect((await work(s, token)).from).toBe(0);
+    expect((await checkIn(s, token)).next).toMatch(/Claim the first/);
+    await claim(s, token, key);
+    expect((await work(s, token)).from).toBeGreaterThan(Date.now());
+    expect((await checkIn(s, token)).next).toMatch(/Leave it alone/);
+    await quietFor(s, LIVE_RUN_MS);
+    expect((await work(s, token)).from).toBeLessThanOrEqual(Date.now());
+    expect((await checkIn(s, token)).next).toMatch(/carry on where it left off/);
+  });
+
+  it("starts straight away for the next issue, and for one that comes back twice", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    const first = await mcpIssue(s, "One");
+    const second = await mcpIssue(s, "Two");
+    for (const { key } of [first, second]) {
+      expect(await poll(s, token)).toBe(true);
+      await claim(s, token, key);
+      await handOver(s, token, key);
+    }
+    const issueId = (await issueRow(s.t, first.key))!._id;
+    for (let round = 0; round < 2; round++) {
+      expect(await poll(s, token)).toBe(false);
+      await s.as.mutation(api.inbox.sendBack, { issueId, comment: "Again" });
+      expect(await poll(s, token)).toBe(true);
+      await claim(s, token, first.key);
+      await handOver(s, token, first.key);
+    }
+  });
+
+  it("doesn't keep starting an agent that does nothing, and says so", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast");
+    await mcpIssue(s, "Waits");
+    const agent = async () => (await s.as.query(api.chefs.get, { chefId }))!.agent;
+    expect(await poll(s, token)).toBe(true);
+    const since = (await agent()).failingSince;
+    expect(since).not.toBeNull();
+    expect(await poll(s, token)).toBe(false);
+    expect(await poll(s, token, Date.now() + WAKE_RETRY_MS)).toBe(true);
+    // Failing since the first time, not the last.
+    expect((await agent()).failingSince).toBe(since);
+    expect(chefHealth(await agent(), since! + FAILING_MS + 1)).toBe("failing");
+    expect((await inbox(s)).chefs).toMatchObject([{ chefId, failingSince: since }]);
+    // Something new is worth another try, and a check-in ends it.
+    await mcpIssue(s, "More urgent", { priority: 1 });
+    expect(await poll(s, token)).toBe(true);
+    await s.t.mutation(api.mcp.markCheckIn, { token });
+    expect((await agent()).failingSince).toBeNull();
+    expect(chefHealth(await agent(), Date.now())).toBe("running");
+  });
+
+  it("shows a chef with nothing to do as running, but one that never checked in as new", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast", "work", { idle: true });
+    await poll(s, token);
+    const { agent } = (await s.as.query(api.chefs.get, { chefId }))!;
+    expect(agent).toMatchObject({ checkedInAt: null, seenAt: expect.any(Number) });
+    expect(chefHealth(agent, Date.now())).toBe("new");
+    expect((await inbox(s)).chefs).toEqual([]);
+  });
+
+  it("is for a chef's own token", async () => {
+    const s = await setUp();
+    expect(await messageOf(work(s, s.token))).toMatch(/only chefs can do that/);
   });
 });
 

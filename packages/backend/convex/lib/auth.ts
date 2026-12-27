@@ -112,8 +112,13 @@ export async function findToken(
 
 /** The chef behind an MCP call; a person's token gets an error that says how to get a chef's. */
 export async function requireChef(ctx: QueryCtx | MutationCtx, token: string): Promise<Chef> {
-  const { member } = await requireToken(ctx, token);
-  if (isChef(member)) return member;
+  return (await requireChefToken(ctx, token)).chef;
+}
+
+/** `requireChef` with the token's row, for what the app keeps about its agent. */
+export async function requireChefToken(ctx: QueryCtx | MutationCtx, token: string) {
+  const { member, apiToken } = await requireToken(ctx, token);
+  if (isChef(member)) return { chef: member, apiToken };
   throw new ConvexError({
     code: "NOT_A_CHEF",
     message:

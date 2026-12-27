@@ -272,24 +272,29 @@ function StuckRow({
   );
 }
 
-/** A chef that was running and isn't any more: nothing it should be doing gets done until somebody starts it. */
+/** A chef that has stopped, or whose agent can't do anything: its work waits until somebody has a look. */
 function StoppedRow({ stopped, lookups }: { stopped: Items["stopped"][number]; lookups: Lookups }) {
   const { Link } = useNavigation();
   const update = useMutation(api.chefs.update);
   const now = useNow();
+  const failing = stopped.health === "failing";
   const chef = lookups.member(stopped.chefId);
   const name = chef?.displayName ?? "A chef";
   return (
     <li className="flex flex-wrap items-start gap-x-3 gap-y-2 px-4 py-3">
       <PersonAvatar person={personOf(chef)} mood="stuck" size="lg" className="mt-0.5" />
       <div className="flex min-w-0 flex-1 basis-60 flex-col gap-1">
-        <span className="text-foreground text-sm font-medium">{name} has stopped</span>
+        <span className="text-foreground text-sm font-medium">
+          {failing ? `${name} can't work` : `${name} has stopped`}
+        </span>
         <span className="text-muted-foreground text-xs">
-          Last checked in <Ago at={stopped.checkedInAt} now={now} />
+          {failing ? "Trying since " : "Last seen "}
+          <Ago at={(failing ? stopped.failingSince : stopped.seenAt)!} now={now} />
         </span>
         <p className="text-text-secondary text-sm text-pretty">
-          It only runs while its terminal or scheduler does. Start it again, or pause it if you
-          don&apos;t need it now.
+          {failing
+            ? "Its agent starts but doesn't check in. Its terminal says why: often it's signed out or out of quota."
+            : "It only runs while its terminal or scheduler does. Start it again, or pause it if you don't need it now."}
         </p>
       </div>
       <div className="flex items-center gap-1.5 max-sm:pl-11">
@@ -312,7 +317,7 @@ function StoppedRow({ stopped, lookups }: { stopped: Items["stopped"][number]; l
           nativeButton={false}
           render={<Link href={routes.chef(stopped.chefId)} />}
         >
-          Start it again
+          {failing ? `Open ${name}` : "Start it again"}
         </Button>
       </div>
     </li>

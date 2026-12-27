@@ -2,7 +2,7 @@ import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Actor } from "./lib/activity";
-import { findToken, requireChef, requireToken } from "./lib/auth";
+import { findToken, requireChef, requireChefToken, requireToken } from "./lib/auth";
 import { chefRules } from "./lib/chefRules";
 import { checkOwnLabels, peopleOnly, requireOwnSpace } from "./lib/chefs";
 import { addComment as insertComment } from "./lib/comments";
@@ -50,20 +50,23 @@ import {
   isPerson,
   isStaleRun,
   isTerminal,
-  LIVE_RUN_MS,
   reviewRoundsOf,
+  WAKE_RETRY_MS,
   type Chef,
 } from "./lib/rules";
 import {
   chefDesk,
   chefQueue,
+  chefSteps,
   claim,
   giveBack,
   giveVerdict,
   handOver as finishRun,
   lastBranch,
   mergePlan,
+  movedSince,
   updateRun as patchRun,
+  type Step,
 } from "./lib/runs";
 import { searchIssues as findIssues } from "./lib/search";
 import {
@@ -1071,10 +1074,55 @@ async function lastPersonComment(ctx: QueryCtx, issueId: Id<"issues">) {
 export const markCheckIn = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
-    await requireChef(ctx, token);
-    const { apiToken } = await requireToken(ctx, token);
+    const { apiToken } = await requireChefToken(ctx, token);
     const now = Date.now();
-    await ctx.db.patch("apiTokens", apiToken._id, { checkedInAt: now, lastUsedAt: now });
+    await ctx.db.patch("apiTokens", apiToken._id, {
+      checkedInAt: now,
+      lastUsedAt: now,
+      failingSince: undefined,
+    });
+  },
+});
+
+/**
+ * Whether a chef's agent has something to do, for the loop that starts it (POST /api/chef/work): asked every
+ * minute, so it answers from data alone and Convex can keep the answer until that changes. `from` is when it's
+ * time for it, which the caller compares with its clock; null when there's nothing.
+ */
+export const chefWork = query({
+  args: { token: v.string() },
+  handler: async (ctx, { token }) => {
+    const { chef, apiToken } = await requireChefToken(ctx, token);
+    const polledAt = apiToken.polledAt ?? null;
+    const desk = await chefDesk(ctx, chef);
+    const steps = chefSteps(desk, await chefQueue(ctx, desk));
+    if (steps.length === 0) return { from: null, reason: null, polledAt };
+    const first = steps.reduce((best, step) => (step.from < best.from ? step : best));
+    const reason = `${first.why}:${first.id}`;
+    const { wokeAt, wokeFor } = apiToken;
+    // Woken for this before and nothing came of it: something is wrong with the agent, so not every minute.
+    const inVain =
+      wokeAt !== undefined && wokeFor === reason && !(await movedSince(ctx, desk, wokeAt));
+    return {
+      from: inVain ? Math.max(first.from, wokeAt + WAKE_RETRY_MS) : first.from,
+      reason,
+      polledAt,
+    };
+  },
+});
+
+/** What came of asking: a sign of life, and with a `reason`, that the agent is being started for it. */
+export const markPoll = mutation({
+  args: { token: v.string(), reason: v.optional(v.string()) },
+  handler: async (ctx, { token, reason }) => {
+    const { apiToken } = await requireChefToken(ctx, token);
+    const now = Date.now();
+    await ctx.db.patch("apiTokens", apiToken._id, {
+      polledAt: now,
+      ...(reason !== undefined
+        ? { wokeAt: now, wokeFor: reason, failingSince: apiToken.failingSince ?? now }
+        : {}),
+    });
   },
 });
 
@@ -1133,7 +1181,8 @@ export const checkIn = query({
     ).filter((row) => row !== null);
 
     const reviews = chef.chef.does === "review";
-    const { toMerge, sentBack, ready } = await chefQueue(ctx, desk);
+    const queue = await chefQueue(ctx, desk);
+    const { toMerge, sentBack, ready } = queue;
     const brief = (issue: Doc<"issues">) => ({
       key: issue.key,
       title: issue.title,
@@ -1156,13 +1205,9 @@ export const checkIn = query({
         free,
       },
       next: nextStep(chef, {
-        runs: desk.runs.flatMap((run) => {
-          const row = working.find((item) => item.id === run._id);
-          return row ? [{ ...run, key: row.key }] : [];
-        }),
-        merge: toMerge.length,
-        back: sentBack.length,
-        ready: ready.length,
+        steps: chefSteps(desk, queue).filter((step) => step.from <= now),
+        runs: desk.runs,
+        keyOf: (run) => working.find((row) => row.id === run._id)?.key ?? "Your issue",
         free,
         paused,
         now,
@@ -1228,37 +1273,42 @@ const minutes = (ms: number) => {
 function nextStep(
   chef: Chef,
   desk: {
-    runs: (Doc<"runs"> & { key: string })[];
-    merge: number;
-    back: number;
-    ready: number;
+    /** What it's time for, most pressing first. */
+    steps: Step[];
+    runs: Doc<"runs">[];
+    keyOf: (run: Doc<"runs">) => string;
     free: number;
     paused: boolean;
     now: number;
   },
 ): string {
   const finish = chef.chef.does === "review" ? "review_issue" : "hand_over";
-  const answered = desk.runs.find((run) => run.state === "answered");
-  if (answered) return `${answered.key}: your question was answered. Carry on with it.`;
+  const quiet = (run: Doc<"runs">) => minutes(desk.now - run.updatedAt);
+  const [step] = desk.steps;
+  if (step?.run) {
+    const { run, why } = step;
+    const key = desk.keyOf(run);
+    if (why === "answered") return `${key}: your question was answered. Carry on with it.`;
+    if (why === "thread")
+      return `${key}: check on the work in its thread, then update_run, ${finish} or release_issue.`;
+    return `${key}: the session that had it stopped, there's been nothing for ${quiet(run)}. Call update_run, carry on where it left off${run.branch ? ` (branch ${run.branch})` : ""}, then ${finish} or release_issue.`;
+  }
 
   // A session that wakes while another one is still at it must not start on the same issue.
-  const running = desk.runs.filter((run) => run.state === "running");
-  const quiet = (run: Doc<"runs">) => desk.now - run.updatedAt;
-  const left = running.find((run) => run.thread || quiet(run) >= LIVE_RUN_MS);
-  if (left?.thread)
-    return `${left.key}: check on the work in its thread, then update_run, ${finish} or release_issue.`;
-  if (left)
-    return `${left.key}: the session that had it stopped, there's been nothing for ${minutes(quiet(left))}. Call update_run, carry on where it left off${left.branch ? ` (branch ${left.branch})` : ""}, then ${finish} or release_issue.`;
-  const busy = running[0]
-    ? `${running[0].key} was updated ${minutes(quiet(running[0]))} ago, so another session of yours is on it. Leave it alone. `
+  const running = desk.runs.find((run) => run.state === "running");
+  const busy = running
+    ? `${desk.keyOf(running)} was updated ${quiet(running)} ago, so ${running.thread ? "its thread" : "another session of yours"} is on it. Leave it alone. `
     : "";
-
+  switch (step?.why) {
+    case "merge":
+      return `${busy}Your work was approved and is yours to merge. Claim it from toMerge first.`;
+    case "sentBack":
+      return `${busy}Something came back to you. Claim it from sentBack first.`;
+    case "ready":
+      return `${busy}Claim the first issue in ready with claim_issue.`;
+  }
   if (desk.paused) return `${busy}You're paused, so take nothing new. Stop here.`;
   if (desk.free === 0) return `${busy}You're at your limit. Stop here.`;
-  if (desk.merge > 0)
-    return `${busy}Your work was approved and is yours to merge. Claim it from toMerge first.`;
-  if (desk.back > 0) return `${busy}Something came back to you. Claim it from sentBack first.`;
-  if (desk.ready > 0) return `${busy}Claim the first issue in ready with claim_issue.`;
   return `${busy}Nothing to do. Stop here.`;
 }
 

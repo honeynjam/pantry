@@ -3,7 +3,7 @@ import type { Doc, Id } from "./_generated/dataModel";
 import { mutation, query } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
-import { chefsOn, liveToken, reviewDesk } from "./lib/chefs";
+import { chefsOn, chefSigns, liveToken, reviewDesk } from "./lib/chefs";
 import { addComment } from "./lib/comments";
 import { fail } from "./lib/errors";
 import { changeStatus, firstStatus, getIssue } from "./lib/issues";
@@ -39,7 +39,7 @@ const summaryRow = (issue: Doc<"issues">) => ({
 /**
  * Decisions for me, issues waiting for my review, my chefs' live and given-back runs, and when each of my
  * chefs last checked in. Who and what has gone quiet depends on the time, so the app decides that
- * (`isStaleRun`, `isQuietChef`) without a new read.
+ * (`isStaleRun`, `chefHealth`) without a new read.
  */
 export const list = query({
   args: {},
@@ -139,12 +139,6 @@ export const list = query({
     const atWork = (await chefsOn(ctx, me.workspaceId))
       ? mine.filter((chef) => isActiveChef(chef) && chef.chef.pausedAt === undefined)
       : [];
-    const checkIns = await Promise.all(
-      atWork.map(async (chef) => ({
-        chefId: chef._id,
-        checkedInAt: (await liveToken(ctx, chef._id))?.checkedInAt,
-      })),
-    );
     const runs = (
       await Promise.all(
         mine.flatMap((chef) =>
@@ -157,6 +151,15 @@ export const list = query({
         ),
       )
     ).flat();
+    const chefs = await Promise.all(
+      atWork.map(async (chef) => ({
+        chefId: chef._id,
+        ...chefSigns(
+          await liveToken(ctx, chef._id),
+          runs.filter((run) => run.chefId === chef._id),
+        ),
+      })),
+    );
     const chefRuns = (
       await Promise.all(
         runs.map(async (run) => ({ run, issue: await ctx.db.get("issues", run.issueId) })),
@@ -181,10 +184,8 @@ export const list = query({
       decisions: decisions.sort((a, b) => a._creationTime - b._creationTime),
       reviews: reviewItems.sort((a, b) => a.issue.updatedAt - b.issue.updatedAt),
       runs: chefRuns.sort((a, b) => a.updatedAt - b.updatedAt),
-      /** My chefs that have run before. One that never did is being set up: its page says so. */
-      chefs: checkIns.flatMap(({ chefId, checkedInAt }) =>
-        checkedInAt === undefined ? [] : [{ chefId, checkedInAt }],
-      ),
+      /** How the agents of my chefs are doing. One that never ran is being set up: its page says so. */
+      chefs: chefs.filter((chef) => chef.checkedInAt !== null),
     };
   },
 });

@@ -20,8 +20,11 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
 - Who merges a chef's work is `chefStations.merging`. What the agent is told about it comes only from `mergePlan`
   (convex/lib/runs.ts), and its other rules from convex/lib/chefRules.ts, never from the copied instructions, so
   changing them here is enough.
-- Whether a chef runs is `apiTokens.checkedInAt` (written by `check_in`), never `lastUsedAt` or having a token.
-- What a chef takes next is `chefQueue` (convex/lib/runs.ts), for its agent and the app alike.
+- Whether a chef runs is `apiTokens.checkedInAt` (written by `check_in`), never `lastUsedAt` or having a token. How its
+  agent is doing is `chefHealth` (convex/lib/rules.ts).
+- What a chef takes next is `chefQueue`, and what it has to do now is `chefSteps` (convex/lib/runs.ts), for its agent,
+  the app and POST /api/chef/work alike. `mcp.chefWork` is asked every minute per chef: keep the clock out of it, so
+  Convex can answer from its cache.
 - Chefs are optional (`workspaces.chefs`, off when missing). Anything that offers, assigns or reviews with chefs checks
   `chefsOn` (convex/lib/chefs.ts); in the app that's `usesChefs`.
 - `members.userId` is missing on chefs: `requireMember` returns a person, `isChef`/`isPerson` tell rows apart.

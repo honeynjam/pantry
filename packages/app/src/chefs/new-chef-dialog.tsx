@@ -135,7 +135,10 @@ function NewChefForm({
       });
       // Its command needs a token. If this fails the chef is there all the same, and its page offers one.
       try {
-        keepFreshToken(created.chefId, (await createToken({ chefId: created.chefId })).token);
+        keepFreshToken(created.chefId, {
+          token: (await createToken({ chefId: created.chefId })).token,
+          renewed: false,
+        });
       } catch {
         // Handled on its page.
       }

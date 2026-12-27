@@ -57,12 +57,45 @@ export const isStaleRun = (run: { state: string; updatedAt: number }, now: numbe
  */
 export const LIVE_RUN_MS = 45 * 60 * 1000;
 
-/** A chef that was running and hasn't checked in for this long has probably stopped. Longer than a day, for daily ones. */
-export const QUIET_CHEF_MS = 36 * 60 * 60 * 1000;
+/** How often a chef looks after work that runs in a thread of its own. */
+export const THREAD_CHECK_MS = 10 * 60 * 1000;
 
-/** Whether a chef that has run before went quiet. One that never checked in isn't quiet: it isn't set up yet. */
-export const isQuietChef = (checkedInAt: number | null | undefined, now: number) =>
-  checkedInAt != null && now - checkedInAt > QUIET_CHEF_MS;
+/**
+ * A chef that was woken for something and did nothing about it isn't woken for the same thing again before
+ * this: its agent is signed out, out of quota or not allowed to do its work, and every try costs quota.
+ */
+export const WAKE_RETRY_MS = 30 * 60 * 1000;
+
+/** What the app knows about a chef's agent (`chefs.list`, `chefs.get`, `inbox.list`). */
+export type ChefSigns = {
+  /** When it last called check_in: null until it has run once. */
+  checkedInAt: number | null;
+  /** The last sign of it, from the agent or from the loop that starts it. */
+  seenAt: number | null;
+  /** Since when it's started for work and doesn't check in. */
+  failingSince: number | null;
+};
+
+/** Seen this recently, it runs. The loop asks every minute, and that's written down every 10. */
+const RECENT_MS = 60 * 60 * 1000;
+/** Not seen for this long, it has stopped rather than sleeps with its laptop. Longer than a day, for daily ones. */
+export const QUIET_CHEF_MS = 36 * 60 * 60 * 1000;
+/** Failing for this long, it has been tried at least twice. */
+export const FAILING_MS = 40 * 60 * 1000;
+
+/**
+ * How a chef's agent is doing. `new`: never ran. `away`: not seen for a while, which is often only a closed
+ * laptop. `stopped` and `failing` need a person.
+ */
+export function chefHealth(
+  { checkedInAt, seenAt, failingSince }: ChefSigns,
+  now: number,
+): "new" | "running" | "away" | "stopped" | "failing" {
+  if (checkedInAt === null || seenAt === null) return "new";
+  if (now - seenAt > QUIET_CHEF_MS) return "stopped";
+  if (failingSince !== null && now - failingSince > FAILING_MS) return "failing";
+  return now - seenAt > RECENT_MS ? "away" : "running";
+}
 
 /** Agent review rounds before the issue goes to a person whatever the verdict. */
 export const DEFAULT_REVIEW_ROUNDS = 2;

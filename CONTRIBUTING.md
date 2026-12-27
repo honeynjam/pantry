@@ -68,7 +68,8 @@ A PR for any of them will be closed, however good the work is:
 - GitHub pull request integration of any kind: PR links, branch or commit parsing, automatic status changes.
 - Agents running inside the app: no model calls, runners or agent processes. A chef is a member that an agent
   running somewhere else signs in as, over MCP.
-- A public REST API or webhooks. MCP is the integration surface.
+- A public REST API or webhooks. MCP is the integration surface. (`POST /api/chef/work` only tells the loop that keeps
+  a chef running whether to start its agent.)
 - Saved views, cycles, or AI helpers (summaries, issue splitting, duplicate detection and so on).
 - Client/Product workspace modes, appearance themes beyond light and dark, or a local mode.
 - A hosted plan, billing, or a Cloudflare deploy.

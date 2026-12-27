@@ -13,6 +13,7 @@ import { requireMember } from "./lib/auth";
 import { avatarValidator } from "./lib/avatar";
 import { brand } from "./lib/brand";
 import {
+  chefSigns,
   chefStations,
   getChef,
   liveToken,
@@ -333,12 +334,6 @@ export const revokeToken = mutation({
 // Reading
 // ---------------------------------------------------------------------------------------------
 
-/** What the app shows of a chef's token. `checkedInAt` is null until its agent has run once. */
-async function tokenInfo(ctx: QueryCtx, chefId: Id<"members">) {
-  const token = await liveToken(ctx, chefId);
-  return token ? { tokenPrefix: token.tokenPrefix, checkedInAt: token.checkedInAt ?? null } : null;
-}
-
 const MAX_UP_NEXT = 5;
 
 /** What the chef takes next, as check_in would tell it. Nothing while it's paused, retired or turned off. */
@@ -392,12 +387,12 @@ export const list = query({
       chefs.map(async (chef) => {
         const [runs, token] = await Promise.all([
           currentRuns(ctx, chef._id),
-          tokenInfo(ctx, chef._id),
+          liveToken(ctx, chef._id),
         ]);
         return {
           chefId: chef._id,
-          connected: token !== null,
-          checkedInAt: token?.checkedInAt ?? null,
+          connected: token !== undefined,
+          ...chefSigns(token, runs),
           runs: runs.map((run) => ({
             _id: run._id,
             kind: run.kind,
@@ -411,7 +406,7 @@ export const list = query({
   },
 });
 
-/** One chef's page: where it works, its token (never the secret), what it has and what it did. */
+/** One chef's page: where it works, how its agent is doing, what it has and what it did. */
 export const get = query({
   args: { chefId: v.string() },
   handler: async (ctx, args) => {
@@ -421,7 +416,7 @@ export const get = query({
     if (!chef || chef.workspaceId !== me.workspaceId || !isChef(chef)) return null;
     const [stations, token, next, current, recent] = await Promise.all([
       chefStations(ctx, chef._id),
-      tokenInfo(ctx, chef._id),
+      liveToken(ctx, chef._id),
       upNext(ctx, chef),
       currentRuns(ctx, chef._id),
       ctx.db
@@ -440,7 +435,7 @@ export const get = query({
       chef,
       canManage: chef.chef.ownerId === me._id || me.role === "owner",
       stations,
-      token,
+      agent: { connected: token !== undefined, ...chefSigns(token, current) },
       next,
       current,
       past: past.flatMap(({ run, issue }) => (issue ? [{ ...run, issue: issueLink(issue) }] : [])),

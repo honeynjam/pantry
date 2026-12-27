@@ -393,6 +393,13 @@ export default defineSchema({
     // A chef's token: when its agent last called check_in. `lastUsedAt` also moves when an agent only connects,
     // so this is the one that says the chef really runs. A new token starts without it.
     checkedInAt: v.optional(v.number()),
+    // A chef's token, from the loop that starts its agent (POST /api/chef/work): when it last asked whether
+    // there's work (written at most every 10 minutes), and when and for what it was last told to start the agent.
+    polledAt: v.optional(v.number()),
+    wokeAt: v.optional(v.number()),
+    wokeFor: v.optional(v.string()),
+    // The first time it was told so without the agent checking in since: it starts, but can't work.
+    failingSince: v.optional(v.number()),
     revokedAt: v.optional(v.number()),
     // Set on the access token of an OAuth connection (Claude, ChatGPT…): which connection it belongs
     // to and when it stops working. Personal API tokens have neither and never expire.
