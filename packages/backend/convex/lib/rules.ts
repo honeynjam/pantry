@@ -1,4 +1,5 @@
 import type { Doc, Id } from "../_generated/dataModel";
+import { TOKEN_TOUCH_INTERVAL_MS } from "./tokens";
 
 /**
  * Pure issue rules that the app's optimistic updates must apply exactly as the server does. No
@@ -66,18 +67,39 @@ export const THREAD_CHECK_MS = 10 * 60 * 1000;
  */
 export const WAKE_RETRY_MS = 30 * 60 * 1000;
 
+const ASK_SOONEST_MS = 60 * 1000;
+const ASK_LATEST_MS = 10 * 60 * 1000;
+
+/**
+ * How long a chef with nothing to do waits before it asks again. Work only comes from somebody doing something,
+ * so it asks every minute while things are moving, and less the longer it has been quiet: a tenth of that, up
+ * to 10 minutes. Next to asking every minute that's 70 to 87% fewer requests, and most work still waits less
+ * than a minute (simulated, 27 Dec 2026). `from`: when something it knows of is due, which it never sleeps past.
+ */
+export function askAgainIn(
+  { activeAt, from }: { activeAt: number; from: number | null },
+  now: number,
+): number {
+  const quiet = Math.min(ASK_LATEST_MS, (now - activeAt) / 10);
+  return Math.max(ASK_SOONEST_MS, from === null ? quiet : Math.min(quiet, from - now));
+}
+
 /** What the app knows about a chef's agent (`chefs.list`, `chefs.get`, `inbox.list`). */
 export type ChefSigns = {
   /** When it last called check_in: null until it has run once. */
   checkedInAt: number | null;
   /** The last sign of it, from the agent or from the loop that starts it. */
   seenAt: number | null;
+  /** When it looks for work next. Null while its agent is at work, or when it runs on a schedule of its own. */
+  looksAt: number | null;
   /** Since when it's started for work and doesn't check in. */
   failingSince: number | null;
 };
 
-/** Seen this recently, it runs. The loop asks every minute, and that's written down every 10. */
+/** Seen this recently, it runs: an agent at work, or one on a schedule, shows no sign for a while. */
 const RECENT_MS = 60 * 60 * 1000;
+/** Once it said when it looks next, it's missed soon after: how often that's written down, and some slack. */
+const LATE_MS = TOKEN_TOUCH_INTERVAL_MS + 5 * 60 * 1000;
 /** Not seen for this long, it has stopped rather than sleeps with its laptop. Longer than a day, for daily ones. */
 export const QUIET_CHEF_MS = 36 * 60 * 60 * 1000;
 /** Failing for this long, it has been tried at least twice. */
@@ -88,13 +110,17 @@ export const FAILING_MS = 40 * 60 * 1000;
  * laptop. `stopped` and `failing` need a person.
  */
 export function chefHealth(
-  { checkedInAt, seenAt, failingSince }: ChefSigns,
+  { checkedInAt, seenAt, looksAt, failingSince }: ChefSigns,
   now: number,
 ): "new" | "running" | "away" | "stopped" | "failing" {
   if (checkedInAt === null || seenAt === null) return "new";
   if (now - seenAt > QUIET_CHEF_MS) return "stopped";
   if (failingSince !== null && now - failingSince > FAILING_MS) return "failing";
-  return now - seenAt > RECENT_MS ? "away" : "running";
+  const away =
+    looksAt === null
+      ? now - seenAt > RECENT_MS
+      : now > Math.max(looksAt + 5 * 60 * 1000, seenAt + LATE_MS);
+  return away ? "away" : "running";
 }
 
 /** Agent review rounds before the issue goes to a person whatever the verdict. */

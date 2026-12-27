@@ -32,7 +32,7 @@ The command is written for macOS, Linux and WSL. On Windows without WSL, use [a 
 Pantry keeps the board, the limits and the questions. The agent runs on your side, on your own computer or a server.
 Pantry never runs a model and never touches your code.
 
-The command you pasted asks Pantry every minute whether there's something to do. Only then it starts the agent, which
+The command you pasted asks Pantry whether there's something to do. Only then it starts the agent, which
 calls `check_in`, does what it says, and stops. The agent doesn't have to remember anything: its rules, what it has,
 what came back and what's ready all come from Pantry.
 
@@ -47,11 +47,15 @@ Nobody is there to click "allow", so the command says what the agent may do with
 ## Keep it running
 
 The chef works for as long as that terminal is open and the computer is awake. Ctrl+C stops it, twice while it's
-working. While it waits it uses none of your agent's quota: that's only for when there's something to do. It starts
-within about a minute when you assign or label an issue, answer its question, send work back or approve it.
+working. While it waits it uses none of your agent's quota: that's only for when there's something to do.
 
-Asking every minute is about 45,000 small requests a month per chef, which count on your Vercel and Convex plans. To
-ask less often, change `sleep 60`, which is in seconds.
+How soon it notices new work depends on how busy it is. While things are moving in the spaces it works in, it looks
+every minute. When it's quiet it looks less often, down to every 10 minutes: after an hour without any change, every 6
+minutes. So most work is picked up within a minute, and the first issue after a long break within 10. The issue says
+when the chef looks next.
+
+Those checks are small requests that count on your Vercel and Convex plans: about 5,000 to 13,000 a month for a chef
+that runs day and night, depending on how busy you are.
 
 To start it again on the same computer, copy the command from its page. It needs no new token: the first time, the
 command saved it in a file in `~/.pantry` that only you can read. For another computer, click **New token** and use the

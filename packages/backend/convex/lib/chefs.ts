@@ -114,6 +114,7 @@ export function chefSigns(
   return {
     checkedInAt: token?.checkedInAt ?? null,
     seenAt: seen.length > 0 ? Math.max(...seen) : null,
+    looksAt: token?.looksAt ?? null,
     failingSince: token?.failingSince ?? null,
   };
 }

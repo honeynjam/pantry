@@ -24,6 +24,7 @@ import {
   tokenFile,
   type ClientId,
 } from "./setup";
+import { looksAgain } from "./status";
 import { useNow } from "./use-now";
 
 /**
@@ -149,7 +150,7 @@ function Health({
   const seen = agent.seenAt === null ? "" : `Last seen ${timeAgo(agent.seenAt, now)}.`;
   const [title, detail] = {
     new: ["", ""],
-    running: [`${name} is running.`, `${seen} It starts its agent when there's something to do.`],
+    running: [`${name} is running.`, looksAgain(agent, now) ?? seen],
     away: [
       `${name} hasn't been seen for a while.`,
       `${seen} It only runs while its terminal is open and the computer is awake.`,
@@ -257,9 +258,10 @@ function Setup({
           <Commands text={command} label="Copy command" />
           {!scheduler && (
             <Note>
-              Leave the terminal open. {name} starts now, then looks for work every minute. It only
-              uses your agent&apos;s quota when there&apos;s something to do. Ctrl+C stops it, twice
-              while it&apos;s working. {permissions(client, chef.chef.does)}
+              Leave the terminal open. {name} starts now, then looks for work: every minute while
+              things are moving, at most 10 minutes apart when it&apos;s quiet. It only uses your
+              agent&apos;s quota when there&apos;s something to do. Ctrl+C stops it, twice while
+              it&apos;s working. {permissions(client, chef.chef.does)}
             </Note>
           )}
           {!secret && (

@@ -1079,24 +1079,44 @@ export const markCheckIn = mutation({
     await ctx.db.patch("apiTokens", apiToken._id, {
       checkedInAt: now,
       lastUsedAt: now,
+      looksAt: undefined,
       failingSince: undefined,
     });
   },
 });
 
 /**
- * Whether a chef's agent has something to do, for the loop that starts it (POST /api/chef/work): asked every
- * minute, so it answers from data alone and Convex can keep the answer until that changes. `from` is when it's
- * time for it, which the caller compares with its clock; null when there's nothing.
+ * Whether a chef's agent has something to do, for the loop that starts it (POST /api/chef/work). It's asked up
+ * to every minute, so it answers from data alone and Convex can keep the answer until that changes. `from` is
+ * when it's time for it, which the caller compares with its clock; null when there's nothing. `activeAt`: when
+ * anything last happened where the chef works, which says how soon to ask again.
  */
 export const chefWork = query({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const { chef, apiToken } = await requireChefToken(ctx, token);
-    const polledAt = apiToken.polledAt ?? null;
     const desk = await chefDesk(ctx, chef);
-    const steps = chefSteps(desk, await chefQueue(ctx, desk));
-    if (steps.length === 0) return { from: null, reason: null, polledAt };
+    const [queue, ...latest] = await Promise.all([
+      chefQueue(ctx, desk),
+      ...desk.stations.map((station) =>
+        ctx.db
+          .query("issues")
+          .withIndex("by_space_and_updated", (q) => q.eq("spaceId", station.spaceId))
+          .order("desc")
+          .first(),
+      ),
+    ]);
+    const asked = {
+      polledAt: apiToken.polledAt ?? null,
+      looksAt: apiToken.looksAt ?? null,
+      // Its own agent counts too: somebody just started it, or is about to look at what it did.
+      activeAt: Math.max(
+        apiToken.checkedInAt ?? apiToken._creationTime,
+        ...latest.map((issue) => issue?.updatedAt ?? 0),
+      ),
+    };
+    const steps = chefSteps(desk, queue);
+    if (steps.length === 0) return { from: null, reason: null, ...asked };
     const first = steps.reduce((best, step) => (step.from < best.from ? step : best));
     const reason = `${first.why}:${first.id}`;
     const { wokeAt, wokeFor } = apiToken;
@@ -1106,19 +1126,23 @@ export const chefWork = query({
     return {
       from: inVain ? Math.max(first.from, wokeAt + WAKE_RETRY_MS) : first.from,
       reason,
-      polledAt,
+      ...asked,
     };
   },
 });
 
-/** What came of asking: a sign of life, and with a `reason`, that the agent is being started for it. */
+/**
+ * What came of asking: a sign of life, and either what the agent is being started for (`reason`) or when the
+ * loop asks again (`looksAt`).
+ */
 export const markPoll = mutation({
-  args: { token: v.string(), reason: v.optional(v.string()) },
-  handler: async (ctx, { token, reason }) => {
+  args: { token: v.string(), reason: v.optional(v.string()), looksAt: v.optional(v.number()) },
+  handler: async (ctx, { token, reason, looksAt }) => {
     const { apiToken } = await requireChefToken(ctx, token);
     const now = Date.now();
     await ctx.db.patch("apiTokens", apiToken._id, {
       polledAt: now,
+      looksAt,
       ...(reason !== undefined
         ? { wokeAt: now, wokeFor: reason, failingSince: apiToken.failingSince ?? now }
         : {}),

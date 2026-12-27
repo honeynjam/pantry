@@ -39,7 +39,7 @@ Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/sit
 - Chefs (spec "Chefs"): an agent with a name, an owner and its own token. It's a kind of member, so it can be an
   assignee and claim work. It always runs outside Pantry: no model calls, no runners, no agent processes in the app.
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
-  a public REST API (`POST /api/chef/work`, which only tells a chef's loop "work" or "nothing", is the one exception;
+  a public REST API (`POST /api/chef/work`, which only tells a chef's loop to start its agent or how long to sleep, is the one exception;
   don't add to it), webhooks, saved views UI, cycles, AI helpers, appearance themes,
   local mode, the Mac app beyond the existing apps/desktop spike (v0.2), a hosted plan, Cloudflare deploy,
   or anything on the spec's "Never" list.

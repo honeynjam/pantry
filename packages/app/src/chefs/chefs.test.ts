@@ -1,5 +1,6 @@
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import {
+  chefHealth,
   FAILING_MS,
   QUIET_CHEF_MS,
   STALE_RUN_MS,
@@ -19,7 +20,7 @@ import {
   readyLabel,
   tokenFile,
 } from "./setup";
-import { chefStatus, moodOf } from "./status";
+import { chefStatus, looksAgain, moodOf } from "./status";
 
 const NOW = 1_800_000_000_000;
 const id = <T extends "members" | "spaces" | "runs">(value: string) => value as Id<T>;
@@ -56,6 +57,7 @@ describe("chefStatus", () => {
   const signs = (seen: Partial<ChefSigns> = {}): ChefSigns => ({
     checkedInAt: NOW - 60_000,
     seenAt: NOW - 60_000,
+    looksAt: null,
     failingSince: null,
     ...seen,
   });
@@ -91,6 +93,26 @@ describe("chefStatus", () => {
     });
     // Nothing to do for days, but its loop still asks.
     expect(status([], toast, signs({ checkedInAt: old })).short).toBe("Off shift");
+  });
+
+  it("misses a chef soon after it should have looked for work", () => {
+    const min = 60_000;
+    // Told to ask again 8 minutes from its last sign: missed a few minutes after that.
+    const asleep = (ago: number) =>
+      chefHealth(signs({ seenAt: NOW - ago, looksAt: NOW - ago + 8 * min }), NOW);
+    expect(asleep(14 * min)).toBe("running");
+    expect(asleep(16 * min)).toBe("away");
+    // At work, or on a schedule of its own: nothing to go by for a while.
+    expect(chefHealth(signs({ seenAt: NOW - 50 * min }), NOW)).toBe("running");
+    expect(chefHealth(signs({ seenAt: NOW - 61 * min }), NOW)).toBe("away");
+  });
+
+  it("says when a chef looks again, if that's long enough to wonder", () => {
+    expect(looksAgain(signs({ looksAt: NOW + 6 * 60_000 }), NOW)).toBe(
+      "It looks for work again in 6 min.",
+    );
+    for (const looksAt of [null, NOW - 60_000, NOW + 60_000])
+      expect(looksAgain(signs({ looksAt }), NOW)).toBeNull();
   });
 
   it("tells an agent that can't work from one that just started", () => {
@@ -161,9 +183,21 @@ describe("needsYou", () => {
         run("givenBack", "WEB-3"),
       ],
       chefs: [
-        { chefId: "Toast", checkedInAt: NOW, seenAt: NOW, failingSince: null },
-        { chefId: "Jam", checkedInAt: 1, seenAt: NOW - QUIET_CHEF_MS - 1, failingSince: null },
-        { chefId: "Egg", checkedInAt: 1, seenAt: NOW, failingSince: NOW - FAILING_MS - 1 },
+        { chefId: "Toast", checkedInAt: NOW, seenAt: NOW, looksAt: null, failingSince: null },
+        {
+          chefId: "Jam",
+          checkedInAt: 1,
+          seenAt: NOW - QUIET_CHEF_MS - 1,
+          looksAt: null,
+          failingSince: null,
+        },
+        {
+          chefId: "Egg",
+          checkedInAt: 1,
+          seenAt: NOW,
+          looksAt: null,
+          failingSince: NOW - FAILING_MS - 1,
+        },
       ],
     } as unknown as Inbox;
     expect(needsYou(inbox, NOW)).toMatchObject({
@@ -222,7 +256,7 @@ describe("setting a chef up", () => {
       expect(agent).toMatch(/^ {2}claude -p '.*' --permission-mode acceptEdits --allowedTools '/);
       expect(agent).toContain("'mcp__pantry-toast,WebSearch,Bash(git *),");
       expect(wait).toBe(
-        `  until curl -sm 30 -X POST -H "Authorization: Bearer $PANTRY_TOAST_TOKEN" https://pantry.example.com/api/chef/work | grep -q '^work'; do sleep 60; done`,
+        `  until NEXT=$(curl -sm 30 -X POST -H "Authorization: Bearer $PANTRY_TOAST_TOKEN" https://pantry.example.com/api/chef/work); [ "$NEXT" = work ]; do sleep "\${NEXT:-60}" || sleep 900; done`,
       );
       // Starting it again needs no secret: it's where the first time left it.
       expect(again).toBe(

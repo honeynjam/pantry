@@ -90,6 +90,13 @@ export function chefStatus(
   }
 }
 
+/** When a chef looks for work next, if that's long enough to wonder why nothing happens. */
+export function looksAgain({ looksAt }: ChefSigns, now: number): string | null {
+  return looksAt !== null && looksAt - now > 90_000
+    ? `It looks for work again ${timeAgo(looksAt, now)}`
+    : null;
+}
+
 /** The mood of an issue's chef, from the marker lists carry. A quiet run only shows on the issue itself. */
 export function moodOf(issue: Pick<Doc<"issues">, "run" | "assigneeId">): ChefMood | undefined {
   if (!issue.run) return undefined;

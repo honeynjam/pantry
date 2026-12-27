@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import {
+  askAgainIn,
   chefHealth,
   FAILING_MS,
   LIVE_RUN_MS,
@@ -617,6 +618,53 @@ describe("starting a chef only when there's work", () => {
     expect((await inbox(s)).chefs).toEqual([]);
   });
 
+  it("knows when anything last happened where the chef works, and only there", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast", "work", { labelIds: [s.bugId] });
+    const at = async () => (await work(s, token)).activeAt;
+    const old = Date.now() - 10 * 60 * 60_000;
+    const { key } = await mcpIssue(s, "Somewhere in its space");
+    await s.t.run(async (ctx) => {
+      for (const row of await ctx.db.query("apiTokens").collect())
+        if (row.memberId === chefId) await ctx.db.patch("apiTokens", row._id, { checkedInAt: old });
+      for (const row of await ctx.db.query("issues").collect())
+        await ctx.db.patch("issues", row._id, { updatedAt: old + 1 });
+    });
+    expect(await at()).toBe(old + 1);
+    // Not something it may take, but somebody is there.
+    const issueId = (await issueRow(s.t, key))!._id;
+    await s.as.mutation(api.issues.update, { issueId, title: "Being written" });
+    expect(await at()).toBeGreaterThan(Date.now() - 60_000);
+  });
+
+  it("asks less the longer it's quiet, but never sleeps past what it knows of", () => {
+    const now = 1_800_000_000_000;
+    const min = 60_000;
+    const wait = (quiet: number, from: number | null = null) =>
+      askAgainIn({ activeAt: now - quiet * min, from }, now) / min;
+    expect([0, 5, 10, 30, 60, 100, 600].map((quiet) => wait(quiet))).toEqual([
+      1, 1, 1, 3, 6, 10, 10,
+    ]);
+    // A run to take over in 4 minutes, or in a few seconds.
+    expect(wait(600, now + 4 * min)).toBe(4);
+    expect(wait(600, now + 5_000)).toBe(1);
+    expect(wait(30, now + 60 * min)).toBe(3);
+  });
+
+  it("keeps when it looks next until its agent starts", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast");
+    const looksAt = async () => (await s.as.query(api.chefs.get, { chefId }))!.agent.looksAt;
+    const next = Date.now() + 8 * 60_000;
+    await s.t.mutation(api.mcp.markPoll, { token, looksAt: next });
+    expect(await looksAt()).toBe(next);
+    await s.t.mutation(api.mcp.markPoll, { token, reason: "ready:x" });
+    expect(await looksAt()).toBeNull();
+    await s.t.mutation(api.mcp.markPoll, { token, looksAt: next });
+    await s.t.mutation(api.mcp.markCheckIn, { token });
+    expect(await looksAt()).toBeNull();
+  });
+
   it("is for a chef's own token", async () => {
     const s = await setUp();
     expect(await messageOf(work(s, s.token))).toMatch(/only chefs can do that/);
@@ -681,17 +729,19 @@ describe("what the app says a chef takes next", () => {
     const takers = async () => (await s.as.query(api.issues.get, { key }))!.takers;
     expect(await takers()).toEqual([]);
     await s.as.mutation(api.issues.update, { issueId, labelIds: [s.bugId] });
-    expect(await takers()).toEqual([{ chefId, runs: false, paused: false }]);
+    expect(await takers()).toMatchObject([{ chefId, paused: false, signs: { checkedInAt: null } }]);
     await s.t.mutation(api.mcp.markCheckIn, { token });
-    expect(await takers()).toEqual([{ chefId, runs: true, paused: false }]);
+    expect(await takers()).toMatchObject([
+      { chefId, paused: false, signs: { checkedInAt: expect.any(Number) } },
+    ]);
     // Labelled, but in a column it doesn't take from.
     await s.as.mutation(api.issues.move, { issueId, statusId: await statusNamed(s, "Backlog") });
-    expect(await takers()).toEqual([
-      { chefId, runs: true, paused: false, moveTo: await statusNamed(s, "Todo") },
-    ]);
+    expect(await takers()).toMatchObject([{ chefId, moveTo: await statusNamed(s, "Todo") }]);
     // Handed over by hand: wherever it is.
     await s.as.mutation(api.issues.update, { issueId, assigneeId: chefId, labelIds: [] });
-    expect(await takers()).toEqual([{ chefId, runs: true, paused: false }]);
+    expect(await takers()).toMatchObject([
+      { chefId, paused: false, signs: { checkedInAt: expect.any(Number) } },
+    ]);
     await claim(s, token, key);
     expect(await takers()).toEqual([]);
   });

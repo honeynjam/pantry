@@ -5,7 +5,22 @@ import type { Backend } from "./backend";
 import { createWorkHandler } from "./work";
 
 const NOW = 1_800_000_000_000;
-type Work = { from: number | null; reason: string | null; polledAt: number | null };
+type Work = {
+  from: number | null;
+  reason: string | null;
+  activeAt: number;
+  polledAt: number | null;
+  looksAt: number | null;
+};
+const MIN = 60_000;
+/** Nothing to do, something happened just now, and it asked a minute ago. */
+const idle: Work = {
+  from: null,
+  reason: null,
+  activeAt: NOW,
+  polledAt: NOW - MIN,
+  looksAt: NOW,
+};
 
 function setUp(work: Work | Error) {
   const writes: Record<string, unknown>[] = [];
@@ -33,44 +48,61 @@ function setUp(work: Work | Error) {
   return { ask, writes };
 }
 
-/** What the loop in the pasted command does with the answer: grep -q '^work'. */
-const starts = (text: string) => /^work/m.test(text);
+/** What the loop in the pasted command does with the answer: start the agent, or sleep this many seconds. */
+const loop = (text: string) => {
+  const next = text.trimEnd();
+  if (next === "work") return "starts";
+  return next === "" ? 60 : /^\d+$/.test(next) ? Number(next) : 900;
+};
 
 describe("POST /api/chef/work", () => {
   afterEach(() => vi.restoreAllMocks());
 
   it("says work when it's time, and writes down what for", async () => {
-    const { ask, writes } = setUp({ from: 0, reason: "ready:i1", polledAt: NOW });
+    const { ask, writes } = setUp({ ...idle, from: 0, reason: "ready:i1" });
     const res = await ask("Bearer pan_a");
     expect(res).toMatchObject({ status: 200, text: "work\n" });
     expect(res.headers.get("cache-control")).toBe("no-store");
     expect(writes).toEqual([{ token: "pan_a", reason: "ready:i1" }]);
   });
 
-  it("says nothing when there is nothing, or not yet, and only sometimes writes that down", async () => {
-    for (const work of [
-      { from: null, reason: null },
-      { from: NOW + 1, reason: "left:r1" },
-    ]) {
-      const recent = setUp({ ...work, polledAt: NOW - 60_000 });
-      expect((await recent.ask("Bearer pan_a")).text).toBe("nothing\n");
-      expect(recent.writes).toEqual([]);
-      const first = setUp({ ...work, polledAt: null });
-      await first.ask("Bearer pan_a");
-      expect(first.writes).toEqual([{ token: "pan_a" }]);
-    }
+  it("says how long to sleep, longer the quieter it has been", async () => {
+    const sleeps = async (work: Partial<Work>) =>
+      loop((await setUp({ ...idle, ...work }).ask("Bearer pan_a")).text);
+    expect(await sleeps({})).toBe(60);
+    expect(await sleeps({ activeAt: NOW - 60 * MIN })).toBe(360);
+    expect(await sleeps({ activeAt: NOW - 24 * 60 * MIN })).toBe(600);
+    // Something to look at in 2 minutes.
+    expect(await sleeps({ activeAt: 0, from: NOW + 2 * MIN, reason: "left:r1" })).toBe(120);
+  });
+
+  it("writes down when it asks again, but not every minute", async () => {
+    const writes = async (work: Partial<Work>) => {
+      const { ask, writes } = setUp({ ...idle, ...work });
+      await ask("Bearer pan_a");
+      return writes;
+    };
+    expect(await writes({})).toEqual([]);
+    const soon = [{ token: "pan_a", looksAt: NOW + MIN }];
+    expect(await writes({ polledAt: NOW - 10 * MIN })).toEqual(soon);
+    // The first time after its agent was at work.
+    expect(await writes({ looksAt: null })).toEqual(soon);
+    expect(await writes({ activeAt: NOW - 60 * MIN })).toEqual([
+      { token: "pan_a", looksAt: NOW + 6 * MIN },
+    ]);
   });
 
   it("never starts an agent on an error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     const failed = (code: string, message: string) => setUp(new ConvexError({ code, message }));
     const answers = [
-      await setUp({ from: 0, reason: "ready:i1", polledAt: null }).ask(),
+      await setUp({ ...idle, from: 0, reason: "ready:i1" }).ask(),
       await failed("INVALID_TOKEN", "This API token isn't valid or was revoked.").ask("Bearer x"),
       await failed("NOT_A_CHEF", "This token belongs to a person.").ask("Bearer x"),
       await setUp(new Error("work is down")).ask("Bearer x"),
     ];
     expect(answers.map((row) => row.status)).toEqual([401, 401, 403, 500]);
-    expect(answers.filter((row) => starts(row.text))).toEqual([]);
+    // A token that can't be used won't start working by itself; trouble on the server may be over soon.
+    expect(answers.map((row) => loop(row.text))).toEqual([900, 900, 900, 60]);
   });
 });

@@ -3,6 +3,7 @@
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import {
+  chefHealth,
   isStaleRun,
   needsPersonReview,
   readyToMerge,
@@ -27,6 +28,7 @@ import { routes, useNavigation } from "../navigation";
 import { describeError } from "../screens/form-error";
 import { DecisionCard } from "./decision-card";
 import { ReviewActions } from "./review-actions";
+import { looksAgain } from "./status";
 import { useNow } from "./use-now";
 
 type IssueData = NonNullable<FunctionReturnType<typeof api.issues.get>>;
@@ -168,15 +170,20 @@ function TakersStrip({
 }) {
   const { Link } = useNavigation();
   const nameOf = (chefId: Id<"members">) => lookups.member(chefId)?.displayName ?? "A chef";
+  const now = useNow();
   const here = takers.filter((row) => row.moveTo === undefined);
-  const going = here.filter((row) => row.runs && !row.paused);
-  if (going.length > 0)
+  const going = here.filter((row) => !row.paused && chefHealth(row.signs, now) === "running");
+  if (going.length > 0) {
+    // Whichever looks first takes it.
+    const waits = going.map((row) => looksAgain(row.signs, now));
     return (
       <Strip
         member={lookups.member(going[0]!.chefId)}
         title={`${anyOf(going.map((row) => nameOf(row.chefId)))} ${issue.statusCategory === "started" ? "carries on with this next" : "takes this next"}`}
+        detail={waits.length === 1 && waits[0] ? <span>{waits[0]}</span> : undefined}
       />
     );
+  }
   const first = here[0];
   if (first) {
     const name = nameOf(first.chefId);
@@ -186,7 +193,7 @@ function TakersStrip({
         title={
           first.paused
             ? `This is for ${name}, but it's paused`
-            : `This is for ${name}, but it isn't running yet`
+            : `This is for ${name}, but it isn't running`
         }
       >
         <Button

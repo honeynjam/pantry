@@ -1,7 +1,7 @@
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { logActivity, type Actor } from "./activity";
-import { chefsOn, chefStations, liveToken, reviewDesk } from "./chefs";
+import { chefsOn, chefSigns, chefStations, liveToken, reviewDesk } from "./chefs";
 import { withdrawDecisionsOf } from "./decisions";
 import { fail } from "./errors";
 import { changeStatus, firstStatus, updateIssue } from "./issues";
@@ -15,6 +15,7 @@ import {
   reviewRoundsOf,
   THREAD_CHECK_MS,
   type Chef,
+  type ChefSigns,
   type MergeRule,
 } from "./rules";
 import { stopRun } from "./runMarkers";
@@ -246,7 +247,9 @@ export async function movedSince(ctx: QueryCtx, desk: Desk, since: number) {
 export async function takersOf(
   ctx: QueryCtx,
   issue: Doc<"issues">,
-): Promise<{ chefId: Id<"members">; runs: boolean; paused: boolean; moveTo?: Id<"statuses"> }[]> {
+): Promise<
+  { chefId: Id<"members">; signs: ChefSigns; paused: boolean; moveTo?: Id<"statuses"> }[]
+> {
   const { spaceId, statusCategory } = issue;
   if (!spaceId || issue.run || issue.openDecisions) return [];
   if (!["backlog", "unstarted", "started"].includes(statusCategory)) return [];
@@ -268,10 +271,16 @@ export async function takersOf(
         station.allLabelIds.length + station.anyLabelIds.length > 0 &&
         matchesLabels(issue, station);
       if (blocker && !elsewhere) return null;
-      const runs = (await liveToken(ctx, chef._id))?.checkedInAt !== undefined;
+      const [token, running] = await Promise.all([
+        liveToken(ctx, chef._id),
+        ctx.db
+          .query("runs")
+          .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", "running"))
+          .collect(),
+      ]);
       return {
         chefId: chef._id,
-        runs,
+        signs: chefSigns(token, running),
         paused,
         ...(elsewhere ? { moveTo: station.statusId } : {}),
       };

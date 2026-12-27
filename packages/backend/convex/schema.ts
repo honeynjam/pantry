@@ -398,6 +398,8 @@ export default defineSchema({
     polledAt: v.optional(v.number()),
     wokeAt: v.optional(v.number()),
     wokeFor: v.optional(v.string()),
+    // Told there's nothing: when it asks again. Missing while the agent is at work.
+    looksAt: v.optional(v.number()),
     // The first time it was told so without the agent checking in since: it starts, but can't work.
     failingSince: v.optional(v.number()),
     revokedAt: v.optional(v.number()),

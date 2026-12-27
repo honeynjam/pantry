@@ -161,7 +161,7 @@ export function tokenFile(name: string, origin: string): string {
 /**
  * What to paste, in order. `connect` is needed once per computer, with the token; `run` starts the chef and
  * keeps it going: the agent takes a turn, and only takes another once Pantry says there's work. Asking is a
- * plain request every minute, so waiting uses no quota, and a chef never overlaps with itself. `again` is
+ * plain request, so waiting uses no quota, and a chef never overlaps with itself. `again` is
  * `run` with the token read from where `connect` left it. `file` is for clients that take their MCP servers
  * from one.
  */
@@ -189,7 +189,8 @@ export function chefCommands(
   const run = [
     "while true; do",
     `  ${agentCommand(client, chef)}`,
-    `  until curl -sm 30 -X POST -H "Authorization: Bearer $${tokenVar}" ${workUrl(origin)} | grep -q '^work'; do sleep 60; done`,
+    // The answer is "work" or how long to sleep. No answer (offline): a minute. Anything else: a while.
+    `  until NEXT=$(curl -sm 30 -X POST -H "Authorization: Bearer $${tokenVar}" ${workUrl(origin)}); [ "$NEXT" = work ]; do sleep "\${NEXT:-60}" || sleep 900; done`,
     "done",
   ].join("\n");
   return {
