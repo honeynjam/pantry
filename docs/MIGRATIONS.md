@@ -10,6 +10,12 @@ the new schema when functions are pushed, and refuses the push if any row doesn'
 3. **Narrow** (release N+1 or later): the schema accepts only the new shape. Shipped only when every
    instance has run step 2, and guarded so it can't be deployed onto unmigrated data.
 
+## Workspace icon (0.1.42): additive only, no migration
+
+One optional field, `workspaces.iconUrl`. Existing rows fit the new schema as they are, so `convex deploy` succeeds on
+any instance and `migrations:run` has nothing to do. Going back to 0.1.41 needs the icon removed first (Settings →
+General), since the older schema doesn't know the field.
+
 ## Chefs (0.1.41): additive only, no migration
 
 Three new tables (`chefStations`, `runs`, `decisions`) and optional fields: `workspaces.chefs`, `members.chef`,
