@@ -95,6 +95,7 @@ import {
 import { LogoMark } from "@pantry/ui/components/logo-mark";
 import { SpaceTile } from "@pantry/ui/components/space-tile";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
+import { ChoiceCards } from "@pantry/ui/components/choice-cards";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import {
   Sheet,
@@ -373,7 +374,10 @@ function TabsAndToggles() {
           </Tabs>
         </div>
       </SubSection>
-      <SubSection title="Segmented control and toggles" hint="single choice · multi-select toolbar">
+      <SubSection
+        title="Segmented control, choice cards and toggles"
+        hint="single choice · multi-select toolbar"
+      >
         <div className="border-border flex flex-col items-start gap-4 rounded-lg border p-4">
           <SegmentedControl
             aria-label="Layout"
@@ -382,6 +386,25 @@ function TabsAndToggles() {
             options={[
               { value: "list", label: "List", icon: <ListIcon /> },
               { value: "board", label: "Board", icon: <KanbanIcon /> },
+            ]}
+          />
+          <ChoiceCards
+            aria-label="Layout, explained"
+            className="w-full"
+            value={display}
+            onValueChange={setDisplay}
+            options={[
+              {
+                value: "list",
+                title: "List",
+                badge: <Badge variant="default">Recommended</Badge>,
+                description: "One row per issue, grouped by status.",
+              },
+              {
+                value: "board",
+                title: "Board",
+                description: "A column per status, to drag between.",
+              },
             ]}
           />
           <ToggleGroup defaultValue={["status"]} multiple aria-label="Show properties">

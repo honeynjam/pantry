@@ -17,7 +17,9 @@ import {
   chefServerName,
   chefTokenVar,
   JOBS,
+  permissions,
   readyLabel,
+  setupTips,
   tokenFile,
 } from "./setup";
 import { chefStatus, looksAgain, moodOf } from "./status";
@@ -298,6 +300,52 @@ describe("setting a chef up", () => {
       const { run } = chefCommands("claude-code", { name: "Chef's $(rm) `x`", does: "work" }, at);
       // Single quotes: nothing inside runs, and the apostrophe closes, escapes and reopens them.
       expect(run).toContain("claude -p 'You are Chef'\\''s $(rm) `x`, a chef");
+    });
+  });
+
+  describe("the tips next to it", () => {
+    const at = "https://pantry.example.com";
+    const toast = { name: "Toast" };
+    const commands = (...args: Parameters<typeof setupTips>) =>
+      setupTips(...args).flatMap((tip) => tip.command ?? []);
+
+    it("starts with what has to happen before the command is pasted", () => {
+      expect(commands("terminal", "claude-code", toast, at)).toEqual([
+        "tmux new -s pantry-toast",
+        "claude setup-token",
+        "caffeinate -i",
+      ]);
+      // The other clients sign in their own way.
+      expect(commands("terminal", "codex", toast, at)).not.toContain("claude setup-token");
+      // Two chefs on one computer each get their own session.
+      expect(commands("terminal", "codex", { name: "Egg" }, at)[0]).toBe("tmux new -s pantry-egg");
+    });
+
+    it("names what a scheduler has to allow, and where the token is for clients that read it", () => {
+      const text = (client: "claude-code" | "codex") =>
+        setupTips("schedule", client, toast, at)
+          .map((tip) => tip.text)
+          .join(" ");
+      expect(text("claude-code")).toContain("`pantry-toast` MCP server");
+      expect(text("claude-code")).not.toContain("PANTRY_TOAST_TOKEN");
+      expect(text("codex")).toContain("`PANTRY_TOAST_TOKEN`");
+      expect(text("codex")).toContain(`\`${tokenFile("Toast", at)}\``);
+    });
+
+    it("closes every backtick, since what's between them is shown as code", () => {
+      const texts = (["claude-code", "codex", "cursor"] as const).flatMap((client) => [
+        ...(["terminal", "schedule"] as const).flatMap((place) =>
+          setupTips(place, client, toast, at).map((tip) => tip.text),
+        ),
+        permissions(client, "work"),
+        permissions(client, "review"),
+      ]);
+      for (const text of texts) expect(text.split("`").length % 2, text).toBe(1);
+    });
+
+    it("doesn't say a reviewer may edit files", () => {
+      expect(permissions("claude-code", "work")).toContain("edit files");
+      expect(permissions("claude-code", "review")).not.toContain("edit files");
     });
   });
 });

@@ -4,6 +4,8 @@ export type FreshToken = {
   token: string;
   /** It replaces one that may already be set up somewhere, so the command has to clear that first. */
   renewed: boolean;
+  /** Its setup has been opened, so it doesn't open by itself again. */
+  shown?: boolean;
 };
 
 /**

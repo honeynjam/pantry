@@ -5,6 +5,7 @@ import type { Doc, Id } from "@pantry/backend/dataModel";
 import type { MergeRule } from "@pantry/backend/rules";
 import { Button } from "@pantry/ui/components/button";
 import { Checkbox } from "@pantry/ui/components/checkbox";
+import { ChoiceCards } from "@pantry/ui/components/choice-cards";
 import {
   Dialog,
   DialogContent,
@@ -17,8 +18,6 @@ import { Field, FieldDescription, FieldGroup, FieldLabel } from "@pantry/ui/comp
 import { Input } from "@pantry/ui/components/input";
 import { PantryAvatarPicker } from "@pantry/ui/components/pantry-avatar-picker";
 import { randomPantryAvatar, type PantryAvatarValue } from "@pantry/ui/lib/pantry-avatars";
-import { focusRing } from "@pantry/ui/lib/styles";
-import { cn } from "@pantry/ui/lib/utils";
 import { useAction, useMutation } from "convex/react";
 import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { SpaceIcon, spaceLook } from "../components/space-icon";
@@ -189,26 +188,12 @@ function NewChefForm({
         </div>
         <Field>
           <FieldLabel>Job</FieldLabel>
-          <div role="radiogroup" aria-label="Job" className="grid gap-1.5 sm:grid-cols-2">
-            {JOBS.map((option) => (
-              <button
-                key={option.id}
-                type="button"
-                role="radio"
-                aria-checked={option.id === job.id}
-                onClick={() => setJob(option)}
-                className={cn(
-                  "border-border hover:bg-accent aria-checked:border-brand aria-checked:bg-selected flex flex-col gap-0.5 rounded-md border px-3 py-2.5 text-left transition-colors duration-(--duration-instant)",
-                  focusRing,
-                )}
-              >
-                <span className="text-foreground text-sm font-medium">{option.title}</span>
-                <span className="text-text-secondary text-xs text-pretty">
-                  {option.description}
-                </span>
-              </button>
-            ))}
-          </div>
+          <ChoiceCards
+            aria-label="Job"
+            value={job.id}
+            onValueChange={(id) => setJob(JOBS.find((option) => option.id === id)!)}
+            options={JOBS.map(({ id, title, description }) => ({ value: id, title, description }))}
+          />
           {job.id === "custom" && (
             <Input
               value={title}

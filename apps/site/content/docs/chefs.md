@@ -16,16 +16,19 @@ settings are kept: turn them on again and they carry on.
 You need Claude Code, Codex or Cursor's CLI on your computer, signed in.
 
 1. With chefs on, click **Create your first chef**. Pick its name, its job and the spaces it works in.
-2. Its page opens with one command. Copy it and run it in a terminal, in your project's folder. It connects the agent
-   to Pantry and starts it.
-3. Wait for the page to change. It says **Toast is running** as soon as the chef has checked in, usually within a
-   minute. Until then it isn't set up, whatever the terminal says.
+2. Its setup opens. Pick your agent, and leave **In a terminal** on unless you want it
+   [on a schedule](#terminal-or-schedule). Copy the command and run it in a terminal, in your project's folder. It
+   connects the agent to Pantry and starts it.
+3. Wait for the line at the bottom to change. It says **Toast is running** as soon as the chef has checked in, usually
+   within a minute. Until then it isn't set up, whatever the terminal says.
 4. Click **New issue for Toast**, or assign it an issue you already have. The issue itself says who takes it, and
    **Up next** on the chef's page lists what's coming.
 
 Start with one chef and one or two small, well described issues.
 
-The command is written for macOS, Linux and WSL. On Windows without WSL, use [a scheduler](#keep-it-running).
+Closed the setup? Click **Show setup** on the chef's page.
+
+The command is written for macOS, Linux and WSL. On Windows without WSL, use [a schedule](#on-a-schedule).
 
 ## Where a chef runs
 
@@ -44,6 +47,17 @@ Nobody is there to click "allow", so the command says what the agent may do with
 - **Codex**: change files in the project's folder and use the network, inside its own sandbox.
 - **Cursor**: everything (`--force`).
 
+## Terminal or schedule
+
+| | In a terminal (recommended) | On a schedule |
+| --- | --- | --- |
+| Starts its agent | Only when there's work | Every time, also when there's nothing to do |
+| Quota while it waits | None | A little for every start |
+| Picks up work | Within a minute when you're busy, 10 at most | The next time it starts |
+| Good for | Working through your issues | Work with a rhythm, like a draft every morning |
+
+Pick one for each chef. If it runs in both places, two sessions of the same chef can start at once.
+
 ## Keep it running
 
 The chef works for as long as that terminal is open and the computer is awake. Ctrl+C stops it, twice while it's
@@ -57,8 +71,8 @@ when the chef looks next.
 Those checks are small requests that count on your Vercel and Convex plans: about 5,000 to 13,000 a month for a chef
 that runs day and night, depending on how busy you are.
 
-To start it again on the same computer, copy the command from its page. It needs no new token: the first time, the
-command saved it in a file in `~/.pantry` that only you can read. For another computer, click **New token** and use the
+To start it again on the same computer, click **Start it again** on its page and copy the command. It needs no new
+token: the first time, the command saved it in a file in `~/.pantry` that only you can read. For another computer, click **New token** and use the
 command you get then. The old one stops working.
 
 **Needs you** says when something is wrong:
@@ -67,13 +81,29 @@ command you get then. The old one stops working.
 - **It can't work**: its agent starts but doesn't check in. Look at its terminal. Often it's signed out or out of quota.
   Pantry tries again every 30 minutes, so a broken agent doesn't run all day.
 
-Claude Code can sign you out after a while. For a chef that runs unattended, sign in with `claude setup-token`.
+### Leave it running
 
-To run it without a terminal, click **Use a scheduler instead**. You get the command that connects it and the
-instructions to schedule, in your agent app's scheduled tasks or with cron. Run them in the project's folder, in a fresh
-session each time, and allow its Pantry server (like `pantry-toast`) to be used without asking. If the agent has to ask,
-it stops at its first step and never checks in. On a schedule the agent starts every time, also when there's nothing to
-do, which uses a little of its quota.
+- **Close the window.** Run `tmux new -s pantry-toast` first and paste the chef's command in there. Press `Ctrl+B`, then
+  `D`, and it carries on without the window. `tmux attach -t pantry-toast` brings it back. On a Mac, install tmux with
+  `brew install tmux`.
+- **Stay signed in.** Claude Code's normal login runs out after a while. `claude setup-token` makes a token that lasts a
+  year, and prints it without saving it. Before you start the chef, set it in the same terminal:
+  `export CLAUDE_CODE_OAUTH_TOKEN=` and the token.
+- **Keep the computer awake.** On a Mac, leave `caffeinate -i` running in another tab. Closing the lid can still put it
+  to sleep. For a chef that works day and night, use a computer that's always on, like a small server.
+- **More chefs.** Each has its own command. Give each its own tab, or its own tmux session.
+
+### On a schedule
+
+In the chef's setup, choose **On a schedule**. You get the command that connects it and the instructions to schedule, in
+your agent app's scheduled tasks or with cron. Run them in the project's folder, in a fresh session each time, and allow
+its Pantry server (like `pantry-toast`) to be used without asking. If the agent has to ask, it stops at its first step
+and never checks in.
+
+Don't start it too often: every start uses some quota, and every minute is 1,440 starts a day. Once an hour is plenty.
+If it starts less than once a day, **Needs you** may say it has stopped.
+
+### When two sessions overlap
 
 If two sessions of the same chef overlap, the second leaves the issue alone and stops, or takes the next one if the
 chef may work on more **At once**. After 45 minutes without a word it takes over what the first one left.

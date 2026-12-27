@@ -206,3 +206,85 @@ export function chefCommands(
     again: `${set}${tokenVar}=$(cat ${saved})\n\n${run}`,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// Where it runs, and what helps to keep it running
+// ---------------------------------------------------------------------------------------------
+
+export type Place = "terminal" | "schedule";
+
+export type Tip = {
+  title: string;
+  /** Words between backticks are shown as code. */
+  text: string;
+  /** Something to copy. */
+  command?: string;
+};
+
+/** What each client may do without anyone there to say yes. */
+export function permissions(client: ClientId, does: ChefWork["does"]): string {
+  if (client === "codex")
+    return "Codex may change files in that folder and use the network without asking.";
+  if (client === "cursor") return "Cursor runs any command without asking (`--force`).";
+  const commands = `${ALLOWED_COMMANDS.slice(0, -1).join(", ")} or ${ALLOWED_COMMANDS.at(-1)}`;
+  return `It may ${does === "review" ? "" : "edit files and "}run ${commands} without asking. If your project needs more, add it to \`--allowedTools\`, like \`Bash(cargo *)\`.`;
+}
+
+/** What people find out after a day of running a chef, said before they start. */
+export function setupTips(
+  place: Place,
+  client: ClientId,
+  { name }: Pick<ChefWork, "name">,
+  origin: string,
+): Tip[] {
+  const server = chefServerName(name);
+  if (place === "schedule")
+    return [
+      {
+        title: "Not too often",
+        text: `Every start uses some of your quota, also when there's nothing to do. Every minute is 1,440 starts a day; once an hour is plenty. At less than once a day, Needs you may say ${name} has stopped.`,
+      },
+      {
+        title: "Use a fresh session each time",
+        text: `${name} gets everything it needs from Pantry, so it never has to carry on an old conversation.`,
+      },
+      {
+        title: "Let it use Pantry without asking",
+        text: `Allow the \`${server}\` MCP server in your agent app, or ${name} stops at its first step.${
+          client === "claude-code"
+            ? ""
+            : ` It needs its token as \`${chefTokenVar(name)}\`, which is saved in \`${tokenFile(name, origin)}\`.`
+        }`,
+      },
+      {
+        title: "Run it in one place",
+        text: `If ${name} runs in a terminal too, stop it there first with Ctrl+C.`,
+      },
+    ];
+  // The first two come before pasting the command, so they come first here too.
+  return [
+    {
+      title: "Close the window, keep it running",
+      text: `${name} stops when its terminal closes, unless it's in tmux (\`brew install tmux\` on a Mac). Start tmux, paste the command in there, then press Ctrl+B and D to leave it running. \`tmux attach -t ${server}\` brings it back.`,
+      command: `tmux new -s ${server}`,
+    },
+    ...(client === "claude-code"
+      ? [
+          {
+            title: "Stay signed in",
+            text: `Claude Code's normal login runs out, and then ${name} can't work. This makes a token that lasts a year. Set it in the same terminal before you start ${name}: \`export CLAUDE_CODE_OAUTH_TOKEN=…\``,
+            command: "claude setup-token",
+          },
+        ]
+      : []),
+    {
+      title: "Keep the computer awake",
+      text: "On a Mac, leave this running in another tab. A closed lid can still put it to sleep. For day and night, use a computer that's always on.",
+      command: "caffeinate -i",
+    },
+    {
+      title: "One tab for each chef",
+      text: "Every chef has its own command. Several can run side by side on one computer.",
+    },
+  ];
+}

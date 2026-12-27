@@ -8,6 +8,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Setting up a chef has its own window,** which opens as soon as you create one. It helps you choose between a
+  terminal (recommended: waiting uses no quota) and a schedule, gives you the command, and shows at the bottom whether
+  the chef has started. Next to it is what keeps a chef running: tmux, keeping the computer awake, and a Claude Code
+  sign-in that lasts a year.
+
+### Fixed
+
+- The docs said `claude setup-token` is enough to stay signed in. You also have to set the token it prints as
+  `CLAUDE_CODE_OAUTH_TOKEN`.
+
 ## [0.1.42] - 2026-12-27
 
 ### Added
