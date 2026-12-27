@@ -1,5 +1,4 @@
 import { brand } from "@pantry/backend/brand";
-import type { MergeRule } from "@pantry/backend/rules";
 import type { PantryShape } from "@pantry/ui/lib/pantry-avatars";
 
 /** Everything the app writes for a new chef: what jobs there are, its MCP entry and its instructions. */
@@ -13,6 +12,8 @@ export type Job = {
   description: string;
   does: "work" | "review";
   alwaysAsk: string;
+  /** Whether its work usually ends in a repo, so it's asked about when you create it. */
+  merges: boolean;
 };
 
 export const JOBS: readonly Job[] = [
@@ -22,6 +23,7 @@ export const JOBS: readonly Job[] = [
     description: "Picks up ready issues and gets them built, one branch each.",
     does: "work",
     alwaysAsk: "Pricing, copy, and what's free or paid",
+    merges: true,
   },
   {
     id: "reviewer",
@@ -29,6 +31,7 @@ export const JOBS: readonly Job[] = [
     description: "Checks what's in review before you do, and sends it back if it isn't right.",
     does: "review",
     alwaysAsk: "",
+    merges: false,
   },
   {
     id: "marketing",
@@ -36,6 +39,7 @@ export const JOBS: readonly Job[] = [
     description: "Drafts posts, pages and reports for you to approve.",
     does: "work",
     alwaysAsk: "Positioning, claims about the product, and anything that names a customer",
+    merges: false,
   },
   {
     id: "custom",
@@ -43,26 +47,7 @@ export const JOBS: readonly Job[] = [
     description: "Any other kind of work. You write the brief.",
     does: "work",
     alwaysAsk: "",
-  },
-];
-
-/** What a working chef may do with finished work in a space, from the safest to the freest. */
-export const MERGE_RULES: readonly { rule: MergeRule; title: string; description: string }[] = [
-  {
-    rule: "person",
-    title: "A person merges",
-    description: "It pushes a branch with a preview, and stops there.",
-  },
-  {
-    rule: "approved",
-    title: "Merges once approved",
-    description: "You approve its work here. It merges the next time it wakes.",
-  },
-  {
-    rule: "chef",
-    title: "Merges when it's sure",
-    description:
-      "If it has any doubt, it pushes a branch for you instead. A reviewer still checks first.",
+    merges: true,
   },
 ];
 

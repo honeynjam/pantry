@@ -22,8 +22,8 @@ what came back and what's ready all come from Pantry.
 
 ## Create one
 
-1. With chefs on, open **Settings → Chefs** and click **Create your first chef**. Pick its mascot, name and job, and the spaces it
-   works in.
+1. With chefs on, open **Settings → Chefs** and click **Create your first chef**. Pick its mascot,
+   name and job, the spaces it works in, and whether it pushes to a branch or merges when it's done.
 2. On its page, click **Create token**, then copy the command for Claude Code, Codex or Cursor and run it where the
    agent runs. Each chef gets its own MCP entry, like `pantry-toast`, so two chefs on one machine never mix.
 3. Copy its **instructions** and put them on a schedule: every 15 to 30 minutes, in a fresh session each time. Use
@@ -40,7 +40,7 @@ On the chef's page, under **Works in**, each space has:
 - **With all of** and **And any of**: the labels an issue needs. "Ready for chefs" is there from the start. Without
   any label, the chef takes everything in that status.
 - **Always ask**: what it must never decide by itself, like pricing or copy.
-- **Merging**: who merges its finished work. See [Who merges](#who-merges).
+- **When done**: push to a branch, or merge to main. See [When it's done](#when-its-done).
 - **Brief**: how it should work here. It reads this with the space's [context doc](/docs/context-docs).
 
 **At once** is how many issues it works on at the same time. Issues waiting for your answer or for a review don't
@@ -49,18 +49,19 @@ another chef has, or change its own settings.
 
 You can also assign an issue to a chef by hand. It takes that one first, whatever its labels.
 
-## Who merges
+## When it's done
 
-An agent on your computer can do whatever your Git login can, so decide this per space. On the chef's page, under
-**Works in**, set **Merging** to one of these:
+An agent on your computer can do whatever your Git login can, so decide what a chef does with finished work. You pick
+it when you create the chef, and can change it per space on its page, under **Works in** → **When done**.
 
-| Merging | What happens when the work is done |
-| --- | --- |
-| **A person merges** | It pushes a branch, with a preview if your host makes one, and hands it over. You merge it and move the issue to Done. This is the default. |
-| **Merges once approved** | The same, but you click **Approve and merge**. The next time it wakes, it merges the branch and moves the issue to Done. |
-| **Merges when it's sure** | It decides per issue. If it's sure and the checks pass, it merges and moves the issue to Done. If it has any doubt, it pushes a branch and hands it over to you. |
+- **Push to a branch.** It pushes a branch, with a preview if your host makes one, and hands the issue over. You merge
+  it and move the issue to Done. This is the default.
+- **Merge to main, and wait for approval first.** The same, but you click **Approve and merge**. The next time it
+  wakes, it merges the branch and moves the issue to Done.
+- **Merge to main, without waiting.** It decides per issue. If it's sure and the checks pass, it merges and moves the
+  issue to Done. If it has any doubt, it pushes a branch and hands it over to you.
 
-If the space has a reviewer, the reviewer always looks first, also when the chef may merge when it's sure. If the
+If the space has a reviewer, the reviewer always looks first, also when the chef doesn't wait for your approval. If the
 merge doesn't go cleanly or something has to change, the issue comes back for another look. While a chef is paused,
 merging is up to you. Changing this setting never merges work you approved before.
 
@@ -101,7 +102,7 @@ reviewer is paused, finished work comes straight to you.
 Change issues in spaces it doesn't work in, delete issues, change spaces, statuses or context docs, answer questions,
 mark its own work as ready, or move anything to Done, except work you let it merge. It can read every issue in the workspace, like a member.
 
-Pantry can't see your code, so it can't stop an agent from pushing or merging. Unless you [allow it](#who-merges), the
+Pantry can't see your code, so it can't stop an agent from pushing or merging. Unless you [allow it](#when-its-done), the
 instructions tell it not to.
 
 ## Pause, disconnect, retire

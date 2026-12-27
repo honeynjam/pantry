@@ -15,8 +15,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   Cursor to it, and put its instructions on a schedule. It takes issues you label "Ready for chefs", works on them one
   at a time (or as many as you allow), and hands them over for review, all under its own name. A reviewer chef can
   check finished work before you do. Agents still run on your side: Pantry never runs a model or touches your code.
-- **You choose who merges a chef's work,** per chef and space: you do (the default), the chef once you approve it, or
-  the chef when it's sure, with a branch for you when it isn't.
+- **A chef pushes its work to a branch or merges it to main,** as you choose per chef and space. Branch is the default.
+  Merging waits for your approval, unless you turn that off too.
 - **Needs you.** One list, across spaces, of what waits on you: questions, issues to review and chefs that are stuck.
   It's in the sidebar, or press `G` then `N`.
 - **Decisions.** An agent, or anyone in your workspace, can ask a question on an issue. The issue shows "Needs an

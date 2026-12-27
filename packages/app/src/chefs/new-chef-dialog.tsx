@@ -2,6 +2,7 @@
 
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
+import type { MergeRule } from "@pantry/backend/rules";
 import { Button } from "@pantry/ui/components/button";
 import { Checkbox } from "@pantry/ui/components/checkbox";
 import {
@@ -19,7 +20,7 @@ import { randomPantryAvatar, type PantryAvatarValue } from "@pantry/ui/lib/pantr
 import { focusRing } from "@pantry/ui/lib/styles";
 import { cn } from "@pantry/ui/lib/utils";
 import { useMutation } from "convex/react";
-import { useRef, useState, type FormEvent, type RefObject } from "react";
+import { useEffect, useRef, useState, type FormEvent, type RefObject } from "react";
 import { SpaceIcon, spaceLook } from "../components/space-icon";
 import { activeChefs } from "../lib/people";
 import { modeOf, vocabulary } from "../lib/vocabulary";
@@ -27,6 +28,7 @@ import { routes, useNavigation } from "../navigation";
 import { describeError, FormError } from "../screens/form-error";
 import type { WorkspaceData } from "../shell/app-shell";
 import { useShortcutScope } from "../use-shortcuts";
+import { MergingControl } from "./merging-control";
 import { JOBS, READY_LABEL, SHAPE_NAME, type Job } from "./setup";
 
 /**
@@ -48,7 +50,7 @@ export function NewChefDialog({
   const name = useRef<HTMLInputElement>(null);
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent initialFocus={name} className="sm:max-w-lg">
+      <DialogContent initialFocus={name} className="top-[min(8dvh,5rem)] sm:max-w-lg">
         {open && (
           <NewChefForm
             nameRef={name}
@@ -97,6 +99,12 @@ function NewChefForm({
   const [spaceIds, setSpaceIds] = useState<Id<"spaces">[]>(() =>
     space ? [space._id] : data.spaces.length === 1 ? [data.spaces[0]!._id] : [],
   );
+  const [merging, setMerging] = useState<MergeRule>("person");
+  const whenDone = useRef<HTMLDivElement>(null);
+  // Choosing to merge adds a choice and a warning: on a short window they'd be out of sight.
+  useEffect(() => {
+    if (merging !== "person") whenDone.current?.scrollIntoView({ block: "nearest" });
+  }, [merging]);
   const [error, setError] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const shownName = name ?? SHAPE_NAME[look.shape];
@@ -122,6 +130,7 @@ function NewChefForm({
         spaceIds,
         labelIds,
         alwaysAsk: job.alwaysAsk,
+        ...(job.merges ? { merging } : {}),
       });
       onDone();
       navigate(routes.chef(created.chefId));
@@ -132,14 +141,18 @@ function NewChefForm({
   }
 
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
+    // Never taller than the window: the fields scroll, the buttons stay.
+    <form
+      onSubmit={submit}
+      className="flex max-h-[calc(100dvh-min(8dvh,5rem)-4rem)] flex-col gap-4"
+    >
       <DialogHeader>
         <DialogTitle>New chef</DialogTitle>
         <DialogDescription>
           An agent with its own name and job. You connect the agent itself in the next step.
         </DialogDescription>
       </DialogHeader>
-      <FieldGroup className="gap-4">
+      <FieldGroup className="-mx-6 -my-1 min-h-0 w-auto gap-4 overflow-y-auto px-6 py-1">
         <div className="flex items-end gap-3">
           <PantryAvatarPicker
             value={look}
@@ -230,6 +243,12 @@ function NewChefForm({
               : `It only picks up Todo issues you label “${READY_LABEL}”. You can change that on its page.`}
           </FieldDescription>
         </Field>
+        {job.merges && (
+          <Field ref={whenDone}>
+            <FieldLabel>When it&apos;s done</FieldLabel>
+            <MergingControl value={merging} onChange={setMerging} />
+          </Field>
+        )}
       </FieldGroup>
       <FormError message={error} />
       <DialogFooter>

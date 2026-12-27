@@ -64,6 +64,12 @@ function checkLimit(limit: number): number {
   return limit;
 }
 
+/** Only a chef that does work has anything to merge. */
+function checkMerging(name: string, does: "work" | "review", merging?: MergeRule) {
+  if (does === "review" && merging && merging !== "person")
+    fail("REVIEWS_ONLY", `${name} only reviews, so it has nothing to merge.`);
+}
+
 export const create = mutation({
   args: {
     name: v.string(),
@@ -75,6 +81,7 @@ export const create = mutation({
     labelIds: v.optional(v.array(v.id("labels"))),
     brief: v.optional(v.string()),
     alwaysAsk: v.optional(v.string()),
+    merging: v.optional(mergeRule),
   },
   handler: async (ctx, args) => {
     const me = await requireMember(ctx);
@@ -83,6 +90,7 @@ export const create = mutation({
     if (members.filter(isActiveChef).length >= MAX_CHEFS)
       fail("TOO_MANY", `You can have up to ${MAX_CHEFS} chefs. Retire one first.`);
     const name = await freeName(ctx, me.workspaceId, args.name);
+    checkMerging(name, args.does, args.merging);
     const chefId = await ctx.db.insert("members", {
       workspaceId: me.workspaceId,
       displayName: name,
@@ -102,6 +110,7 @@ export const create = mutation({
         anyLabelIds: [],
         brief: args.brief ?? "",
         alwaysAsk: args.alwaysAsk ?? "",
+        merging: args.merging,
       });
     }
     return { chefId, name };
@@ -236,8 +245,7 @@ export const setStation = mutation({
     const chef = await getChef(ctx, me.workspaceId, chefId);
     requireChefManager(me, chef);
     if (isRetired(chef)) fail("RETIRED", `${chef.displayName} is retired.`);
-    if (chef.chef.does === "review" && changes.merging && changes.merging !== "person")
-      fail("REVIEWS_ONLY", `${chef.displayName} only reviews, so it has nothing to merge.`);
+    checkMerging(chef.displayName, chef.chef.does, changes.merging);
     const current = (await chefStations(ctx, chefId)).find((row) => row.spaceId === spaceId);
     await writeStation(ctx, me, chefId, {
       spaceId,

@@ -841,6 +841,26 @@ describe("merging", () => {
     expect(await messageOf(claim(s, jam.token, key))).toMatch(/is in review/);
   });
 
+  it("can be chosen when the chef is created, for every space it starts in", async () => {
+    const s = await setUp();
+    const make = (name: string, does: "work" | "review", merging?: Rule) =>
+      s.as.mutation(api.chefs.create, {
+        name,
+        job: "Chef",
+        does,
+        avatar,
+        spaceIds: [s.spaceId],
+        ...(merging ? { merging } : {}),
+      });
+    const stationsOf = async (chefId: Id<"members">) =>
+      (await s.as.query(api.chefs.get, { chefId }))!.stations;
+    const { chefId } = await make("Toast", "work", "approved");
+    expect(await stationsOf(chefId)).toMatchObject([{ merging: "approved" }]);
+    const plain = await make("Jam", "work");
+    expect((await stationsOf(plain.chefId))[0]).not.toHaveProperty("merging");
+    expect(await messageOf(make("Egg", "review", "chef"))).toMatch(/only reviews/);
+  });
+
   it("is set by people who manage the chef, and never for a reviewer", async () => {
     const { s, toast } = await kitchen();
     const set = (as: typeof s.as, chefId: Id<"members">) =>
