@@ -8,6 +8,7 @@ import { PlusIcon, RotateCcwIcon } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../../components/confirm-dialog";
+import { WorkspaceMark } from "../../components/workspace-mark";
 import { activeChefs, usesChefs } from "../../lib/people";
 import { MODE_CHOICES, useSetMode } from "../../onboarding/mode-choice";
 import { modeOf, vocabulary, type Mode } from "../../lib/vocabulary";
@@ -97,6 +98,39 @@ function ChefsSwitch({ data }: { data: WorkspaceData }) {
   );
 }
 
+/** The icon setup took from the owner's website, shown only while there is one. */
+function WorkspaceIcon({ data }: { data: WorkspaceData }) {
+  const isOwner = data.me.role === "owner";
+  const removeIcon = useMutation(api.workspace.removeIcon);
+
+  async function remove() {
+    try {
+      await removeIcon({});
+      toast("Icon removed");
+    } catch (err) {
+      toast.error(describeError(err, "Couldn't remove the icon."));
+    }
+  }
+
+  return (
+    <SettingsGroup title="Icon">
+      <div className="border-border bg-surface flex items-center gap-3 rounded-lg border p-4">
+        <WorkspaceMark name={data.workspace.name} iconUrl={data.workspace.iconUrl} />
+        <p className="text-text-secondary min-w-0 flex-1 text-sm text-pretty">
+          From your website, set up when the workspace was created. Without it the sidebar shows the
+          first letter of the name.
+          {!isOwner && " Only the owner can change it."}
+        </p>
+        {isOwner && (
+          <Button variant="secondary" size="sm" onClick={() => void remove()}>
+            Remove
+          </Button>
+        )}
+      </div>
+    </SettingsGroup>
+  );
+}
+
 /** Workspace settings → General: what the workspace works on, whether it uses chefs, and running setup again. */
 export function GeneralSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
@@ -115,6 +149,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
 
   return (
     <SettingsPanel title="General" description={data.workspace.name}>
+      {data.workspace.iconUrl && <WorkspaceIcon data={data} />}
       <SettingsGroup title="Work type">
         <div className="border-border bg-surface flex flex-col gap-2.5 rounded-lg border p-4">
           {isOwner ? (

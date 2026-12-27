@@ -122,6 +122,7 @@ export default defineSchema({
     createdBy: v.string(),
     mode: v.optional(workspaceMode), // "product" when missing (workspaces from before onboarding)
     chefs: v.optional(v.boolean()), // whether the workspace uses chefs; off when missing
+    iconUrl: v.optional(v.string()), // https image from the owner's website (setup suggests it); letter mark when missing
   }).index("by_slug", ["slug"]),
 
   members: defineTable({

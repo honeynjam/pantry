@@ -93,3 +93,12 @@ export const setMode = mutation({
     await ctx.db.patch("workspaces", me.workspaceId, { mode });
   },
 });
+
+/** Owner only: drop the icon setup took from the owner's website; the letter mark comes back. */
+export const removeIcon = mutation({
+  args: {},
+  handler: async (ctx) => {
+    const me = await requireOwner(ctx);
+    await ctx.db.patch("workspaces", me.workspaceId, { iconUrl: undefined });
+  },
+});

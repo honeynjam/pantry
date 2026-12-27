@@ -8,6 +8,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- **Setup suggests your workspace's name and icon** from your website when you sign up with a work address
+  (you@acme.com reads acme.com once). Change the name or remove the icon before you create the workspace. The icon
+  shows in the sidebar, and the owner can remove it in Settings → General.
+
 ### Fixed
 
 - **Going back from an issue returns to its project.** An issue's header now shows its project next to the space, and

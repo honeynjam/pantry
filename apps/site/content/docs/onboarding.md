@@ -1,5 +1,11 @@
 ## Onboarding
 
+On the setup screen, if you sign up with a work address (you@acme.com, not Gmail, Outlook or iCloud), Pantry reads
+https://acme.com once and fills in the **Workspace name** with the site's name and its icon, as a suggestion. Change
+the name or choose **Remove icon** before you create the workspace. If the site can't be read, the name comes from the
+domain and there's no icon. The icon shows in the sidebar instead of the letter mark; the owner can remove it later in
+Settings → General. Nothing is fetched for personal mail, and nothing after setup.
+
 Right after the setup screen, a short full-screen walk-through sets up your workspace:
 
 1. **What you work on:** products, clients or both. This sets the words the app uses ("Products" or "Clients" in
