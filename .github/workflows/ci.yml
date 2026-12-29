@@ -1,4 +1,4 @@
-# `pnpm check` (format check, typecheck, lint, test, web build) on every push and pull request. No secrets, no
+# `pnpm check` (format check, typecheck, lint, test, web build, page sizes) on every push and pull request. No secrets, no
 # deploys: Convex tests run against convex-test in memory, and convex/_generated is committed so nothing needs a backend.
 name: CI
 
@@ -35,7 +35,8 @@ jobs:
 
       # The same command you run locally: prettier --check, turbo typecheck lint test, the scripts/ tests, then a
       # production build of the web app (no Convex env needed). The build catches server/client boundary mistakes
-      # that dev mode and typecheck miss, before they break a Vercel deploy.
+      # that dev mode and typecheck miss, before they break a Vercel deploy. Last, no page may load more JavaScript
+      # than its limit in apps/web/page-sizes.json.
       - run: pnpm check
         env:
           TURBO_TELEMETRY_DISABLED: "1"

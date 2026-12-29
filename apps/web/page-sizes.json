@@ -1,0 +1,18 @@
+{
+  "/": 390,
+  "/chefs/[id]": 420,
+  "/design": 350,
+  "/issues/[key]": 415,
+  "/my-issues": 430,
+  "/needs-you": 405,
+  "/oauth/consent": 250,
+  "/settings": 240,
+  "/settings/[section]": 415,
+  "/setup": 250,
+  "/sign-in": 250,
+  "/sign-up": 250,
+  "/spaces/[key]": 430,
+  "/spaces/[key]/board": 435,
+  "/spaces/[key]/settings": 400,
+  "/welcome": 350
+}

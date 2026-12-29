@@ -31,6 +31,8 @@ const convexSiteUrl =
 const nextConfig: NextConfig = {
   // Lets a second dev server run from the same folder (Next allows one per build dir), e.g. for tests.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
+  // For scripts/perf/page-contents.mjs, which says what's in a page.
+  productionBrowserSourceMaps: process.env.SOURCE_MAPS === "1",
   transpilePackages: ["@pantry/ui", "@pantry/app", "@pantry/backend", "@pantry/mcp"],
   // The MCP OAuth consent screen can't be framed (clickjacking an "Allow" press).
   async headers() {

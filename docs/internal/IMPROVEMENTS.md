@@ -14,7 +14,7 @@ here was measured, not guessed; the tools are in `scripts/perf/` (see "How to re
   usage stats from `convex logs --jsonl` (documents read, bytes read, execution time) plus the size of the
   result. Cold cache (backend restarted first).
 - **Bundle:** `scripts/perf/bundle-report.mjs` reads a `next build` (Turbopack doesn't print first-load JS):
-  root main files + the route's layout and page chunks. `chunk-contents.mjs` attributes a chunk's bytes to
+  root main files + the route's layout and page chunks. `page-contents.mjs` attributes a page's bytes to
   packages through a source-map build.
 - **Browser:** `scripts/perf/browser-perf.py` (Python Playwright, Chromium, **4× CPU throttling**) against
   `next build --profile --no-mangling && next start` (React's profiling build, readable names). Render counts
@@ -457,6 +457,17 @@ cuts the code both share into more files (19 became 24) and those compress less 
 over that, and has to be measured on pages it isn't about. That's why the chef setup window (5 kB, only on a chef's
 page) stays where it is.
 
+## What keeps it this way (29 Dec 2026, PAN-35)
+
+- **A limit for every page,** in `apps/web/page-sizes.json`: first-load JS in gzipped kB, about 8 kB above what it is
+  today. `pnpm check` reads the build it just made and fails when a page is over, with by how much and how to see what's
+  in it. It takes 0.1 s. With the Markdown editor imported on the sign-in page it says "/sign-in loads 383 kB: 133 kB
+  over its limit of 250 kB".
+- **Reads that don't grow,** in `convex/bounded.test.ts`: creating, moving, changing and listing issues in a space where
+  every column has more issues than one call may read there. With one whole-column read put back, five of them fail.
+
+There are no timing tests: shared machines are too noisy for them.
+
 ## How to re-measure
 
 ```bash
@@ -465,6 +476,7 @@ bash scripts/perf/seed.sh                         # 2,600 issues over 3 spaces, 
 node scripts/perf/measure-backend.mjs             # docs / bytes per call (restart convex dev first: cold cache)
 NEXT_DIST_DIR=.next-size npx next build           # in apps/web, then:
 node scripts/perf/bundle-report.mjs apps/web/.next-size
+node scripts/perf/page-contents.mjs /sign-in      # what's in one page (builds it with source maps)
 # profiling build for render counts: NEXT_PUBLIC_CONVEX_URL=… npx next build --profile --no-mangling
 python3 scripts/perf/browser-perf.py http://localhost:3340 owner.json --cpu 4 --json out.json
 python3 scripts/perf/page-ready.py http://localhost:3340 owner.json --cpu 1,4 [--cold]

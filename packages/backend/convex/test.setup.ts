@@ -20,9 +20,21 @@ export function stubAuthEnv(overrides: Record<string, string | undefined> = {}) 
   for (const [key, value] of Object.entries(values)) vi.stubEnv(key, value);
 }
 
-/** A convex-test instance with our schema; pass `withAuth` to register the Better Auth component. */
-export function setupTest({ withAuth = false }: { withAuth?: boolean } = {}) {
-  const t = convexTest(schema, modules);
+/**
+ * A convex-test instance with our schema; pass `withAuth` to register the Better Auth component, and
+ * `maxDocumentsRead` to make every call that reads more documents than that fail.
+ */
+export function setupTest({
+  withAuth = false,
+  maxDocumentsRead,
+}: { withAuth?: boolean; maxDocumentsRead?: number } = {}) {
+  const t = convexTest({
+    schema,
+    modules,
+    ...(maxDocumentsRead === undefined
+      ? {}
+      : { transactionLimits: { documentsRead: maxDocumentsRead } }),
+  });
   if (withAuth) betterAuthTest.register(t);
   return t;
 }

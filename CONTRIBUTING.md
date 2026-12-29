@@ -57,6 +57,10 @@ pnpm check
 That runs what CI runs. If it's green locally it should be green on GitHub. If you changed anything in
 `scripts/`, also run `node --test "scripts/*.test.mjs"`.
 
+It ends with the size of every page. When one loads more JavaScript than its limit in `apps/web/page-sizes.json`, look
+at what came in (`node scripts/perf/page-contents.mjs /my-issues`) and load what few visits need on demand. If the page
+should be that big, raise its limit and say why.
+
 Convex tests run in memory with `convex-test`, so you don't need a backend for them. If you change the UI, check
 it in light and dark mode, and with reduced motion turned on.
 
