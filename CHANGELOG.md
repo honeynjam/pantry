@@ -17,7 +17,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Long lists are quicker.** In a list of 600 issues, moving with J and K and selecting with X take a third of the time
   they did. The list and My issues also open sooner, most of all on slower computers. Safari needs version 26 for this.
 - **Less data for every open tab.** The number next to Needs you no longer brings the summaries of everything in review
-  along, and a chef that waits for work doesn't make every tab load them again.
+  along, a chef that waits for work doesn't make every tab load them again, and a change to one issue sends a
+  quarter less of its list.
 - **Pages load less code.** The importer only loads when you go to Settings → Import and export.
 
 ## [0.1.43] - 2026-12-27

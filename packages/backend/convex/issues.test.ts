@@ -518,18 +518,32 @@ describe("issues.listBySpace / listMine / get / remove", () => {
     expect(titles).toEqual(["Done first", "Done second", "Undated recent"]);
   });
 
-  it("returns list rows without descriptions (the issue page has them)", async () => {
+  it("leaves what only the issue page shows out of list rows", async () => {
     const { as, create, spaceId, memberId } = await setUp();
     const { key } = await create("Described", {
       description: "A long description",
       assigneeId: memberId,
     });
     const [row] = await as.query(api.issues.listBySpace, { spaceId });
-    expect(row).not.toHaveProperty("description");
     expect(row).toMatchObject({ key, title: "Described" });
+    // Every field is sent again for every issue in the list when one of them changes: add one only if lists show it.
+    expect(Object.keys(row!).sort()).toEqual([
+      "_id",
+      "assigneeId",
+      "key",
+      "labelIds",
+      "priority",
+      "sortOrder",
+      "spaceId",
+      "statusCategory",
+      "statusId",
+      "title",
+      "updatedAt",
+    ]);
     const [mine] = await as.query(api.issues.listMine, {});
-    expect(mine).not.toHaveProperty("description");
-    expect((await as.query(api.issues.get, { key }))!.issue.description).toBe("A long description");
+    expect(mine).toEqual(row);
+    const page = await as.query(api.issues.get, { key });
+    expect(page!.issue).toMatchObject({ description: "A long description", creatorId: memberId });
   });
 
   it("lists my open issues", async () => {

@@ -27,12 +27,19 @@ export const RECENT_DONE_MS = 14 * 24 * 60 * 60 * 1000;
 const app = (member: Doc<"members">): Actor => ({ member, via: "app" });
 
 /**
- * An issue as lists and boards show it: everything but the description, which only the issue page
- * reads (`issues.get`). Descriptions are most of an issue's size, and a live list is re-sent whole on
- * every change to any of its issues.
+ * An issue as lists and boards show it. A live list is sent again whole on every change to any of its
+ * issues, so it leaves out what only the issue page shows (`issues.get`): the description, which is most
+ * of an issue's size, and four fields that were a quarter of what remained.
  */
 export function listRow(issue: Doc<"issues">) {
-  const { description: _description, ...row } = issue;
+  const {
+    description: _description,
+    workspaceId: _workspaceId,
+    creatorId: _creatorId,
+    number: _number,
+    _creationTime,
+    ...row
+  } = issue;
   return row;
 }
 

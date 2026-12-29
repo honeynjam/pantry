@@ -501,6 +501,26 @@ checkbox with its hidden input.
 - **Not virtualised.** It would break Cmd+F, and the numbers don't ask for it. What's left when a list opens is three
   menu triggers a row, which Base UI renders twice each.
 
+## A change sends a quarter less (29 Dec 2026, PAN-34)
+
+A live list is sent whole when one issue in it changes. Its rows carried four fields that only the issue page shows
+(`workspaceId`, `creatorId`, `number` and `_creationTime`), next to the description that was already left out.
+
+| | Before | After |
+|---|---|---|
+| `issues.listBySpace` PAN, 621 rows | 354 kB, 584 bytes a row | **266 kB, 439 bytes a row** |
+| `issues.listMine`, 428 rows | 248 kB | **188 kB** |
+| One of my issues changes while its list is open (both are sent) | 606 kB | **456 kB** |
+| Socket data for opening the list | 617 kB | 467 kB |
+
+- **Not split into a query per status.** The biggest space on our own instance has had 260 issues in its life, so its list
+  is at most 111 kB, and done issues leave it after 14 days. A split would send one or two columns instead, but every
+  instant update would have to work across six results. Worth another look when a space has around 1,000 open issues.
+- What's left is mostly ids: status, space, labels, assignee and project. A list needs all of them.
+- Status changes still show at once (about 25 ms after the click) and go back when the server refuses (108 ms, with 80 ms
+  round trips). A tab that is still open on the version before works with the new server.
+- A test holds the fields of a row, so a new one is added on purpose.
+
 ## How to re-measure
 
 ```bash

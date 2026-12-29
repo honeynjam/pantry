@@ -1,12 +1,14 @@
+import type { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { resolveLabelColor } from "@pantry/ui/lib/issue-meta";
+import type { FunctionReturnType } from "convex/server";
 import { useMemo } from "react";
 import { assignees } from "../lib/people";
 import type { WorkspaceData } from "../shell/app-shell";
 
-/** An issue as lists, boards and My issues get it: everything but the description (the issue page loads that). */
-export type ListIssue = Omit<Doc<"issues">, "description">;
+/** An issue as lists, boards and My issues get it (`listRow` on the server); the issue page loads the whole one. */
+export type ListIssue = FunctionReturnType<typeof api.issues.listBySpace>[number];
 
 /** The parts of the workspace data that issue views read. */
 export type LookupData = Pick<

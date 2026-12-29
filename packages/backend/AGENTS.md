@@ -23,6 +23,7 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
 - Whether a chef runs is `apiTokens.checkedInAt` (written by `check_in`), never `lastUsedAt` or having a token. How its
   agent is doing is `chefHealth` (convex/lib/rules.ts). What its loop writes while it waits goes to `chefPolls`
   (`lastPoll`, `savePoll`), never to a row that a bigger query reads: every write runs those again on every open tab.
+- A live list is sent whole on every change to one of its rows: `listRow` (convex/issues.ts) carries only what lists show.
 - The sidebar is on every page: its queries return what it shows, nothing more (`inbox.count`, not `inbox.waiting`).
 - What a chef takes next is `chefQueue`, and what it has to do now is `chefSteps` (convex/lib/runs.ts), for its agent,
   the app and POST /api/chef/work alike. `mcp.chefWork` is asked up to every minute per chef: keep the clock out of
