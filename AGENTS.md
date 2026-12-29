@@ -20,7 +20,7 @@ packages/ui (design system and motion). apps/web/AGENTS.md is written by `next d
 pnpm + Turborepo, Node 24. Next.js 16 App Router (apps/web), Convex (packages/backend/convex),
 Better Auth via @convex-dev/better-auth 0.12.6 (better-auth pinned ~1.6.33, never 1.7), Tailwind v4,
 Arc UI's look on Base UI components (packages/ui), MCP via mcp-handler 2.x (packages/mcp, served at apps/web /api/mcp),
-Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/site, M6).
+Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
 
 ## Rules
 
@@ -38,10 +38,13 @@ Tauri v2 Mac app (apps/desktop, v0.2 / phase 2), one-page landing site (apps/sit
 - Animate only with the motion tokens in packages/ui, and give every animation a reduced-motion branch.
 - Chefs (spec "Chefs"): an agent with a name, an owner and its own token. It's a kind of member, so it can be an
   assignee and claim work. It always runs outside Pantry: no model calls, no runners, no agent processes in the app.
+- Mac app (Kris, 29 Dec 2026): it can be built now. v1 is spec §8 and the M5 criteria: every screen, one server
+  (stored as a list), Keychain sessions, quick add, notifications, a signed download that updates itself. Not yet:
+  several servers at once, translucent windows. Accounts, certificates, signing and releases are Kris's.
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
   a public REST API (`POST /api/chef/work`, which only tells a chef's loop to start its agent or how long to sleep, is the one exception;
-  don't add to it), webhooks, saved views UI, cycles, AI helpers, appearance themes,
-  local mode, the Mac app beyond the existing apps/desktop spike (v0.2), a hosted plan, Cloudflare deploy,
+  don't add to it), webhooks, saved views UI, cycles, AI helpers, appearance themes
+  beyond light, dark and a personal accent colour (spec §9c), local mode, a hosted plan, Cloudflare deploy,
   or anything on the spec's "Never" list.
 
 ## Commands

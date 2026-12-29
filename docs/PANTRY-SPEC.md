@@ -41,7 +41,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 
 ### Later versions (after v0.2)
 - **Richer per-mode home views** (the mode itself shipped in v0.1, §3): for example a per-client overview for client work. The data needs nothing new: `workspaces.mode` and `spaces.kind` are there.
-- **Appearance customisation, MonoCode-style** (see §9c): theme presets, accent picker, neutral tint, background image, and translucency in the Mac app.
+- **Appearance customisation, MonoCode-style** (see §9c): theme presets, neutral tint, background image, and translucency in the Mac app. The accent colour comes first, on its own (Kris, 29 Dec 2026).
 
 ### Never (cut from Linear — permanent, not planned)
 - Teams and sub-teams.
@@ -178,6 +178,8 @@ Typical use: create a token → add `/api/mcp` with the bearer token to your MCP
 - Risk, spiked in M2 (task 2): sign-in from the Tauri app (trusted origins, cross-domain plugin); email + password avoids OAuth redirects in the webview for v0.1.
 
 ## 8. Mac app
+**Can be built now (Kris, 29 Dec 2026).** v1 is this section and the M5 criteria (§10b), with one server. Several servers at once (below) and local mode (§9b) come after it.
+
 **Decided (Kris, 25 Oct 2026):** the same React UI ships as a **Tauri v2 macOS app** that talks directly to Convex (WebSocket client); the Vercel web app stays as the secondary surface. (Kris's benchmark: MonoCode, React + Tauri in production.) It ships in **v0.2 (phase 2)** as **M5**, unchanged in scope (Q9 answered (b) by Kris, 27 Oct 2026); v0.1 is web-only.
 - Tauri's Next.js guide requires a static export (`output: 'export'`, "Tauri doesn't support server-based solutions"). So: all app screens are client components using Convex hooks in `packages/app`; `apps/web` (Next.js on Vercel: web UI + `/api/mcp`) and `apps/desktop` (Tauri shell around a static build of `packages/app`) wrap them. Full layout in §10b.
 - Mac polish (all available in Tauri v2): global hotkey quick-add (global-shortcut plugin), menu bar item (tray-icon feature with a menu), native notifications (notification plugin) for assignments/status changes, optimistic updates via Convex optimistic updates so actions feel instant; true offline is not in v0.1.
@@ -249,6 +251,8 @@ Kris wants the vibe of **Plane** and **MonoCode** combined, for both the landing
 **Colour/tokens:** monochrome (Kris, 26 Oct 2026: Q6 answered (c), "go monochrome, like MonoCode, with the same vibe as Linear"). A neutral 12-step grey scale (pure grey) carries everything, including shadcn `--primary`: near-black with white text in light mode, near-white with dark text in dark mode (MonoCode's white pill). Primary buttons, selection, focus ring and the active nav highlight all come from the grey scale; no accent hue. Colour appears only where it carries meaning: status, priority (urgent is orange/red) and user-picked label colours; error/destructive red for errors and destructive actions, always with text or an icon. The "via MCP" tag is neutral. Dark/light from the same tokens via the `.dark` class on `<html>`; Tauri follows macOS appearance. Motion via our motion tokens (§9d); reduced motion respected.
 
 ### Appearance customisation (later, after v0.2)
+**Accent colour first (Kris, 29 Dec 2026):** a personal setting, not something changed in code, because colour edits conflict on every update. Each person picks one next to Light/Dark: in the last onboarding step, the user menu and the command palette. It's saved on the device like the theme, and it's blue until someone changes it. The choices are a short list from the accents Arc ships (`packages/ui/src/arc/foundation.css`), without the ones that read as an error or as urgent; no custom hex. Status, priority and label colours stay fixed, and the landing page and docs stay blue. The rest of this section is still for later.
+
 **What MonoCode does** (read from its source on GitHub, `src/features/settings/model/appearance.ts` and `workspaceThemes.ts`, and its `src-tauri` config and CHANGELOG, main branch as of 23 Oct 2026):
 - Colour scheme dark / light / system (default dark).
 - 11 workspace theme presets, each with a dark and a light variant: Default, Harbor, Moss, Ember, Orchid, Tidepool, Dune, Rosewood, Glacier, Arcade, Ink.
@@ -260,7 +264,7 @@ Kris wants the vibe of **Plane** and **MonoCode** combined, for both the landing
 
 **Ours, to match:**
 - **Theme presets:** a handful of named presets (a neutral default plus a few tinted ones), each a dark and a light set of values for the existing token names (`--background`, `--card`, `--foreground`, `--border`, the neutral scale). No new token names, so Tailwind's `@theme inline` mapping keeps working unchanged.
-- **Accent picker:** a few swatches plus a custom hex (default: none, monochrome per Q6 c). It sets `--primary` and derives its hover and subtle variants (with `color-mix`), with automatic black/white text on the accent. Status and priority colours stay fixed so they keep their meaning.
+- **Accent picker** (the first version is decided above): later perhaps a custom hex too. It sets `--primary` and derives its hover and subtle variants (with `color-mix`), with automatic black/white text on the accent. Status and priority colours stay fixed so they keep their meaning.
 - **Neutral tint:** hue and saturation sliders applied to the neutral scale (default 0 saturation, the near-monochrome look).
 - **Background:** none (default), or your own image behind empty states and the board with an opacity slider. Mac app first; on the web, opt-in.
 - **Translucency (Mac app):** Tauri v2 `windowEffects` on a transparent window (Tauri's config lists macOS materials such as `sidebar` and `underWindowBackground`, and `liquidGlass*` on macOS 26+), with sidebar opacity and blur sliders and a "Transparent window" off switch. Respect the macOS Reduce transparency setting.
@@ -715,8 +719,8 @@ Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
-  a public REST API (except `POST /api/chef/work`), webhooks, saved views UI, cycles, AI helpers, appearance themes,
-  local mode, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
+  a public REST API (except `POST /api/chef/work`), webhooks, saved views UI, cycles, AI helpers, appearance themes
+  beyond light, dark and a personal accent colour, local mode, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
 
 ## Commands
 pnpm i · pnpm dev · pnpm turbo typecheck lint test
