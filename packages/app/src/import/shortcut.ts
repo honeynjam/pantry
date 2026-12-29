@@ -11,6 +11,7 @@ import {
   type SourceFile,
   type SourceSettings,
 } from "./source";
+import { sourceInfo } from "./source-list";
 
 /**
  * Shortcut's stories CSV ("Export as CSV" on the Organization and Workspace dashboard, or on a Space,
@@ -286,13 +287,9 @@ export function parseShortcutCsv(
 }
 
 export const shortcut: Adapter = {
-  id: "shortcut",
-  name: "Shortcut",
+  ...sourceInfo("shortcut"),
   noteName: "Shortcut",
-  beta: true,
   multiFile: true,
-  howToExport:
-    "In Shortcut: the Organization and Workspace dashboard (app.shortcut.com/organizations) → Export as CSV for everything, or Export as CSV on a Space, Epic or Iteration.",
   exportNote: "Shortcut's CSV has no comments or story links, so those don't come along.",
   teamTitle: "Teams",
   teamHint: "Each Shortcut team goes into a space.",

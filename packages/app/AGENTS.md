@@ -14,6 +14,8 @@ are on top of it.
 - What the app opens with is kept on the device (src/last-visit.ts), and only through `useKeptQuery`
   (src/use-kept-query.ts lists the queries). It belongs to one session: sign out only through `useSignOut`, and never
   keep anything on a page that also serves signed-out visitors.
+- Heavy parts that few visits need load through `onDemand` (src/lib/on-demand.ts), never React.lazy or Suspense, which
+  held the issue page back for 300 ms. Each one makes every other page a few kB bigger, so measure them all.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Build screens from packages/ui components and tokens, animate with its motion tokens, and give every animation
   a reduced-motion branch (packages/ui/AGENTS.md).

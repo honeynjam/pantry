@@ -431,6 +431,32 @@ its token, and a waiting chef wrote to that same token. Those writes now go to a
 - `inbox.count` still reads whole issues, since Convex can't read part of a document. It only runs again when an issue
   in review, a space, a member or a decision changes, or a chef's agent starts.
 
+## The importer and two dialogs load on demand (29 Dec 2026, PAN-32)
+
+`packages/app/src/lib/on-demand.ts` is the Markdown editor's loader for anything. With it, these are no longer in the
+pages themselves:
+
+- **The import screens, five adapters and the CSV parser.** They load when the owner opens Settings → Import and
+  export, so picking a source opens it within a frame. What the list of sources says is in `import/source-list.ts`.
+- **The new chef and new space dialogs,** which every page had for a button somewhere. They load once the browser is
+  idle, or at once when somebody is quicker.
+
+First-load JS, gzip:
+
+| Route | Before | Importer only | With both dialogs |
+|---|---|---|---|
+| `/settings/[section]` | 441 kB | 415 kB | **407 kB** (1,386 → 1,272 kB raw) |
+| `/` | 393 kB | 397 kB | **383 kB** |
+| `/spaces/[key]`, `/my-issues` | 425 kB | 429 kB | **422 kB** |
+| `/spaces/[key]/board` | 431 kB | 436 kB | **428 kB** |
+| `/issues/[key]` | 413 kB | 417 kB | **408 kB** |
+| `/sign-in` | 240 kB | 241 kB | 241 kB |
+
+**Every split costs the other pages something:** the importer alone made each of them 4 kB bigger, because Turbopack
+cuts the code both share into more files (19 became 24) and those compress less well. So a split has to save well
+over that, and has to be measured on pages it isn't about. That's why the chef setup window (5 kB, only on a chef's
+page) stays where it is.
+
 ## How to re-measure
 
 ```bash

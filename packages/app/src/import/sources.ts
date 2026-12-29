@@ -7,15 +7,15 @@ import { other } from "./other";
 import { shortcut } from "./shortcut";
 import type { Adapter } from "./source";
 
-/** Every import source, in the order Settings → Import and export lists them. */
-export const SOURCES: Adapter[] = [linear, asana, shortcut, jira, other];
+const ADAPTERS: Record<SourceId, Adapter> = { linear, asana, shortcut, jira, csv: other };
 
-export function adapterFor(id: SourceId): Adapter {
-  return SOURCES.find((source) => source.id === id)!;
-}
+export const adapterFor = (id: SourceId): Adapter => ADAPTERS[id];
 
 /** The source whose export a file is, from its header row; "csv" when it's none of them. */
 export function detectSource(text: string): SourceId {
   const headers = csvHeaders(text);
-  return SOURCES.find((source) => source.id !== "csv" && source.detect(headers))?.id ?? "csv";
+  return (
+    Object.values(ADAPTERS).find((source) => source.id !== "csv" && source.detect(headers))?.id ??
+    "csv"
+  );
 }

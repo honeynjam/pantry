@@ -19,6 +19,7 @@ import {
   type SourceFile,
   type SourceSettings,
 } from "./source";
+import { sourceInfo } from "./source-list";
 
 /**
  * Jira Cloud's issue search CSV export ("Export → Export CSV (all fields)"). Jira repeats a column
@@ -430,13 +431,9 @@ export function parseJiraCsv(
 }
 
 export const jira: Adapter = {
-  id: "jira",
-  name: "Jira",
+  ...sourceInfo("jira"),
   noteName: "Jira",
-  beta: true,
   multiFile: true,
-  howToExport:
-    "In Jira: Filters → Search work items, search for the issues (e.g. project = ENG), then Export → Export CSV (all fields).",
   exportNote:
     "Jira stops each CSV export at a limit (1,000 issues on the older export, 10,000 on the current one). For more, export in batches with JQL, for example created < 2026-01-01 and then created >= 2026-01-01, and add every file. Use “all fields” so comments come along.",
   teamTitle: "Jira projects",

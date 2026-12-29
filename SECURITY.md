@@ -42,9 +42,9 @@ those vendors.
 - Sign-up is invite-only after the owner creates the workspace. An invite link works once, for one email address,
   for 7 days.
 - To open at once, the web app keeps a copy of what the sidebar and Home show (spaces, projects, labels, members,
-  the issues assigned to you, what the chefs are doing) in the browser's local storage. It holds the session's id, never a
-  password or token. Signing out removes it, as do another session and an expired one. If a session is ended from
-  elsewhere, the copy is removed the next time Pantry is opened there, and may show for a moment before the sign-in
-  page does.
+  the issues assigned to you, what the chefs are doing) in the browser's local storage. It holds the session's id,
+  never a password or token. Signing out removes it, as do another session and an expired one. If a session is ended
+  from elsewhere, the copy is removed the next time Pantry is opened there, and may show for a moment before the
+  sign-in page does.
 - Anyone who can push to your instance's repository, or who holds its `CONVEX_DEPLOY_KEY`, can change the code your
   instance runs. Review update PRs from Sync upstream before you merge them.

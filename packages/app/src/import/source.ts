@@ -1,4 +1,5 @@
-import type { FoldField, Parsed, SourceId, SourceIssue } from "./engine";
+import type { FoldField, Parsed, SourceIssue } from "./engine";
+import type { SourceInfo } from "./source-list";
 
 /**
  * What a source adapter is: how to recognise its export, read it into `SourceIssue`s and which of its
@@ -16,17 +17,11 @@ export type SourceSettings = {
 
 export type Toggle = { id: string; label: string; hint?: string };
 
-export type Adapter = {
-  id: SourceId;
-  name: string;
+export type Adapter = SourceInfo & {
   /** How notes and comments name the source ("Imported from Jira: …"). */
   noteName: string;
-  /** Built from documentation and examples, not yet from customers' files. */
-  beta: boolean;
   /** Takes several files in one import (Asana: one per project; Jira: one per batch of 10,000). */
   multiFile: boolean;
-  /** One line: where the export is. */
-  howToExport: string;
   /** What else to know before exporting (limits, what the export leaves out). */
   exportNote?: string;
   /** What becomes a space ("team", "Asana project"…), and the review's hint for it. */

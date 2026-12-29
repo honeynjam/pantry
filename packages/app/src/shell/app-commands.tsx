@@ -5,6 +5,7 @@ import { openContextMenuAt } from "@pantry/ui/components/context-menu";
 import { useSidebar } from "@pantry/ui/components/sidebar";
 import {
   createContext,
+  createElement,
   useCallback,
   useContext,
   useEffect,
@@ -13,17 +14,36 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { NewChefDialog } from "../chefs/new-chef-dialog";
-import { NewSpaceDialog } from "../components/new-space-dialog";
 import { NewIssueDialog, type NewIssueDefaults } from "../issues/new-issue-dialog";
 import { CommandPalette } from "../palette/command-palette";
 import { parseFilters, slug } from "../issues/filters";
+import { onDemand } from "../lib/on-demand";
+import { usesChefs } from "../lib/people";
+import { whenIdle } from "../lib/when-idle";
 import { routes, useNavigation } from "../navigation";
 import { useShortcut, useShortcutListener } from "../use-shortcuts";
 import type { WorkspaceData } from "./app-shell";
 import { lastSpace, rememberList, rememberSpace, spaceKeyFromPath } from "./locations";
 import { ShortcutHelp } from "./shortcut-help";
 import { modeOf, vocabulary, type Kind } from "../lib/vocabulary";
+
+/*
+ * Dialogs people open now and then, but that every page has room for: loaded once the browser is idle, or when
+ * one is asked for before that.
+ */
+const chefDialog = onDemand("the new chef dialog", () =>
+  import("../chefs/new-chef-dialog").then((module) => module.NewChefDialog),
+);
+const spaceDialog = onDemand("the new space dialog", () =>
+  import("../components/new-space-dialog").then((module) => module.NewSpaceDialog),
+);
+
+const openWhenLoaded = (dialog: { load: () => Promise<unknown> }, open: () => void) =>
+  dialog
+    .load()
+    .then(open, () =>
+      toast.error("Couldn't load that. Check your connection, reload the page and try again."),
+    );
 
 export type NewIssueRequest = NewIssueDefaults & { space?: Doc<"spaces"> };
 
@@ -150,11 +170,24 @@ export function AppCommandsProvider({
       openPalette: () => setPaletteOpen(true),
       openHelp: () => setHelpOpen(true),
       newIssue,
-      newSpace: (kind?: Kind) => setCreatingSpace({ kind }),
-      newChef: (space?: Doc<"spaces">) => setCreatingChef({ space }),
+      newSpace: (kind?: Kind) => void openWhenLoaded(spaceDialog, () => setCreatingSpace({ kind })),
+      newChef: (space?: Doc<"spaces">) =>
+        void openWhenLoaded(chefDialog, () => setCreatingChef({ space })),
       toggleSidebar,
     }),
     [data, currentSpace, newIssue, toggleSidebar],
+  );
+
+  const NewSpaceDialog = spaceDialog.useIfLoaded();
+  const NewChefDialog = chefDialog.useIfLoaded();
+  const chefs = usesChefs(data);
+  useEffect(
+    () =>
+      whenIdle(() => {
+        spaceDialog.preload();
+        if (chefs) chefDialog.preload();
+      }),
+    [chefs],
   );
 
   const space = creating?.space ?? currentSpace;
@@ -162,18 +195,20 @@ export function AppCommandsProvider({
     <AppCommandsContext value={value}>
       {children}
       <CommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-      <NewSpaceDialog
-        open={creatingSpace !== null}
-        onOpenChange={(open) => !open && setCreatingSpace(null)}
-        mode={modeOf(data.workspace)}
-        kind={creatingSpace?.kind}
-      />
-      <NewChefDialog
-        open={creatingChef !== null}
-        onOpenChange={(open) => !open && setCreatingChef(null)}
-        data={data}
-        space={creatingChef?.space ?? currentSpace}
-      />
+      {NewSpaceDialog &&
+        createElement(NewSpaceDialog, {
+          open: creatingSpace !== null,
+          onOpenChange: (open) => !open && setCreatingSpace(null),
+          mode: modeOf(data.workspace),
+          kind: creatingSpace?.kind,
+        })}
+      {NewChefDialog &&
+        createElement(NewChefDialog, {
+          open: creatingChef !== null,
+          onOpenChange: (open) => !open && setCreatingChef(null),
+          data,
+          space: creatingChef?.space ?? currentSpace,
+        })}
       <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       {space && (
         <NewIssueDialog

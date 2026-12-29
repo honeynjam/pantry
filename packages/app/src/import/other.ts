@@ -10,6 +10,7 @@ import {
   type SourceFile,
   type SourceSettings,
 } from "./source";
+import { sourceInfo } from "./source-list";
 
 /**
  * Any other CSV (ClickUp, Trello, Notion, a spreadsheet): the owner says which column is the title,
@@ -316,13 +317,9 @@ export function parseOtherCsv(files: SourceFile[], columns: Record<string, strin
 }
 
 export const other: Adapter = {
-  id: "csv",
-  name: "Other CSV",
+  ...sourceInfo("csv"),
   noteName: "CSV",
-  beta: false,
   multiFile: false,
-  howToExport:
-    "Any CSV with a header row: ClickUp, Trello, Notion, a spreadsheet. You pick which column is the title, status, assignee and so on.",
   teamTitle: "Spaces",
   teamHint: "Rows go into a space per value of the space column (or one space).",
   foldFields: [...BASE_FOLD_FIELDS("CSV"), { id: "columns", label: "Other columns" }],

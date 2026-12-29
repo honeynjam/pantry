@@ -1,5 +1,6 @@
 import { parseCsv } from "./csv";
 import type { Adapter } from "./source";
+import { sourceInfo } from "./source-list";
 import {
   BASE_FOLD_FIELDS,
   defaultOptions as engineDefaults,
@@ -245,12 +246,9 @@ export function planImport(
 }
 
 export const linear: Adapter = {
-  id: "linear",
-  name: "Linear",
+  ...sourceInfo("linear"),
   noteName: "Linear",
-  beta: false,
   multiFile: false,
-  howToExport: "In Linear: Settings → Import / Export → Export CSV.",
   teamTitle: "Teams",
   teamHint: "Each Linear team goes into a space.",
   foldFields: FOLD_FIELDS,

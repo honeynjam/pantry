@@ -4,15 +4,26 @@ import { Button } from "@pantry/ui/components/button";
 import { cn } from "@pantry/ui/lib/utils";
 import { useConvex } from "convex/react";
 import { ChevronRightIcon, DownloadIcon } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { collectExport, downloadText, exportFileName, issuesCsv } from "../../import/export";
+import { BetaBadge } from "../../import/beta-badge";
 import type { SourceId } from "../../import/engine";
-import { BetaBadge, ImportFlow } from "../../import/import-flow";
-import { SOURCES } from "../../import/sources";
+import type { ImportFlow as ImportFlowComponent } from "../../import/import-flow";
+import { SOURCE_LIST } from "../../import/source-list";
+import { onDemand } from "../../lib/on-demand";
 import type { WorkspaceData } from "../../shell/app-shell";
 import { describeError } from "../form-error";
 import { SettingsGroup, SettingsList, SettingsPanel } from "./parts";
+
+type ImportFlow = typeof ImportFlowComponent;
+
+/**
+ * The import screens with every source's adapter and the CSV parser: 80 kB for something most people do once.
+ * They load while somebody looks at the list of sources, so picking one opens it at once.
+ */
+const importer = onDemand("the importer", () =>
+  import("../../import/import-flow").then((module) => module.ImportFlow),
+);
 
 /**
  * Settings → Import and export. Importing is owner only (it creates spaces and labels for everyone;
@@ -20,28 +31,40 @@ import { SettingsGroup, SettingsList, SettingsPanel } from "./parts";
  */
 export function ImportExportSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
-  const [importing, setImporting] = useState<SourceId | null>(null);
+  const [importing, setImporting] = useState<{ source: SourceId; Flow: ImportFlow } | null>(null);
+  useEffect(() => {
+    if (isOwner) importer.preload();
+  }, [isOwner]);
+
+  async function open(source: SourceId) {
+    try {
+      setImporting({ source, Flow: await importer.load() });
+    } catch {
+      toast.error("Couldn't load the importer. Check your connection and try again.");
+    }
+  }
+
   return (
     <SettingsPanel
       title="Import and export"
       description="Bring your issues in from another tracker or a spreadsheet, or download everything in this workspace."
     >
       {importing ? (
-        <ImportFlow
-          key={importing}
+        <importing.Flow
+          key={importing.source}
           data={data}
-          source={importing}
+          source={importing.source}
           onClose={() => setImporting(null)}
         />
       ) : (
         <SettingsGroup title="Import">
           {isOwner ? (
             <SettingsList>
-              {SOURCES.map((source) => (
+              {SOURCE_LIST.map((source) => (
                 <li key={source.id}>
                   <button
                     type="button"
-                    onClick={() => setImporting(source.id)}
+                    onClick={() => void open(source.id)}
                     className="group hover:bg-accent flex w-full items-center gap-3 px-4 py-3 text-left text-sm transition-colors duration-(--duration-instant)"
                   >
                     <SourceMark letter={MARKS[source.id]} />
@@ -103,6 +126,8 @@ function ExportGroup({ slug }: { slug: string }) {
     setBusy(kind);
     setRead(0);
     try {
+      const { collectExport, downloadText, exportFileName, issuesCsv } =
+        await import("../../import/export");
       const data = await collectExport(convex, setRead);
       if (kind === "json") {
         downloadText(

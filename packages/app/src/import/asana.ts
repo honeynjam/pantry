@@ -17,6 +17,7 @@ import {
   type SourceFile,
   type SourceSettings,
 } from "./source";
+import { sourceInfo } from "./source-list";
 
 /**
  * Asana's project CSV export (a project's ⌄ menu → Export/Print → CSV), one file per project:
@@ -306,13 +307,9 @@ export function parseAsanaCsv(
 export const ASANA_ONE_SPACE = "Asana";
 
 export const asana: Adapter = {
-  id: "asana",
-  name: "Asana",
+  ...sourceInfo("asana"),
   noteName: "Asana",
-  beta: true,
   multiFile: true,
-  howToExport:
-    "In Asana: open the project, click the ⌄ next to its name → Export/Print → CSV. One file per project; add them all here.",
   exportNote:
     "Asana's CSV has no comments, attachments or creator. Subtasks come along as rows that name their parent task.",
   teamTitle: "Asana projects",
