@@ -36,3 +36,24 @@ export function deriveEntryState(
   if (!status.isMember) return { kind: "not-member" };
   return { kind: "ready" };
 }
+
+/**
+ * Whether a route is one of the app's own pages, which can open from what this device kept of the last
+ * visit while the answer is on its way. One that also serves signed-out visitors (approving an app's
+ * access) isn't: it has to know who is there first.
+ */
+export function isAppPage(allow: ReadonlyArray<EntryState["kind"]>): boolean {
+  return allow.includes("ready") && !allow.includes("signed-out");
+}
+
+/**
+ * The session the page may count on, or null. Until the server has said who is signed in, that's the one
+ * from the last visit; a request that failed isn't an answer.
+ */
+export function presumedSession(
+  auth: { data: { session: { id: string } } | null; isPending: boolean; error: unknown },
+  last: { id: string } | null,
+): string | null {
+  if (auth.data) return auth.data.session.id;
+  return auth.isPending || auth.error ? (last?.id ?? null) : null;
+}

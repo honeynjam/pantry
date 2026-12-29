@@ -1,10 +1,20 @@
 "use client";
 
 import { ConvexProviderWithAuth, type ConvexReactClient } from "convex/react";
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { PantryAuthClient } from "./auth-client";
 import { fetchTokenWithRetry, recoveryDelayMs } from "./convex-token";
 import { verifyOneTimeTokenFromUrl, type CrossDomainAuthActions } from "./cross-domain";
+import { presumedSession } from "./entry-state";
+import type { LastVisit } from "./last-visit";
 
 /**
  * Convex ↔ Better Auth bridge (replaces @convex-dev/better-auth's ConvexBetterAuthProvider).
@@ -14,10 +24,33 @@ import { verifyOneTimeTokenFromUrl, type CrossDomainAuthActions } from "./cross-
  * token refresh leaves Convex signed out while the Better Auth session is still valid. Here:
  * tokens are cached per session (never a pending promise), each fetch is bounded and retried, and
  * while a session exists without a working Convex token we keep re-trying with backoff.
+ *
+ * Someone who was signed in on this device before most likely still is, so the token is asked for at the
+ * same time as the session instead of after it. If the session turns out to be gone, that's a sign-out.
  */
-function useConvexAuthFromBetterAuth(authClient: PantryAuthClient) {
+function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: LastVisit) {
   const { data, isPending, error, refetch } = authClient.useSession();
-  const sessionId = data?.session.id ?? null;
+  const sessionId = presumedSession({ data, isPending, error }, lastVisit.session());
+  useEffect(() => {
+    if (data) {
+      lastVisit.confirm({
+        id: data.session.id,
+        expiresAt: new Date(data.session.expiresAt).getTime(),
+        email: data.user.email,
+      });
+    } else if (!isPending && !error) {
+      lastVisit.end();
+    }
+  }, [data, isPending, error, lastVisit]);
+
+  // Aborts when the session changes. A layout effect, so it's in place before Convex asks for a token
+  // (in an effect of a child).
+  const current = useRef<{ sessionId: string | null; signal: AbortSignal } | null>(null);
+  useLayoutEffect(() => {
+    const controller = new AbortController();
+    current.current = { sessionId, signal: controller.signal };
+    return () => controller.abort();
+  }, [sessionId]);
 
   // Loading only until the session has resolved once; later background refetches (focus, sign-in)
   // must not flip Convex back to "loading".
@@ -51,14 +84,20 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient) {
 
   const fetchAccessToken = useCallback(
     async ({ forceRefreshToken }: { forceRefreshToken: boolean }) => {
-      if (!sessionId) return null;
+      if (!sessionId || current.current?.sessionId !== sessionId) return null;
+      const { signal } = current.current;
       const cached = cache.current;
       if (!forceRefreshToken && cached?.sessionId === sessionId) return cached.token;
 
-      const token = await fetchTokenWithRetry(async () => {
-        const result = await authClient.convex.token({ fetchOptions: { throw: false } });
-        return result.data?.token ?? null;
-      });
+      // Convex holds its connection until this returns, so don't keep retrying for a session that's gone.
+      const token = await fetchTokenWithRetry(
+        async () => {
+          const result = await authClient.convex.token({ fetchOptions: { throw: false } });
+          return result.data?.token ?? null;
+        },
+        { signal },
+      );
+      if (signal.aborted) return null;
 
       if (token) {
         cache.current = { sessionId, token };
@@ -80,7 +119,11 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient) {
   );
 
   return useMemo(
-    () => ({ isLoading: !settled, isAuthenticated: sessionId !== null, fetchAccessToken }),
+    () => ({
+      isLoading: !settled && sessionId === null,
+      isAuthenticated: sessionId !== null,
+      fetchAccessToken,
+    }),
     [settled, sessionId, fetchAccessToken],
   );
 }
@@ -88,11 +131,13 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient) {
 export function ConvexBetterAuth({
   client,
   authClient,
+  lastVisit,
   crossDomain = false,
   children,
 }: {
   client: ConvexReactClient;
   authClient: PantryAuthClient;
+  lastVisit: LastVisit;
   /** The auth client was created with `crossDomain: true` (Mac app). */
   crossDomain?: boolean;
   children: ReactNode;
@@ -101,9 +146,9 @@ export function ConvexBetterAuth({
   const useAuth = useMemo(
     () =>
       function useAuthForConvex() {
-        return useConvexAuthFromBetterAuth(authClient);
+        return useConvexAuthFromBetterAuth(authClient, lastVisit);
       },
-    [authClient],
+    [authClient, lastVisit],
   );
 
   // Cross-domain only: finish a redirect-based sign-in that came back with ?ott=.

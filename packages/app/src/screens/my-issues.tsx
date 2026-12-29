@@ -1,7 +1,5 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
-import { useQuery } from "convex/react";
 import { CircleUserRoundIcon } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "../components/empty-state";
@@ -13,6 +11,7 @@ import { useStable } from "../lib/stable";
 import type { NewIssueDefaults } from "../issues/new-issue-dialog";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, PageTitle, type WorkspaceData } from "../shell/app-shell";
+import { useKeptQuery } from "../use-kept-query";
 import { NotMemberScreen } from "./not-member";
 import { IssueList, IssueToolbar, issueCount, NoMatches } from "./space";
 
@@ -34,7 +33,7 @@ export function MyIssuesPage() {
 }
 
 function MyIssues({ data }: { data: WorkspaceData }) {
-  const issues = useStable(useQuery(api.issues.listMine));
+  const issues = useStable(useKeptQuery("mine"));
   const lookups = useLookups(data);
   const commands = useAppCommands();
   const { filters, setFilters, setTitle } = useIssueFilters();

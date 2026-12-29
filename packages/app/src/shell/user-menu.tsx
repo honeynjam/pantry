@@ -24,7 +24,7 @@ import {
   SunIcon,
 } from "lucide-react";
 import { routes, useNavigation } from "../navigation";
-import { useAuthClient } from "../providers";
+import { useAuthClient, useLastVisit, useSignOut } from "../providers";
 
 /** Footer button: who's signed in, theme choice, onboarding again and sign out. */
 export function UserMenu({ displayName, isOwner }: { displayName: string; isOwner: boolean }) {
@@ -32,7 +32,9 @@ export function UserMenu({ displayName, isOwner }: { displayName: string; isOwne
   const session = authClient.useSession();
   const { theme, setTheme } = useTheme();
   const { navigate } = useNavigation();
-  const email = session.data?.user.email;
+  const lastVisit = useLastVisit();
+  const signOut = useSignOut();
+  const email = session.data?.user.email ?? lastVisit.session()?.email;
 
   return (
     <DropdownMenu>
@@ -70,7 +72,7 @@ export function UserMenu({ displayName, isOwner }: { displayName: string; isOwne
           <RotateCcwIcon />
           {isOwner ? "Run setup again" : "Show onboarding"}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => void authClient.signOut()}>
+        <DropdownMenuItem onClick={signOut}>
           <LogOutIcon />
           Sign out
         </DropdownMenuItem>

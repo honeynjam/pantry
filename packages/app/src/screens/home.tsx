@@ -1,12 +1,10 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
 import type { Doc } from "@pantry/backend/dataModel";
 import { AvatarStack } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
-import { useQuery } from "convex/react";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { SpaceIcon } from "../components/space-icon";
@@ -19,6 +17,7 @@ import { groupSpaces, KIND_LABEL, modeOf } from "../lib/vocabulary";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import { useKeptQuery } from "../use-kept-query";
 import { NotMemberScreen } from "./not-member";
 import { people, personOf } from "../lib/people";
 
@@ -41,7 +40,7 @@ export function HomePage() {
 }
 
 function WorkspaceHome({ data }: { data: WorkspaceData }) {
-  const mine = useStable(useQuery(api.issues.listMine));
+  const mine = useStable(useKeptQuery("mine"));
   const { Link } = useNavigation();
   const commands = useAppCommands();
   const sorted = useMemo(

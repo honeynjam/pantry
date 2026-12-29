@@ -1,13 +1,14 @@
 "use client";
 
 import { Button } from "@pantry/ui/components/button";
-import { useAuthClient } from "../providers";
+import { useAuthClient, useSignOut } from "../providers";
 import { AuthLayout } from "./auth-layout";
 
 /** Signed in, but this account has no member row (e.g. it signed up while someone else set up). */
 export function NotMemberScreen() {
   const authClient = useAuthClient();
   const session = authClient.useSession();
+  const signOut = useSignOut();
   return (
     <AuthLayout
       title="No access yet"
@@ -18,7 +19,7 @@ export function NotMemberScreen() {
         </>
       }
     >
-      <Button variant="secondary" className="w-full" onClick={() => void authClient.signOut()}>
+      <Button variant="secondary" className="w-full" onClick={signOut}>
         Sign out
       </Button>
     </AuthLayout>

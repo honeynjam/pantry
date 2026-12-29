@@ -11,6 +11,9 @@ are on top of it.
 - No business logic here: read and write through the Convex functions in packages/backend.
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns. Issue writes go
   through src/issues/actions.ts so every view gets the same behaviour.
+- What the app opens with is kept on the device (src/last-visit.ts), and only through `useKeptQuery`
+  (src/use-kept-query.ts lists the queries). It belongs to one session: sign out only through `useSignOut`, and never
+  keep anything on a page that also serves signed-out visitors.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Build screens from packages/ui components and tokens, animate with its motion tokens, and give every animation
   a reduced-motion branch (packages/ui/AGENTS.md).

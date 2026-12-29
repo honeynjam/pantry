@@ -47,7 +47,7 @@ import { SpaceIcon } from "../components/space-icon";
 import { KIND_LABEL, kindOf, modeOf, vocabulary } from "../lib/vocabulary";
 import { statusColor } from "../issues/lookups";
 import { routes, useNavigation, type SettingsSection } from "../navigation";
-import { useAuthClient } from "../providers";
+import { useSignOut } from "../providers";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import { projectSearch } from "../issues/filters";
@@ -145,7 +145,7 @@ function PaletteBody({
   const { data, currentSpace } = commands;
   const { navigate } = useNavigation();
   const { setTheme } = useTheme();
-  const authClient = useAuthClient();
+  const signOut = useSignOut();
   useScreenActionsVersion(); // re-render when a screen adds or removes actions
   const hits = useIssueSearch(query);
   const [value, setValue] = useState("");
@@ -394,7 +394,7 @@ function PaletteBody({
         group: "Actions",
         keywords: ["log out"],
         icon: <LogOutIcon />,
-        run: () => void authClient.signOut(),
+        run: signOut,
       },
     ];
   })();

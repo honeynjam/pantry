@@ -1,6 +1,6 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
+import type { api } from "@pantry/backend/api";
 import { brand } from "@pantry/backend/brand";
 import { Button } from "@pantry/ui/components/button";
 import {
@@ -28,7 +28,6 @@ import {
   useSidebar,
 } from "@pantry/ui/components/sidebar";
 import type { FunctionReturnType } from "convex/server";
-import { useQuery } from "convex/react";
 import { Keycap } from "@pantry/ui/components/keycap";
 import { ChefAvatar } from "@pantry/ui/components/pantry-avatar";
 import { RollingNumber } from "@pantry/ui/components/rolling-number";
@@ -50,7 +49,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useNeedsYou } from "../chefs/needs-you";
 import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
-import { preloadMarkdownEditor, whenIdle } from "../components/markdown-editor";
+import { preloadMarkdownEditor } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { WorkspaceMark } from "../components/workspace-mark";
 import { parseFilters, projectSearch, slug } from "../issues/filters";
@@ -63,6 +62,8 @@ import { groupSpaces, KIND_LABEL, modeOf, type Kind } from "../lib/vocabulary";
 import { projectColor } from "./space-color";
 import { SidebarContextMenu } from "./sidebar-menu";
 import { UserMenu } from "./user-menu";
+import { useKeptQuery } from "../use-kept-query";
+import { whenIdle } from "../lib/when-idle";
 
 export type WorkspaceData = FunctionReturnType<typeof api.workspace.current>;
 
@@ -208,7 +209,7 @@ function ChefsSection({ data }: { data: WorkspaceData }) {
   const { pathname, Link } = useNavigation();
   const { newChef } = useAppCommands();
   const chefs = usesChefs(data) ? activeChefs(data.members) : [];
-  const activity = useQuery(api.chefs.list, chefs.length > 0 ? {} : "skip");
+  const activity = useKeptQuery("chefs", { skip: chefs.length === 0 });
   const now = useNow();
   if (chefs.length === 0) return null;
   return (
@@ -257,7 +258,7 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
   const { pathname, search, Link } = useNavigation();
   const { openPalette, newSpace } = useAppCommands();
   const { setSheetOpen } = useSidebar();
-  const mine = useQuery(api.issues.listMine);
+  const mine = useKeptQuery("mine");
   const needsYou = useNeedsYou();
   // On a phone the sidebar is a sheet: going somewhere closes it.
   useEffect(() => setSheetOpen(false), [pathname, search, setSheetOpen]);
@@ -375,6 +376,9 @@ export function PageTitle({ children, icon }: { children: ReactNode; icon?: Reac
   );
 }
 
+/** Someone who isn't through onboarding is sent there, so that's not a state to open the app with. */
+const isOnboarded = (data: WorkspaceData) => data.me.onboardedAt !== undefined;
+
 /**
  * Sidebar and page frame: a quiet header (the page's title, what belongs to it, actions on the right) over the
  * page. The folded state is saved per device.
@@ -390,14 +394,14 @@ export function AppShell({
   children: (data: WorkspaceData) => ReactNode;
 }) {
   // Stable: a change to one space or member doesn't hand every screen new statuses, labels, members.
-  const data = useStable(useQuery(api.workspace.current));
+  const data = useStable(useKeptQuery("workspace", { keepIf: isOnboarded }));
   const [open, setOpen] = useState(() => readOpen(SIDEBAR_KEY));
   const { navigate } = useNavigation();
   // C opens the new-issue dialog from anywhere: have its editor ready by then.
   useEffect(() => whenIdle(preloadMarkdownEditor), []);
   // Members who haven't been through onboarding (new owners, new members, and everyone once after
   // the release that added it) go there first. The flag comes with workspace.current: no extra read.
-  const needsOnboarding = data !== undefined && data.me.onboardedAt === undefined;
+  const needsOnboarding = data !== undefined && !isOnboarded(data);
   useEffect(() => {
     if (needsOnboarding) navigate(routes.welcome, { replace: true });
   }, [needsOnboarding, navigate]);

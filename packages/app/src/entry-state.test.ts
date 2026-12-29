@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { deriveEntryState, type SetupStatus } from "./entry-state";
+import { deriveEntryState, isAppPage, presumedSession, type SetupStatus } from "./entry-state";
 
 const auth = (isAuthenticated: boolean, isLoading = false) => ({ isAuthenticated, isLoading });
 const status = (s: Partial<SetupStatus>): SetupStatus => ({
@@ -82,5 +82,35 @@ describe("deriveEntryState", () => {
     expect(deriveEntryState(auth(true), status({ signedIn: true, isMember: true }))).toEqual({
       kind: "ready",
     });
+  });
+});
+
+describe("isAppPage", () => {
+  it("is every page that needs a member, but none that also serves signed-out visitors", () => {
+    expect(isAppPage(["ready", "not-member"])).toBe(true);
+    expect(isAppPage(["ready"])).toBe(true);
+    expect(isAppPage(["signed-out", "not-member", "ready"])).toBe(false);
+    expect(isAppPage(["signed-out"])).toBe(false);
+  });
+});
+
+describe("presumedSession", () => {
+  const last = { id: "last" };
+  const waiting = { data: null, isPending: true, error: null };
+
+  it("is the last visit's until the server answers", () => {
+    expect(presumedSession(waiting, last)).toBe("last");
+    expect(presumedSession(waiting, null)).toBeNull();
+  });
+
+  it("is the server's once it has answered", () => {
+    const answered = { ...waiting, isPending: false };
+    expect(presumedSession({ ...answered, data: { session: { id: "new" } } }, last)).toBe("new");
+    expect(presumedSession(answered, last)).toBeNull();
+  });
+
+  it("doesn't take a failed request for a sign-out", () => {
+    const failed = { data: null, isPending: false, error: new Error("503") };
+    expect(presumedSession(failed, last)).toBe("last");
   });
 });

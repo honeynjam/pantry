@@ -4,7 +4,7 @@ import { api } from "@pantry/backend/api";
 import { Button } from "@pantry/ui/components/button";
 import { useMutation } from "convex/react";
 import { useEffect, useState } from "react";
-import { useAuthClient } from "../providers";
+import { useAuthClient, useSignOut } from "../providers";
 import { AuthLayout } from "./auth-layout";
 import { describeError, FormError } from "./form-error";
 
@@ -20,6 +20,7 @@ export function AcceptInvite({ token }: { token: string }) {
   const accept = useMutation(api.invites.accept);
   const authClient = useAuthClient();
   const session = authClient.useSession();
+  const signOut = useSignOut();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -49,7 +50,7 @@ export function AcceptInvite({ token }: { token: string }) {
     >
       <div className="flex flex-col gap-4">
         <FormError message={error} />
-        <Button variant="secondary" className="w-full" onClick={() => void authClient.signOut()}>
+        <Button variant="secondary" className="w-full" onClick={signOut}>
           Sign out
         </Button>
       </div>

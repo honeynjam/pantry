@@ -9,7 +9,8 @@ import { useEffect, useRef, useState } from "react";
 export const STALL_AFTER_MS = 8_000;
 
 /**
- * Blank while auth and data resolve; a quiet hint appears after 400ms. If it's still loading after
+ * Blank while auth and data resolve; a quiet hint appears after a second. Sooner, it would only flash: a
+ * first visit takes about half a second (docs/internal/IMPROVEMENTS.md). If it's still loading after
  * STALL_AFTER_MS, it says so calmly, offers a reload, and logs `diagnostics()` for debugging.
  */
 export function LoadingScreen({ diagnostics }: { diagnostics?: () => unknown }) {
@@ -55,7 +56,7 @@ export function LoadingScreen({ diagnostics }: { diagnostics?: () => unknown }) 
 
   return (
     <div className="bg-background flex min-h-svh items-center justify-center" aria-busy="true">
-      <span className="animate-in text-muted-foreground fill-mode-both fade-in text-sm delay-400 duration-(--duration-standard) motion-reduce:animate-none">
+      <span className="animate-in text-muted-foreground fill-mode-both fade-in text-sm delay-1000 duration-(--duration-standard) motion-reduce:animate-none">
         Loading…
       </span>
     </div>

@@ -1,9 +1,10 @@
 "use client";
 
 import { ConvexReactClient } from "convex/react";
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 import { ConvexBetterAuth } from "./convex-auth";
+import { createLastVisit, deviceStorage, type LastVisit } from "./last-visit";
 
 const AuthClientContext = createContext<PantryAuthClient | null>(null);
 
@@ -13,13 +14,35 @@ export function useAuthClient(): PantryAuthClient {
   return client;
 }
 
+const LastVisitContext = createContext<LastVisit | null>(null);
+
+/** What this device keeps of the last visit (last-visit.ts). */
+export function useLastVisit(): LastVisit {
+  const visit = useContext(LastVisitContext);
+  if (!visit) throw new Error("useLastVisit must be used inside <PantryProviders>");
+  return visit;
+}
+
+/** Signs out, dropping what this device keeps first: it goes even if the request fails or the tab closes. */
+export function useSignOut(): () => void {
+  const authClient = useAuthClient();
+  const visit = useLastVisit();
+  return useCallback(() => {
+    visit.end();
+    void authClient.signOut();
+  }, [authClient, visit]);
+}
+
 /**
  * One Convex client and one auth client per server, created outside React. Creating them in a
  * useState initializer is a render side effect: React can render a mounting tree several times
  * before it commits, and every attempt built new clients whose session stores fetched the session
  * at once (observed: ~1,600 session requests in a second).
  */
-const clients = new Map<string, { convex: ConvexReactClient; auth: PantryAuthClient }>();
+const clients = new Map<
+  string,
+  { convex: ConvexReactClient; auth: PantryAuthClient; lastVisit: LastVisit }
+>();
 
 function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDomain: boolean) {
   const key = `${convexUrl}|${authBaseUrl ?? ""}|${crossDomain ? "cross-domain" : "same-origin"}`;
@@ -28,6 +51,7 @@ function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDom
     entry = {
       convex: new ConvexReactClient(convexUrl),
       auth: createPantryAuthClient(authBaseUrl, { crossDomain }),
+      lastVisit: createLastVisit({ server: convexUrl, store: deviceStorage() }),
     };
     clients.set(key, entry);
   }
@@ -47,10 +71,17 @@ export function PantryProviders({
   crossDomain?: boolean;
   children: ReactNode;
 }) {
-  const { convex, auth } = getClients(convexUrl, authBaseUrl, crossDomain);
+  const { convex, auth, lastVisit } = getClients(convexUrl, authBaseUrl, crossDomain);
   return (
-    <ConvexBetterAuth client={convex} authClient={auth} crossDomain={crossDomain}>
-      <AuthClientContext value={auth}>{children}</AuthClientContext>
+    <ConvexBetterAuth
+      client={convex}
+      authClient={auth}
+      lastVisit={lastVisit}
+      crossDomain={crossDomain}
+    >
+      <AuthClientContext value={auth}>
+        <LastVisitContext value={lastVisit}>{children}</LastVisitContext>
+      </AuthClientContext>
     </ConvexBetterAuth>
   );
 }

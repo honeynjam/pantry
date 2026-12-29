@@ -10,7 +10,6 @@ throttling rates. With --cold, every sample starts with an empty HTTP cache on a
 import json
 import statistics
 import sys
-import time
 
 from playwright.sync_api import sync_playwright
 
@@ -23,12 +22,25 @@ COLD = "--cold" in sys.argv
 ONLY = sys.argv[sys.argv.index("--only") + 1] if "--only" in sys.argv else None
 
 SCREENS = [
+    ("home /", "/", "main a[href^='/issues/']", True),
     ("list /spaces/PAN", "/spaces/PAN", "[data-issue-id]", True),
     ("board /spaces/PAN/board", "/spaces/PAN/board", "[data-issue-id]", True),
     ("issue /issues/PAN-1200", "/issues/PAN-1200", "[data-slot=markdown-editor] .ProseMirror", True),
     ("my issues /my-issues", "/my-issues", "[data-issue-id]", True),
     ("sign-in /sign-in (signed out)", "/sign-in", "#sign-in-email", False),
 ]
+
+# Runs before the page's own scripts and notes the first frame that has the content. Asking from outside is too late
+# whenever the page is busy, and wait_for_selector checks with growing pauses, up to 500 ms.
+WATCH = """
+(() => {
+  const look = () => {
+    if (document.querySelector(%s)?.getClientRects().length) window.__ready = Math.round(performance.now());
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+})();
+"""
 
 
 def main():
@@ -43,6 +55,7 @@ def main():
                     continue
                 context = signed_in if auth else signed_out
                 page = context.new_page()
+                page.add_init_script(WATCH % json.dumps(selector))
                 cdp = context.new_cdp_session(page)
                 cdp.send("Emulation.setCPUThrottlingRate", {"rate": rate})
                 page.goto(BASE + path)  # warm the HTTP cache once
@@ -58,10 +71,8 @@ def main():
                     page.goto("about:blank")
                     if COLD:
                         cdp.send("Network.clearBrowserCache")
-                    start = time.time()
-                    page.goto(BASE + path)
-                    page.wait_for_selector(selector, timeout=60000)
-                    samples.append(round((time.time() - start) * 1000))
+                    page.goto(BASE + path, wait_until="commit")
+                    samples.append(page.wait_for_function("window.__ready", timeout=60000).json_value())
                 results[f"{label} @{rate:g}x{' cold' if COLD else ''}"] = {"medianMs": statistics.median(samples), "samples": samples}
                 page.close()
         browser.close()

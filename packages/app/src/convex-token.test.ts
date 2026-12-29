@@ -35,6 +35,19 @@ describe("fetchTokenWithRetry", () => {
     expect(fetchOnce).toHaveBeenCalledTimes(3);
     expect(sleep).toHaveBeenCalledTimes(2);
   });
+
+  it("stops waiting and retrying once the session is gone", async () => {
+    const controller = new AbortController();
+    const fetchOnce = vi.fn(async () => null);
+    const waiting = fetchTokenWithRetry(fetchOnce, {
+      delaysMs: [60_000],
+      signal: controller.signal,
+    });
+    await vi.waitFor(() => expect(fetchOnce).toHaveBeenCalledTimes(1));
+    controller.abort();
+    expect(await waiting).toBeNull();
+    expect(fetchOnce).toHaveBeenCalledTimes(1);
+  });
 });
 
 describe("recoveryDelayMs", () => {

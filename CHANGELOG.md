@@ -8,6 +8,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Changed
+
+- **Pantry opens straight to your work.** When you come back, Home and the sidebar show what was there last time at
+  once and catch up a moment later, instead of a blank page and "Loading…". Every page opens sooner, and so does the
+  first visit on a new device. For this your browser keeps a copy of the workspace's names and members, the issues
+  assigned to you and what needs you, until you sign out.
+
 ## [0.1.43] - 2026-12-27
 
 ### Changed

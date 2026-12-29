@@ -60,13 +60,3 @@ export function MarkdownEditor({
   const Loaded = ready ? loaded : null;
   return Loaded ? <Loaded {...props} /> : <>{fallback}</>;
 }
-
-/** Run `task` when the browser is idle (or soon, where requestIdleCallback is missing). */
-export function whenIdle(task: () => void): () => void {
-  if (typeof window.requestIdleCallback === "function") {
-    const handle = window.requestIdleCallback(task, { timeout: 3000 });
-    return () => window.cancelIdleCallback(handle);
-  }
-  const timer = setTimeout(task, 200);
-  return () => clearTimeout(timer);
-}

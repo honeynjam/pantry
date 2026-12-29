@@ -23,7 +23,8 @@ Split work with sub-issues. They go one level deep, and always stay in their par
 - **Board** shows a column per status, or a row of columns per project when grouped by project.
 - **My issues** shows everything assigned to you, across spaces.
 - **Home** starts with what's on your plate: how many issues you have open, due in the next seven days and overdue,
-  then the ones to look at first (dated ones by date, then the furthest along and the most urgent).
+  then the ones to look at first (dated ones by date, then the furthest along and the most urgent). It opens with what
+  was there last time and catches up a moment later; your browser keeps that copy until you sign out.
 
 Lists filter by status, assignee, priority and label. Filters live in the URL, so you can bookmark or share them.
 

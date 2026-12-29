@@ -282,6 +282,57 @@ because of this.
 - Not verified: Safari/Firefox, mobile widths, screen readers by ear, the Tauri app (`apps/desktop` imports from
   the `@pantry/app` barrel, which still exports every screen; it typechecks), anything on a deployed instance.
 
+## Opening Home without a loading state (29 Dec 2026, PAN-53)
+
+On localhost a round trip is free, so October's numbers above miss this one. With 80 ms per round trip
+(`slow-proxy.mjs`, 40 ms each way) five requests ran one after another, each started by the answer to the one before:
+
+| Request | Started | Answered |
+|---|---|---|
+| session | 137 ms | 331 ms |
+| Convex token | 331 ms | 544 ms |
+| the socket signs in, `setup.status` | 544 ms | 637 ms |
+| `workspace.current` | 638 ms | 726 ms |
+| `issues.listMine`, `inbox.list` | 758 ms | 860 ms |
+
+"Loading…" came up at 530 ms, for 200 ms, on every single open.
+
+What changed:
+
+- **The last visit opens the app** (`packages/app/src/last-visit.ts`). The shell's and Home's queries are kept in
+  localStorage for the signed-in session, and are on screen until the live ones arrive.
+- **Token and session at the same time** where this device had a session before (`convex-auth.tsx`).
+- **The shell's queries go out together** as soon as there is a session (`prewarmShell`).
+- The "Loading…" hint waits 1 s instead of 0.4 s, so it no longer flashes on a normal first visit.
+
+`first-paint.py`, production build, 80 ms round trips, 471 issues assigned to me, median of 7:
+
+| Home filled in | Before | After |
+|---|---|---|
+| Coming back | 845 ms, "Loading…" 7 of 7 | 148 ms, 0 of 7 |
+| Coming back, 4× CPU | 883 ms, 7 of 7 | 231 ms, 0 of 7 |
+| First visit | 856 ms, 7 of 7 | 662 ms, 0 of 7 |
+
+The other pages open their shell from the last visit and ask for their own data without waiting for the member
+check (`page-ready.py`, same setup, median of 7, ms):
+
+| Page | Before 1× | After 1× | Before 4× | After 4× |
+|---|---|---|---|---|
+| List (600 issues) | 1,210 | 788 | 2,046 | 1,707 |
+| Board | 906 | 516 | 1,199 | 876 |
+| Issue | 853 | 446 | 957 | 611 |
+| My issues (471 issues) | 1,023 | 466 | 1,680 | 1,611 |
+| Sign-in | 314 | 311 | 338 | 345 |
+
+Home with an empty HTTP cache and `--cold`'s slower line: 1,366 ms before, 623 ms after.
+
+`page-ready.py` itself was wrong until now: `wait_for_selector` checks with pauses of up to 500 ms, so content that
+landed just after a check counted as up to half a second late. It now takes the time inside the page. October's times
+to content above were taken the old way, so don't compare new ones with them.
+
+Not done: asking for the token early on a device with no session yet. It would save a round trip once per device,
+and cost every signed-out visitor a failed request.
+
 ## How to re-measure
 
 ```bash
@@ -293,4 +344,8 @@ node scripts/perf/bundle-report.mjs apps/web/.next-size
 # profiling build for render counts: NEXT_PUBLIC_CONVEX_URL=… npx next build --profile --no-mangling
 python3 scripts/perf/browser-perf.py http://localhost:3340 owner.json --cpu 4 --json out.json
 python3 scripts/perf/page-ready.py http://localhost:3340 owner.json --cpu 1,4 [--cold]
+# with real round trips: build with NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3380 and
+# NEXT_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3381, run next start on 3341, then:
+node scripts/perf/slow-proxy.mjs --ms 40 3340:3341 3380:3370 3381:3371
+python3 scripts/perf/first-paint.py http://localhost:3340 owner.json --cpu 1
 ```

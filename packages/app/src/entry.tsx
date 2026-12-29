@@ -1,11 +1,14 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import { useConvexAuth, useQuery } from "convex/react";
-import { useEffect, type ReactNode } from "react";
-import { deriveEntryState, type EntryState } from "./entry-state";
+import { useConvex, useConvexAuth, useQuery } from "convex/react";
+import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { deriveEntryState, isAppPage, presumedSession, type EntryState } from "./entry-state";
 import { routes, useNavigation } from "./navigation";
+import { useAuthClient, useLastVisit } from "./providers";
+import { LastVisitBoundary, StillConnecting } from "./screens/last-visit-guards";
 import { LoadingScreen } from "./screens/loading";
+import { OPENS_WITH, prewarmShell } from "./use-kept-query";
 
 export type { EntryState } from "./entry-state";
 
@@ -29,6 +32,9 @@ const HOME_FOR: Record<Exclude<Kind, "loading">, string> = {
 /**
  * Renders children only in the states a route allows; otherwise sends the visitor to the right
  * place (for example a signed-in member who opens /sign-in goes home).
+ *
+ * The app's pages don't wait for the answer when this device has the last visit to open with: they
+ * render as "ready" from that until the server has said so, or said otherwise.
  */
 export function EntryGate({
   allow,
@@ -39,7 +45,17 @@ export function EntryGate({
 }) {
   const auth = useConvexAuth();
   const status = useQuery(api.setup.status);
-  const state = deriveEntryState(auth, status);
+  const answer = deriveEntryState(auth, status);
+  const visit = useLastVisit();
+  const hasLastVisit = useSyncExternalStore(visit.subscribe, () => visit.has(OPENS_WITH));
+  // Asked here, not only through `auth`: the moment the session is gone or another one, this render has
+  // to drop the page, so its queries are off before Convex is told and would run them signed out.
+  const lastSession = visit.session();
+  const sessionId = presumedSession(useAuthClient().useSession(), lastSession);
+  const appPage = isAppPage(allow);
+  const fromLastVisit =
+    answer.kind === "loading" && appPage && hasLastVisit && sessionId === lastSession?.id;
+  const state: EntryState = fromLastVisit ? { kind: "ready" } : answer;
   const { navigate, pathname } = useNavigation();
   const allowed = state.kind !== "loading" && allow.includes(state.kind);
   const target = state.kind === "loading" || allowed ? null : HOME_FOR[state.kind];
@@ -48,18 +64,30 @@ export function EntryGate({
     if (target) navigate(target, { replace: true });
   }, [target, navigate]);
 
-  if (!allowed) {
-    return (
-      <LoadingScreen
-        diagnostics={() => ({
-          pathname,
-          state,
-          redirectingTo: target,
-          auth,
-          status: status ?? "pending",
-        })}
-      />
-    );
-  }
-  return <>{children(state)}</>;
+  // Signed in, but without access (any more): what this device kept isn't theirs to see.
+  const noAccess = answer.kind === "not-member" || answer.kind === "needs-setup";
+  useEffect(() => {
+    if (noAccess) visit.forget();
+  }, [noAccess, visit]);
+
+  const convex = useConvex();
+  // Per session: with another one, these stop and start again around the change, like the page's own.
+  useEffect(() => {
+    if (sessionId !== null && appPage) return prewarmShell(convex);
+  }, [sessionId, appPage, convex]);
+
+  const diagnostics = () => ({
+    pathname,
+    state: answer,
+    redirectingTo: target,
+    auth,
+    status: status ?? "pending",
+  });
+  if (!allowed) return <LoadingScreen diagnostics={diagnostics} />;
+  return (
+    <LastVisitBoundary fromLastVisit={fromLastVisit} onError={visit.forget}>
+      {children(state)}
+      {fromLastVisit && <StillConnecting diagnostics={diagnostics} />}
+    </LastVisitBoundary>
+  );
 }

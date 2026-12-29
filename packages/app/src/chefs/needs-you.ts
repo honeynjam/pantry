@@ -1,9 +1,9 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
+import type { api } from "@pantry/backend/api";
 import { chefHealth, isStaleRun } from "@pantry/backend/rules";
-import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { useKeptQuery } from "../use-kept-query";
 import { useNow } from "./use-now";
 
 export type Inbox = FunctionReturnType<typeof api.inbox.list>;
@@ -26,7 +26,7 @@ export function needsYou(inbox: Inbox, now: number) {
 
 /** One subscription, shared by the sidebar's count and the page. */
 export function useNeedsYou() {
-  const inbox = useQuery(api.inbox.list);
+  const inbox = useKeptQuery("inbox");
   const now = useNow();
   return inbox === undefined ? undefined : needsYou(inbox, now);
 }
