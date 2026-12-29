@@ -2,7 +2,7 @@
 
 import { api } from "@pantry/backend/api";
 import { chefHealth, isStaleRun } from "@pantry/backend/rules";
-import { useConvex, useQuery } from "convex/react";
+import { useConvex } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useStable } from "../lib/stable";
 import { useKeptQuery } from "../use-kept-query";
@@ -32,9 +32,17 @@ export function useNeedsYouCount(): number | undefined {
   return waiting + stuck.length + stopped.length;
 }
 
-/** Everything on the Needs you page. */
+/**
+ * Everything on the Needs you page. It opens with what it showed last time, but only this page keeps that up to date:
+ * when the sidebar's number says something else is waiting by now, it waits for the live list.
+ */
 export function useNeedsYou() {
-  const waiting = useStable(useQuery(api.inbox.waiting));
+  const number = useKeptQuery("waiting");
+  const waiting = useStable(
+    useKeptQuery("waitingItems", {
+      openIf: (kept) => kept.decisions.length + kept.reviews.length === number,
+    }),
+  );
   const chefs = useStable(useKeptQuery("myChefs"));
   const now = useNow();
   if (waiting === undefined || chefs === undefined) return undefined;

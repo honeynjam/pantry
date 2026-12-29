@@ -14,6 +14,8 @@ const KEPT = {
   workspace: api.workspace.current,
   mine: api.issues.listMine,
   waiting: api.inbox.count,
+  /** Only the Needs you page asks for this one. */
+  waitingItems: api.inbox.waiting,
   myChefs: api.inbox.chefs,
   chefs: api.chefs.list,
 };
@@ -29,10 +31,13 @@ export function useKeptQuery<Name extends keyof Kept>(
   {
     skip = false,
     keepIf,
+    openIf,
   }: {
     skip?: boolean;
     /** Return false for a result the app shouldn't open with. Must be a stable function. */
     keepIf?: (result: Kept[Name]) => boolean;
+    /** Return false for a kept result that is known to be out of date by now. */
+    openIf?: (kept: Kept[Name]) => boolean;
   } = {},
 ): Kept[Name] | undefined {
   const visit = useLastVisit();
@@ -41,7 +46,8 @@ export function useKeptQuery<Name extends keyof Kept>(
     if (live !== undefined && (keepIf?.(live) ?? true)) visit.keep(name, live);
   }, [visit, name, live, keepIf]);
   if (live !== undefined || skip) return live;
-  return visit.read(name) as Kept[Name] | undefined;
+  const kept = visit.read(name) as Kept[Name] | undefined;
+  return kept !== undefined && (openIf?.(kept) ?? true) ? kept : undefined;
 }
 
 /**

@@ -424,8 +424,12 @@ its token, and a waiting chef wrote to that same token. Those writes now go to a
 | Needs you: components / long tasks at 4× | 32,196 / 1,340 ms | 6,499 / 545 ms |
 
 - The number still changes at once: 217 ms after "Move to Done", with 80 ms round trips.
-- Needs you opens as fast as before (210 to 430 ms with 120 reviews, both). Its link asks for the page's data when it's
-  pointed at or focused.
+- Needs you opens as fast as before from its link (210 to 430 ms with 120 reviews, both), which asks for the page's data
+  when it's pointed at or focused.
+- A reload of Needs you got slower with this change, 241 → 523 ms (720 → 946 ms at 4×), and that was only noticed two
+  issues later: the list was no longer kept on the device. The page now keeps it itself, and opens with it only if it's
+  as long as the sidebar's number says: **228 ms, 637 ms at 4×**. Run all of `page-ready.py` after a change, not only
+  the screens it was about.
 - **My issues stays one query.** Its number changes the moment you do something because it's counted from the list the
   app has already changed. A count from the server would lag by a round trip.
 - `inbox.count` still reads whole issues, since Convex can't read part of a document. It only runs again when an issue
