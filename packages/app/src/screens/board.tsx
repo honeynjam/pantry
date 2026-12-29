@@ -898,7 +898,7 @@ const Card = memo(function Card({
       className={cn(
         "group/card rounded-[12px] select-none",
         // Off-screen cards skip layout and paint, so long columns stay fast.
-        "[contain-intrinsic-size:auto_6.5rem] [content-visibility:auto]",
+        "skip-offscreen [contain-intrinsic-size:auto_6.5rem]",
         // The cursor's ring follows J/K and Tab: shown for keyboard focus, or for the cursor while
         // focus is elsewhere (a picker), never for a mouse click.
         "outline-ring outline-offset-1 outline-solid focus-visible:outline-2",

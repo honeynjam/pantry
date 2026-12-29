@@ -1,14 +1,14 @@
 "use client";
 
 import type { Id } from "@pantry/backend/dataModel";
-import { Checkbox } from "@pantry/ui/components/checkbox";
+import { RowCheckbox } from "@pantry/ui/components/checkbox";
 import { IssueKey } from "@pantry/ui/components/issue-key";
 import { LabelChip } from "@pantry/ui/components/label-chip";
 import { ProjectChip } from "@pantry/ui/components/project-chip";
 import { motion, spring, usePrefersReducedMotion } from "@pantry/ui/lib/motion";
 import { cn } from "@pantry/ui/lib/utils";
 import { CornerDownRightIcon } from "lucide-react";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { IssueFlag } from "../chefs/issue-flags";
 import { moodOf } from "../chefs/status";
 import { routes, useNavigation } from "../navigation";
@@ -58,6 +58,9 @@ export const IssueRow = memo(function IssueRow({
   const labels = issue.labelIds.map(lookups.label).filter((label) => label !== undefined);
   const project = lookups.project(issue.projectId);
   const drag = useRowDrag(issue._id);
+  // The empty due date only shows under the pointer, so its picker mounts when the pointer (or the focus) first
+  // gets here: most rows never need it.
+  const [touched, setTouched] = useState(false);
   return (
     <div
       ref={drag.ref}
@@ -65,9 +68,16 @@ export const IssueRow = memo(function IssueRow({
       data-issue-id={issue._id}
       data-cursor={isCursor || undefined}
       data-selected={isSelected || undefined}
-      onFocus={() => onCursor?.(issue._id)}
+      onPointerEnter={() => setTouched(true)}
+      onFocus={() => {
+        setTouched(true);
+        onCursor?.(issue._id);
+      }}
       className={cn(
         "group/row h-row hover:bg-accent relative isolate flex items-center gap-2 rounded-[12px] px-3 text-sm transition-colors duration-(--duration-instant)",
+        // Off-screen rows skip layout and paint. Not the cursor's: its highlight glides in from another row,
+        // and skipping also clips a row to its own box.
+        !isCursor && "skip-offscreen",
         isSelected && "bg-selected hover:bg-selected",
         !selectable && "focus-within:bg-accent",
         // Right-clicked (its menu is open) and being dragged: set on the element, no re-render.
@@ -85,7 +95,7 @@ export const IssueRow = memo(function IssueRow({
       {selectable && (
         // A phone has no hover or X key: the column only takes room once something is selected.
         <span className="relative z-10 -mr-0.5 flex w-4 shrink-0 justify-center max-sm:hidden max-sm:[[data-any-selected]_&]:flex">
-          <Checkbox
+          <RowCheckbox
             checked={isSelected}
             onCheckedChange={() => onToggle(issue._id)}
             // Ticking a box never starts a drag.
@@ -155,11 +165,15 @@ export const IssueRow = memo(function IssueRow({
           !issue.dueDate && "invisible group-hover/row:visible",
         )}
       >
-        <DueDatePicker
-          value={issue.dueDate}
-          onChange={(dueDate) => void actions.update(issue._id, { dueDate })}
-          variant="icon"
-        />
+        {issue.dueDate || touched ? (
+          <DueDatePicker
+            value={issue.dueDate}
+            onChange={(dueDate) => void actions.update(issue._id, { dueDate })}
+            variant="icon"
+          />
+        ) : (
+          <span className="size-6" />
+        )}
       </span>
       <AssigneePicker
         members={data.members}

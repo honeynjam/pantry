@@ -472,6 +472,35 @@ page) stays where it is.
 
 There are no timing tests: shared machines are too noisy for them.
 
+## Long lists skip what's off screen (29 Dec 2026, PAN-33)
+
+React drew one or two rows per key press all along; the browser laid out and painted all 621 of them. Rows now have
+`skip-offscreen` (globals.css, `content-visibility: auto`), like the board's cards had. And a row mounts less: the empty
+due date's picker comes when the pointer first gets there, and the tick box is one button instead of Base UI's
+checkbox with its hidden input.
+
+| | Before | After |
+|---|---|---|
+| J, K on the list: 1× / 4× | 48, 48 / 184, 160 ms | **16, 16 / 48, 40 ms** |
+| X on the list | 72 / 304 ms | **24 / 64 ms** |
+| J on My issues | 40 / 172 ms | 24 / 40 ms |
+| P quick edit | 64 / 272 ms | 24 / 80 ms |
+| Opening the list (621 rows), 80 ms round trips | 787 / 1,804 ms | **561 / 1,130 ms** |
+| Opening My issues (428 rows), the same | 440 / 1,520 ms | **269 / 818 ms** |
+| Components for the list | 22,887 | 18,659 |
+
+- **The cursor's row doesn't skip.** Skipping clips a row to its own box, and the cursor's highlight glides in from the
+  row before.
+- **Safari before 26 goes without** and stays as it was: there, Cmd+F can't find skipped text. That was already so for the
+  board's cards, which now follow the same rule.
+- **Nothing on a row swaps under the pointer.** The first version drew a stand-in for the tick box until the pointer
+  came; a quick click or a tap then landed on an element that was just being replaced, and did nothing.
+- Checked in Chromium 145 and Playwright's WebKit 26.0: finding text far down, 60 quick J presses, the gliding highlight,
+  sticky headers, dragging by mouse (with scrolling) and keyboard, the menus, taps on a tablet, and the same pixels with and
+  without skipping. Not checked: Safari itself, Firefox.
+- **Not virtualised.** It would break Cmd+F, and the numbers don't ask for it. What's left when a list opens is three
+  menu triggers a row, which Base UI renders twice each.
+
 ## How to re-measure
 
 ```bash

@@ -31,6 +31,7 @@ import {
 } from "@pantry/ui/lib/pantry-avatars";
 import { Badge } from "@pantry/ui/components/badge";
 import { Button } from "@pantry/ui/components/button";
+import { Checkbox, RowCheckbox } from "@pantry/ui/components/checkbox";
 import {
   Command,
   CommandDialog,
@@ -232,6 +233,24 @@ function Inputs() {
           <FieldLabel htmlFor={`${id}-description`}>Comment</FieldLabel>
           <Textarea id={`${id}-description`} placeholder="Leave a comment… (⌘↵ to send)" />
         </Field>
+      </div>
+    </SubSection>
+  );
+}
+
+function Checkboxes() {
+  const [ticked, setTicked] = React.useState(true);
+  return (
+    <SubSection
+      title="Checkbox"
+      hint="16px · the last one is the light copy for rows of long lists"
+    >
+      <div className="border-border flex items-center gap-4 rounded-lg border p-4">
+        <Checkbox aria-label="Off" />
+        <Checkbox defaultChecked aria-label="On" />
+        <Checkbox indeterminate aria-label="Mixed" />
+        <Checkbox disabled aria-label="Disabled" />
+        <RowCheckbox checked={ticked} onCheckedChange={setTicked} aria-label="Row" />
       </div>
     </SubSection>
   );
@@ -916,6 +935,7 @@ export function ComponentsSection() {
     >
       <Buttons />
       <Inputs />
+      <Checkboxes />
       <BadgesAndAvatars />
       <TabsAndToggles />
       <Overlays />

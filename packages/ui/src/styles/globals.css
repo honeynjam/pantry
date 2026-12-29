@@ -424,6 +424,18 @@
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * For the rows and cards of long lists: the browser skips layout and paint of the ones off screen. Give it to
+ * elements with a fixed height, or with a `contain-intrinsic-size`, so the scrollbar stays right. It also clips
+ * whatever is drawn outside the element. Safari before 26 can't find skipped text with Cmd+F, so it goes without:
+ * no selector asks about that, but anchor positioning arrived in the same version.
+ */
+@utility skip-offscreen {
+  @supports (anchor-name: --a) {
+    content-visibility: auto;
+  }
+}
+
 @utility pressable {
   transition-property: scale, background-color, color, border-color, box-shadow, opacity;
   transition-duration: var(--duration-instant);

@@ -16,6 +16,9 @@ are on top of it.
   keep anything on a page that also serves signed-out visitors.
 - Heavy parts that few visits need load through `onDemand` (src/lib/on-demand.ts), never React.lazy or Suspense, which
   held the issue page back for 300 ms. Each one makes every other page a few kB bigger, so measure them all.
+- Rows and cards of long lists have `skip-offscreen` (packages/ui globals.css), stay memoised, and mount only what's
+  visible. It clips them to their own box, so nothing in them may stick out. Never swap an element for another one on
+  hover: a quick click gets lost.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Build screens from packages/ui components and tokens, animate with its motion tokens, and give every animation
   a reduced-motion branch (packages/ui/AGENTS.md).
