@@ -336,7 +336,7 @@ and cost every signed-out visitor a failed request.
 ## Where it stands two months later (29 Dec 2026, PAN-26)
 
 The same tools and the same 2,600 issues as in October, plus what has been added since: four chefs, 243 runs, 9 open
-questions and 60 issues waiting for my review. "October" is the result column of the tables above, "now" is 0.1.43
+questions and 120 issues waiting for my review, half of them from a chef. "October" is the result column of the tables above, "now" is 0.1.43
 with PAN-53.
 
 ### Backend: as in October, except the new Needs you
@@ -374,7 +374,7 @@ React does no more than before, so what grew is the browser's part: style, layou
 keeps cards that are off screen out of that (`content-visibility`) and stays fast.
 
 One issue changing still redraws one row and sends the whole list (606 kB). Needs you renders **32,196 components**
-for 60 reviews: every row mounts its own "Send back" dialog and status menu.
+for 120 reviews, because all rows draw again on every update and every row mounts its own "Send back" dialog and status menu.
 
 ### First-load JS (gzip)
 
@@ -405,6 +405,31 @@ settings page has the importer on top: 80 kB raw with the CSV parser, on every s
 
 "No page above October" isn't one of them: part of the growth is features people use on the first screen (dragging in
 the list, chefs in the sidebar). PAN-35 holds the sizes where they are after PAN-32 instead.
+
+## The sidebar only gets what it shows (29 Dec 2026, PAN-31)
+
+`inbox.list` was one query for two things that change at very different times: what waits for me (hundreds of documents,
+changes when issues do) and how my chefs are doing (a few documents, changes whenever a chef says it's there). It's now
+three: `inbox.count` for the sidebar's number, `inbox.waiting` for the page, and `inbox.chefs` for both.
+
+That alone wasn't enough, because who reviews and who merges depends on whether a chef has ever checked in, which is on
+its token, and a waiting chef wrote to that same token. Those writes now go to a row of their own (`chefPolls`).
+
+| | Before: docs / kB read / kB out | After |
+|---|---|---|
+| On every page | `inbox.list` 361 / 418 / 121 | `inbox.count` 269 / 318 / 0; `inbox.chefs` 20 / 11.6 / 2.5 |
+| On Needs you | the same | also `inbox.waiting` 350 / 409 / 118 |
+| **A waiting chef says it's there** (6 to 12 times an hour each): read / sent to each tab | **429 kB / 123 kB** | **22 kB / 4.3 kB** |
+| Socket data on any page load | 735 kB (list), 382 kB (issue) | 617 kB, 263 kB |
+| Needs you: components / long tasks at 4× | 32,196 / 1,340 ms | 6,499 / 545 ms |
+
+- The number still changes at once: 217 ms after "Move to Done", with 80 ms round trips.
+- Needs you opens as fast as before (210 to 430 ms with 120 reviews, both). Its link asks for the page's data when it's
+  pointed at or focused.
+- **My issues stays one query.** Its number changes the moment you do something because it's counted from the list the
+  app has already changed. A count from the server would lag by a round trip.
+- `inbox.count` still reads whole issues, since Convex can't read part of a document. It only runs again when an issue
+  in review, a space, a member or a decision changes, or a chef's agent starts.
 
 ## How to re-measure
 

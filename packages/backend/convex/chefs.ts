@@ -392,7 +392,7 @@ export const list = query({
         return {
           chefId: chef._id,
           connected: token !== undefined,
-          ...chefSigns(token, runs),
+          ...(await chefSigns(ctx, token, runs)),
           runs: runs.map((run) => ({
             _id: run._id,
             kind: run.kind,
@@ -435,7 +435,7 @@ export const get = query({
       chef,
       canManage: chef.chef.ownerId === me._id || me.role === "owner",
       stations,
-      agent: { connected: token !== undefined, ...chefSigns(token, current) },
+      agent: { connected: token !== undefined, ...(await chefSigns(ctx, token, current)) },
       next,
       current,
       past: past.flatMap(({ run, issue }) => (issue ? [{ ...run, issue: issueLink(issue) }] : [])),

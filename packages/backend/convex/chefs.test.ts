@@ -65,7 +65,15 @@ const claim = (s: Setup, token: string, key: string) =>
 const handOver = (s: Setup, token: string, key: string, summary = "Done. Try it.") =>
   s.t.mutation(api.mcp.handOver, { token, key, summary });
 const checkIn = (s: Setup, token: string) => s.t.query(api.mcp.checkIn, { token });
-const inbox = (s: Setup) => s.as.query(api.inbox.list, {});
+/** Needs you as the page puts it together. The sidebar's number has to agree with it, always. */
+const inboxOf = async (as: Pick<Setup["as"], "query">) => {
+  const waiting = await as.query(api.inbox.waiting, {});
+  expect(await as.query(api.inbox.count, {})).toBe(
+    waiting.decisions.length + waiting.reviews.length,
+  );
+  return { ...waiting, ...(await as.query(api.inbox.chefs, {})) };
+};
+const inbox = (s: Setup) => inboxOf(s.as);
 const statusNamed = async (s: Setup, name: string) =>
   (await s.as.query(api.workspace.current, {})).statuses.find((row) => row.name === name)!._id;
 
@@ -665,6 +673,46 @@ describe("starting a chef only when there's work", () => {
     expect(await looksAt()).toBeNull();
   });
 
+  it("says it's there without touching the token, which much more reads", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast");
+    const row = () =>
+      s.t.run(async (ctx) =>
+        (await ctx.db.query("apiTokens").collect()).find((it) => it.memberId === chefId),
+      );
+    const before = await row();
+    const next = Date.now() + 8 * 60_000;
+    await s.t.mutation(api.mcp.markPoll, { token, looksAt: next });
+    await s.t.mutation(api.mcp.markPoll, { token, looksAt: next + 1 });
+    expect(await row()).toEqual(before);
+    expect((await inbox(s)).chefs).toMatchObject([{ chefId, looksAt: next + 1 }]);
+    expect(await s.t.run((ctx) => ctx.db.query("chefPolls").collect())).toHaveLength(1);
+  });
+
+  it("goes on from what a version up to 0.1.43 kept on the token", async () => {
+    const s = await setUp();
+    const { chefId, token } = await hire(s, "Toast");
+    await mcpIssue(s, "Waits");
+    const { reason } = await work(s, token);
+    const wokeAt = Date.now() - 60_000;
+    const old = { polledAt: wokeAt, wokeAt, wokeFor: reason!, failingSince: wokeAt - 5 };
+    await s.t.run(async (ctx) => {
+      for (const row of await ctx.db.query("apiTokens").collect())
+        if (row.memberId === chefId)
+          await ctx.db.patch("apiTokens", row._id, { ...old, checkedInAt: wokeAt - 10 });
+      for (const row of await ctx.db.query("issues").collect())
+        await ctx.db.patch("issues", row._id, { updatedAt: wokeAt - 10 });
+    });
+    const agent = async () => (await s.as.query(api.chefs.get, { chefId }))!.agent;
+    expect(await agent()).toMatchObject({ seenAt: wokeAt, failingSince: old.failingSince });
+    // Woken for this a minute ago, so not again yet. Trying again doesn't restart how long it has failed.
+    expect((await work(s, token)).from).toBe(wokeAt + WAKE_RETRY_MS);
+    await s.t.mutation(api.mcp.markPoll, { token, reason: reason! });
+    expect((await agent()).failingSince).toBe(old.failingSince);
+    await s.t.mutation(api.mcp.markCheckIn, { token });
+    expect((await agent()).failingSince).toBeNull();
+  });
+
   it("is for a chef's own token", async () => {
     const s = await setUp();
     expect(await messageOf(work(s, s.token))).toMatch(/only chefs can do that/);
@@ -803,7 +851,7 @@ describe("decisions", () => {
     const { decision } = await ask(s, s.token, key);
     expect(decision).toMatchObject({ askedBy: "Kris", for: "Partner" });
     const asPartner = s.t.withIdentity(partner);
-    expect((await asPartner.query(api.inbox.list, {})).decisions).toHaveLength(1);
+    expect((await inboxOf(asPartner)).decisions).toHaveLength(1);
     expect((await inbox(s)).decisions).toHaveLength(0);
     // Anyone in the workspace may answer it.
     await s.as.mutation(api.decisions.answer, { decisionId: decision.id, answer: "9 euros" });
@@ -1235,6 +1283,37 @@ describe("merging", () => {
     expect((await s.as.query(api.chefs.get, { chefId: toast.chefId }))!.stations).toMatchObject([
       { merging: "chef", brief: "Small steps." },
     ]);
+  });
+});
+
+describe("needs you", () => {
+  it("is for members, and only counts for the one it waits on", async () => {
+    const s = await setUp();
+    await hire(s, "Toast");
+    const { key } = await mcpIssue(s, "Check this", { status: "In Review" });
+    expect(await s.as.query(api.inbox.count, {})).toBe(1);
+    expect(await s.t.withIdentity(partner).query(api.inbox.count, {})).toBe(0);
+    for (const query of [api.inbox.count, api.inbox.waiting, api.inbox.chefs, api.inbox.list])
+      await expect(s.t.query(query, {})).rejects.toThrow(/Sign in first/);
+    // Somebody in another workspace.
+    expect(await inboxOf(s.t.withIdentity(outsider))).toEqual({
+      decisions: [],
+      reviews: [],
+      runs: [],
+      chefs: [],
+    });
+    // Finishing it takes it off the number, not only off the page.
+    const issueId = (await issueRow(s.t, key))!._id;
+    await s.as.mutation(api.issues.move, { issueId, statusId: await statusNamed(s, "Done") });
+    expect(await s.as.query(api.inbox.count, {})).toBe(0);
+  });
+
+  it("answers a tab that's still open from 0.1.43", async () => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast");
+    await s.t.mutation(api.mcp.markPoll, { token, looksAt: Date.now() + 60_000 });
+    await mcpIssue(s, "Check this", { status: "In Review" });
+    expect(await s.as.query(api.inbox.list, {})).toEqual(await inbox(s));
   });
 });
 

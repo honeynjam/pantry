@@ -1,6 +1,6 @@
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
-import { mutation, query } from "./_generated/server";
+import { mutation, query, type QueryCtx } from "./_generated/server";
 import { logActivity } from "./lib/activity";
 import { requireMember } from "./lib/auth";
 import { chefsOn, chefSigns, liveToken, reviewDesk } from "./lib/chefs";
@@ -36,157 +36,208 @@ const summaryRow = (issue: Doc<"issues">) => ({
   updatedAt: issue.updatedAt,
 });
 
+async function activeSpaces(ctx: QueryCtx, workspaceId: Id<"workspaces">) {
+  const spaces = await ctx.db
+    .query("spaces")
+    .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+    .collect();
+  return spaces.filter((space) => space.archivedAt === undefined);
+}
+
+const isIn = (spaces: Doc<"spaces">[]) => {
+  const ids = new Set<Id<"spaces">>(spaces.map((space) => space._id));
+  return (issue: Doc<"issues"> | null): issue is Doc<"issues"> =>
+    issue !== null && issue.spaceId !== undefined && ids.has(issue.spaceId);
+};
+
+/** The decisions for me and the issues waiting for my review: one rule for the count and for the page. */
+async function waitingFor(ctx: QueryCtx, me: Doc<"members">) {
+  const [members, active, statuses, decisionRows] = await Promise.all([
+    workspaceMembers(ctx, me.workspaceId),
+    activeSpaces(ctx, me.workspaceId),
+    ctx.db
+      .query("statuses")
+      .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", me.workspaceId))
+      .collect(),
+    ctx.db
+      .query("decisions")
+      .withIndex("by_person_and_state", (q) => q.eq("forId", me._id).eq("state", "open"))
+      .collect(),
+  ]);
+  const memberById = new Map(members.map((row) => [row._id, row]));
+  const isActive = isIn(active);
+
+  const decisions = (
+    await Promise.all(
+      decisionRows.map(async (decision) => ({
+        decision,
+        issue: await ctx.db.get("issues", decision.issueId),
+      })),
+    )
+  ).flatMap(({ decision, issue }) => (isActive(issue) ? [{ decision, issue }] : []));
+
+  const reviewStatuses = statuses.filter((status) => status.category === "review");
+  const reviews = (
+    await Promise.all(
+      active.map(async (space) => {
+        const issues = (
+          await Promise.all(
+            reviewStatuses.map((status) =>
+              ctx.db
+                .query("issues")
+                .withIndex("by_space_and_status", (q) =>
+                  q.eq("spaceId", space._id).eq("statusId", status._id),
+                )
+                .collect(),
+            ),
+          )
+        ).flat();
+        if (issues.length === 0) return [];
+        const desk = await reviewDesk(ctx, space._id);
+        const rounds = reviewRoundsOf(space);
+        return issues.flatMap((issue) => {
+          const merging = desk.merging(issue);
+          return needsPersonReview(issue, {
+            hasReviewer: desk.hasReviewer(issue),
+            rounds,
+            merging,
+          }) && personFor(issue, (id) => memberById.get(id)) === me._id
+            ? [{ issue, merging }]
+            : [];
+        });
+      }),
+    )
+  ).flat();
+  return { decisions, reviews };
+}
+
+async function waitingItems(ctx: QueryCtx, me: Doc<"members">) {
+  const { decisions, reviews } = await waitingFor(ctx, me);
+  const reviewItems = await Promise.all(
+    reviews.map(async ({ issue, merging }) => {
+      const runs = await ctx.db
+        .query("runs")
+        .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
+        .order("desc")
+        .take(10);
+      const work = runs.find((run) => run.kind === "work" && run.state === "finished");
+      const check = runs.find((run) => run.kind === "review" && run.state === "finished");
+      return {
+        issue: summaryRow(issue),
+        /** Its chef merges it once I approve; otherwise that's up to me. */
+        chefMerges: merging !== "person",
+        /** Who did the work, also when the issue changed hands since. */
+        workerId: work?.chefId ?? null,
+        previewUrl: work?.previewUrl ?? null,
+        branch: work?.branch ?? null,
+        links: work?.links ?? [],
+        summary: work?.summary ?? null,
+        notes: check?.summary ?? null,
+      };
+    }),
+  );
+  return {
+    decisions: decisions
+      .map(({ decision, issue }) => ({ ...decision, issue: summaryRow(issue) }))
+      .sort((a, b) => a._creationTime - b._creationTime),
+    reviews: reviewItems.sort((a, b) => a.issue.updatedAt - b.issue.updatedAt),
+  };
+}
+
+async function chefsOf(ctx: QueryCtx, me: Doc<"members">) {
+  const [members, active] = await Promise.all([
+    workspaceMembers(ctx, me.workspaceId),
+    activeSpaces(ctx, me.workspaceId),
+  ]);
+  const isActive = isIn(active);
+  const mine = members.filter(
+    (member): member is Chef => isChef(member) && member.chef.ownerId === me._id,
+  );
+  const atWork = (await chefsOn(ctx, me.workspaceId))
+    ? mine.filter((chef) => isActiveChef(chef) && chef.chef.pausedAt === undefined)
+    : [];
+  const runs = (
+    await Promise.all(
+      mine.flatMap((chef) =>
+        (["running", "answered", "givenBack"] as const).map((state) =>
+          ctx.db
+            .query("runs")
+            .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", state))
+            .collect(),
+        ),
+      ),
+    )
+  ).flat();
+  const chefs = await Promise.all(
+    atWork.map(async (chef) => ({
+      chefId: chef._id,
+      ...(await chefSigns(
+        ctx,
+        await liveToken(ctx, chef._id),
+        runs.filter((run) => run.chefId === chef._id),
+      )),
+    })),
+  );
+  const chefRuns = (
+    await Promise.all(
+      runs.map(async (run) => ({ run, issue: await ctx.db.get("issues", run.issueId) })),
+    )
+  ).flatMap(({ run, issue }) =>
+    isActive(issue) && issue.run?.id === run._id
+      ? [
+          {
+            _id: run._id,
+            chefId: run.chefId,
+            kind: run.kind,
+            state: run.state,
+            updatedAt: run.updatedAt,
+            reason: run.state === "givenBack" ? (run.summary ?? null) : null,
+            issue: summaryRow(issue),
+          },
+        ]
+      : [],
+  );
+  return {
+    runs: chefRuns.sort((a, b) => a.updatedAt - b.updatedAt),
+    /** How the agents of my chefs are doing. One that never ran is being set up: its page says so. */
+    chefs: chefs.filter((chef) => chef.checkedInAt !== null),
+  };
+}
+
 /**
- * Decisions for me, issues waiting for my review, my chefs' live and given-back runs, and when each of my
- * chefs last checked in. Who and what has gone quiet depends on the time, so the app decides that
- * (`isStaleRun`, `chefHealth`) without a new read.
+ * How many of `waiting` there are, for the number in the sidebar. That's on every page, so it only gets the
+ * number: the summaries of everything in review once went to every open tab, whatever page it showed.
  */
+export const count = query({
+  args: {},
+  handler: async (ctx) => {
+    const { decisions, reviews } = await waitingFor(ctx, await requireMember(ctx));
+    return decisions.length + reviews.length;
+  },
+});
+
+/** Decisions for me and issues waiting for my review, with what the Needs you page says about each. */
+export const waiting = query({
+  args: {},
+  handler: async (ctx) => waitingItems(ctx, await requireMember(ctx)),
+});
+
+/**
+ * My chefs' live and given-back runs, and when each of my chefs last checked in. Who and what has gone quiet
+ * depends on the time, so the app decides that (`isStaleRun`, `chefHealth`) without a new read. On its own
+ * because it runs again at every sign of life of a chef, and `waiting` reads a lot more.
+ */
+export const chefs = query({
+  args: {},
+  handler: async (ctx) => chefsOf(ctx, await requireMember(ctx)),
+});
+
+/** `waiting` and `chefs` in one, as an app from 0.1.43 asks for them: a tab that's open during an upgrade. */
 export const list = query({
   args: {},
   handler: async (ctx) => {
     const me = await requireMember(ctx);
-    const [members, spaces, statuses, decisionRows] = await Promise.all([
-      workspaceMembers(ctx, me.workspaceId),
-      ctx.db
-        .query("spaces")
-        .withIndex("by_workspace", (q) => q.eq("workspaceId", me.workspaceId))
-        .collect(),
-      ctx.db
-        .query("statuses")
-        .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", me.workspaceId))
-        .collect(),
-      ctx.db
-        .query("decisions")
-        .withIndex("by_person_and_state", (q) => q.eq("forId", me._id).eq("state", "open"))
-        .collect(),
-    ]);
-    const memberById = new Map(members.map((row) => [row._id, row]));
-    const active = spaces.filter((space) => space.archivedAt === undefined);
-    const activeIds = new Set<Id<"spaces">>(active.map((space) => space._id));
-    const isActive = (issue: Doc<"issues"> | null): issue is Doc<"issues"> =>
-      issue !== null && issue.spaceId !== undefined && activeIds.has(issue.spaceId);
-
-    const decisions = (
-      await Promise.all(
-        decisionRows.map(async (decision) => ({
-          decision,
-          issue: await ctx.db.get("issues", decision.issueId),
-        })),
-      )
-    ).flatMap(({ decision, issue }) =>
-      isActive(issue) ? [{ ...decision, issue: summaryRow(issue) }] : [],
-    );
-
-    const reviewStatuses = statuses.filter((status) => status.category === "review");
-    const reviews = (
-      await Promise.all(
-        active.map(async (space) => {
-          const issues = (
-            await Promise.all(
-              reviewStatuses.map((status) =>
-                ctx.db
-                  .query("issues")
-                  .withIndex("by_space_and_status", (q) =>
-                    q.eq("spaceId", space._id).eq("statusId", status._id),
-                  )
-                  .collect(),
-              ),
-            )
-          ).flat();
-          if (issues.length === 0) return [];
-          const desk = await reviewDesk(ctx, space._id);
-          const rounds = reviewRoundsOf(space);
-          return issues.flatMap((issue) => {
-            const merging = desk.merging(issue);
-            return needsPersonReview(issue, {
-              hasReviewer: desk.hasReviewer(issue),
-              rounds,
-              merging,
-            }) && personFor(issue, (id) => memberById.get(id)) === me._id
-              ? [{ issue, merging }]
-              : [];
-          });
-        }),
-      )
-    ).flat();
-    const reviewItems = await Promise.all(
-      reviews.map(async ({ issue, merging }) => {
-        const runs = await ctx.db
-          .query("runs")
-          .withIndex("by_issue", (q) => q.eq("issueId", issue._id))
-          .order("desc")
-          .take(10);
-        const work = runs.find((run) => run.kind === "work" && run.state === "finished");
-        const check = runs.find((run) => run.kind === "review" && run.state === "finished");
-        return {
-          issue: summaryRow(issue),
-          /** Its chef merges it once I approve; otherwise that's up to me. */
-          chefMerges: merging !== "person",
-          /** Who did the work, also when the issue changed hands since. */
-          workerId: work?.chefId ?? null,
-          previewUrl: work?.previewUrl ?? null,
-          branch: work?.branch ?? null,
-          links: work?.links ?? [],
-          summary: work?.summary ?? null,
-          notes: check?.summary ?? null,
-        };
-      }),
-    );
-
-    const mine = members.filter(
-      (member): member is Chef => isChef(member) && member.chef.ownerId === me._id,
-    );
-    const atWork = (await chefsOn(ctx, me.workspaceId))
-      ? mine.filter((chef) => isActiveChef(chef) && chef.chef.pausedAt === undefined)
-      : [];
-    const runs = (
-      await Promise.all(
-        mine.flatMap((chef) =>
-          (["running", "answered", "givenBack"] as const).map((state) =>
-            ctx.db
-              .query("runs")
-              .withIndex("by_chef_and_state", (q) => q.eq("chefId", chef._id).eq("state", state))
-              .collect(),
-          ),
-        ),
-      )
-    ).flat();
-    const chefs = await Promise.all(
-      atWork.map(async (chef) => ({
-        chefId: chef._id,
-        ...chefSigns(
-          await liveToken(ctx, chef._id),
-          runs.filter((run) => run.chefId === chef._id),
-        ),
-      })),
-    );
-    const chefRuns = (
-      await Promise.all(
-        runs.map(async (run) => ({ run, issue: await ctx.db.get("issues", run.issueId) })),
-      )
-    ).flatMap(({ run, issue }) =>
-      isActive(issue) && issue.run?.id === run._id
-        ? [
-            {
-              _id: run._id,
-              chefId: run.chefId,
-              kind: run.kind,
-              state: run.state,
-              updatedAt: run.updatedAt,
-              reason: run.state === "givenBack" ? (run.summary ?? null) : null,
-              issue: summaryRow(issue),
-            },
-          ]
-        : [],
-    );
-
-    return {
-      decisions: decisions.sort((a, b) => a._creationTime - b._creationTime),
-      reviews: reviewItems.sort((a, b) => a.issue.updatedAt - b.issue.updatedAt),
-      runs: chefRuns.sort((a, b) => a.updatedAt - b.updatedAt),
-      /** How the agents of my chefs are doing. One that never ran is being set up: its page says so. */
-      chefs: chefs.filter((chef) => chef.checkedInAt !== null),
-    };
+    return { ...(await waitingItems(ctx, me)), ...(await chefsOf(ctx, me)) };
   },
 });
 

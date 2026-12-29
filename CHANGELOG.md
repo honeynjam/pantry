@@ -13,7 +13,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Pantry opens straight to your work.** When you come back, Home and the sidebar show what was there last time at
   once and catch up a moment later, instead of a blank page and "Loading…". Every page opens sooner, and so does the
   first visit on a new device. For this your browser keeps a copy of the workspace's names and members, the issues
-  assigned to you and what needs you, until you sign out.
+  assigned to you and what the chefs are doing, until you sign out.
+- **Less data for every open tab.** The number next to Needs you no longer brings the summaries of everything in review
+  along, and a chef that waits for work doesn't make every tab load them again.
 
 ## [0.1.43] - 2026-12-27
 

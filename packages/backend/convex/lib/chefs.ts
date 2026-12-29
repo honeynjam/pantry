@@ -96,17 +96,59 @@ export async function liveToken(ctx: QueryCtx, chefId: Id<"members">) {
   return tokens.find((row) => row.revokedAt === undefined);
 }
 
+type Poll = Partial<Omit<Doc<"chefPolls">, "_id" | "_creationTime" | "tokenId">>;
+
+const pollFields = ({ polledAt, wokeAt, wokeFor, looksAt, failingSince }: Poll): Poll => ({
+  polledAt,
+  wokeAt,
+  wokeFor,
+  looksAt,
+  failingSince,
+});
+
+const pollRow = (ctx: QueryCtx, tokenId: Id<"apiTokens">) =>
+  ctx.db
+    .query("chefPolls")
+    .withIndex("by_token", (q) => q.eq("tokenId", tokenId))
+    .first();
+
+/** What a chef's loop said last. Up to 0.1.43 it was kept on the token, where it is until the loop's next word. */
+export async function lastPoll(ctx: QueryCtx, token: Doc<"apiTokens">): Promise<Poll> {
+  return pollFields((await pollRow(ctx, token._id)) ?? token);
+}
+
+/** The loop asked for work. Fields left out of `poll` stay as they are. */
+export async function savePoll(
+  ctx: MutationCtx,
+  token: Doc<"apiTokens">,
+  poll: Poll & { polledAt: number },
+) {
+  const row = await pollRow(ctx, token._id);
+  if (row) await ctx.db.patch("chefPolls", row._id, poll);
+  else await ctx.db.insert("chefPolls", { tokenId: token._id, ...pollFields(token), ...poll });
+}
+
+/** Its agent checked in: it's at work, and it can. */
+export async function markAgentRuns(ctx: MutationCtx, token: Doc<"apiTokens">, now: number) {
+  const idle = { looksAt: undefined, failingSince: undefined };
+  await ctx.db.patch("apiTokens", token._id, { checkedInAt: now, lastUsedAt: now, ...idle });
+  const row = await pollRow(ctx, token._id);
+  if (row) await ctx.db.patch("chefPolls", row._id, idle);
+}
+
 /**
  * What the app shows of a chef's agent. Nulls without a token, or before the first sign of it. `runs`: what it
  * has now, since an agent busy with an issue for hours only shows there.
  */
-export function chefSigns(
+export async function chefSigns(
+  ctx: QueryCtx,
   token: Doc<"apiTokens"> | undefined,
   runs: Pick<Doc<"runs">, "state" | "updatedAt">[],
-): ChefSigns {
+): Promise<ChefSigns> {
+  const poll = token ? await lastPoll(ctx, token) : {};
   const seen = [
     token?.checkedInAt,
-    token?.polledAt,
+    poll.polledAt,
     ...(token?.checkedInAt === undefined ? [] : runs)
       .filter((run) => run.state === "running")
       .map((run) => run.updatedAt),
@@ -114,8 +156,8 @@ export function chefSigns(
   return {
     checkedInAt: token?.checkedInAt ?? null,
     seenAt: seen.length > 0 ? Math.max(...seen) : null,
-    looksAt: token?.looksAt ?? null,
-    failingSince: token?.failingSince ?? null,
+    looksAt: poll.looksAt ?? null,
+    failingSince: poll.failingSince ?? null,
   };
 }
 

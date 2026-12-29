@@ -280,7 +280,7 @@ export async function takersOf(
       ]);
       return {
         chefId: chef._id,
-        signs: chefSigns(token, running),
+        signs: await chefSigns(ctx, token, running),
         paused,
         ...(elsewhere ? { moveTo: station.statusId } : {}),
       };

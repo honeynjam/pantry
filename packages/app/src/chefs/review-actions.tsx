@@ -44,9 +44,17 @@ export function ReviewActions({
   const approve = useMutation(api.inbox.approve);
   const [pending, setPending] = useState(false);
   const [returning, setReturning] = useState(false);
+  // Needs you has one of these on every row, so the dialog waits until somebody goes for its button.
+  const [near, setNear] = useState(false);
   return (
     <div className="flex shrink-0 items-center gap-1.5">
-      <Button size="sm" variant="ghost" onClick={() => setReturning(true)}>
+      <Button
+        size="sm"
+        variant="ghost"
+        onPointerEnter={() => setNear(true)}
+        onFocus={() => setNear(true)}
+        onClick={() => setReturning(true)}
+      >
         Send back
       </Button>
       {!chefMerges && !approved && done && (
@@ -80,12 +88,14 @@ export function ReviewActions({
           Approve and merge
         </Button>
       )}
-      <SendBackDialog
-        open={returning}
-        onOpenChange={setReturning}
-        issue={issue}
-        chefName={chefName}
-      />
+      {(near || returning) && (
+        <SendBackDialog
+          open={returning}
+          onOpenChange={setReturning}
+          issue={issue}
+          chefName={chefName}
+        />
+      )}
     </div>
   );
 }

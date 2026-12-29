@@ -10,6 +10,18 @@ the new schema when functions are pushed, and refuses the push if any row doesn'
 3. **Narrow** (release N+1 or later): the schema accepts only the new shape. Shipped only when every
    instance has run step 2, and guarded so it can't be deployed onto unmigrated data.
 
+## A chef's signs of life (0.1.44): one new table, no migration
+
+`chefPolls` holds what a chef's loop writes while it waits (`polledAt`, `looksAt`, `wokeAt`, `wokeFor`,
+`failingSince`), which used to be on its `apiTokens` row. Nothing moves the old values: `lastPoll`
+(`convex/lib/chefs.ts`) reads them from the token until the loop asks again, within 10 minutes, and that writes the
+new row. Existing rows fit the new schema as they are, so `convex deploy` succeeds on any instance and
+`migrations:run` has nothing to do. The five fields on `apiTokens` stay optional; dropping them later needs a step that
+clears them first.
+
+`inbox.list` stays as `inbox.waiting` and `inbox.chefs` in one, so a tab from 0.1.43 keeps working against a newer
+backend.
+
 ## Workspace icon (0.1.42): additive only, no migration
 
 One optional field, `workspaces.iconUrl`. Existing rows fit the new schema as they are, so `convex deploy` succeeds on

@@ -4,7 +4,14 @@ import { mutation, query, type QueryCtx } from "./_generated/server";
 import type { Actor } from "./lib/activity";
 import { findToken, requireChef, requireChefToken, requireToken } from "./lib/auth";
 import { chefRules } from "./lib/chefRules";
-import { checkOwnLabels, peopleOnly, requireOwnSpace } from "./lib/chefs";
+import {
+  checkOwnLabels,
+  lastPoll,
+  markAgentRuns,
+  peopleOnly,
+  requireOwnSpace,
+  savePoll,
+} from "./lib/chefs";
 import { addComment as insertComment } from "./lib/comments";
 import { DEFAULT_STATUSES } from "./lib/defaults";
 import {
@@ -1075,13 +1082,7 @@ export const markCheckIn = mutation({
   args: { token: v.string() },
   handler: async (ctx, { token }) => {
     const { apiToken } = await requireChefToken(ctx, token);
-    const now = Date.now();
-    await ctx.db.patch("apiTokens", apiToken._id, {
-      checkedInAt: now,
-      lastUsedAt: now,
-      looksAt: undefined,
-      failingSince: undefined,
-    });
+    await markAgentRuns(ctx, apiToken, Date.now());
   },
 });
 
@@ -1096,7 +1097,8 @@ export const chefWork = query({
   handler: async (ctx, { token }) => {
     const { chef, apiToken } = await requireChefToken(ctx, token);
     const desk = await chefDesk(ctx, chef);
-    const [queue, ...latest] = await Promise.all([
+    const [poll, queue, ...latest] = await Promise.all([
+      lastPoll(ctx, apiToken),
       chefQueue(ctx, desk),
       ...desk.stations.map((station) =>
         ctx.db
@@ -1107,8 +1109,8 @@ export const chefWork = query({
       ),
     ]);
     const asked = {
-      polledAt: apiToken.polledAt ?? null,
-      looksAt: apiToken.looksAt ?? null,
+      polledAt: poll.polledAt ?? null,
+      looksAt: poll.looksAt ?? null,
       // Its own agent counts too: somebody just started it, or is about to look at what it did.
       activeAt: Math.max(
         apiToken.checkedInAt ?? apiToken._creationTime,
@@ -1119,7 +1121,7 @@ export const chefWork = query({
     if (steps.length === 0) return { from: null, reason: null, ...asked };
     const first = steps.reduce((best, step) => (step.from < best.from ? step : best));
     const reason = `${first.why}:${first.id}`;
-    const { wokeAt, wokeFor } = apiToken;
+    const { wokeAt, wokeFor } = poll;
     // Woken for this before and nothing came of it: something is wrong with the agent, so not every minute.
     const inVain =
       wokeAt !== undefined && wokeFor === reason && !(await movedSince(ctx, desk, wokeAt));
@@ -1140,12 +1142,11 @@ export const markPoll = mutation({
   handler: async (ctx, { token, reason, looksAt }) => {
     const { apiToken } = await requireChefToken(ctx, token);
     const now = Date.now();
-    await ctx.db.patch("apiTokens", apiToken._id, {
+    const failingSince = (await lastPoll(ctx, apiToken)).failingSince ?? now;
+    await savePoll(ctx, apiToken, {
       polledAt: now,
       looksAt,
-      ...(reason !== undefined
-        ? { wokeAt: now, wokeFor: reason, failingSince: apiToken.failingSince ?? now }
-        : {}),
+      ...(reason !== undefined ? { wokeAt: now, wokeFor: reason, failingSince } : {}),
     });
   },
 });

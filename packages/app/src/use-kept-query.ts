@@ -13,7 +13,8 @@ import { useLastVisit } from "./providers";
 const KEPT = {
   workspace: api.workspace.current,
   mine: api.issues.listMine,
-  inbox: api.inbox.list,
+  waiting: api.inbox.count,
+  myChefs: api.inbox.chefs,
   chefs: api.chefs.list,
 };
 
@@ -50,7 +51,7 @@ export function useKeptQuery<Name extends keyof Kept>(
  * subscribed after signing out.)
  */
 export function prewarmShell(convex: ConvexReactClient): () => void {
-  const stops = [KEPT.workspace, KEPT.mine, KEPT.inbox].map((query) =>
+  const stops = [KEPT.workspace, KEPT.mine, KEPT.waiting, KEPT.myChefs].map((query) =>
     convex.watchQuery(query, {}).onUpdate(() => {}),
   );
   return () => stops.forEach((stop) => stop());

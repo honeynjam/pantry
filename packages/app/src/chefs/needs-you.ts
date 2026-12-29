@@ -1,32 +1,57 @@
 "use client";
 
-import type { api } from "@pantry/backend/api";
+import { api } from "@pantry/backend/api";
 import { chefHealth, isStaleRun } from "@pantry/backend/rules";
+import { useConvex, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
+import { useStable } from "../lib/stable";
 import { useKeptQuery } from "../use-kept-query";
 import { useNow } from "./use-now";
 
-export type Inbox = FunctionReturnType<typeof api.inbox.list>;
+export type Waiting = FunctionReturnType<typeof api.inbox.waiting>;
+export type MyChefs = FunctionReturnType<typeof api.inbox.chefs>;
 
-/** The parts of the inbox that need me now: a live run and a chef count only once they have gone quiet. */
-export function needsYou(inbox: Inbox, now: number) {
-  const stuck = inbox.runs.filter((run) => run.state === "givenBack" || isStaleRun(run, now));
-  const stopped = inbox.chefs.flatMap((chef) => {
-    const health = chefHealth(chef, now);
-    return health === "stopped" || health === "failing" ? [{ ...chef, health }] : [];
-  });
+/** The parts of my chefs that need me now: a live run and a chef count only once they have gone quiet. */
+export function inTrouble({ runs, chefs }: MyChefs, now: number) {
   return {
-    decisions: inbox.decisions,
-    reviews: inbox.reviews,
-    stuck,
-    stopped,
-    count: inbox.decisions.length + inbox.reviews.length + stuck.length + stopped.length,
+    stuck: runs.filter((run) => run.state === "givenBack" || isStaleRun(run, now)),
+    stopped: chefs.flatMap((chef) => {
+      const health = chefHealth(chef, now);
+      return health === "stopped" || health === "failing" ? [{ ...chef, health }] : [];
+    }),
   };
 }
 
-/** One subscription, shared by the sidebar's count and the page. */
-export function useNeedsYou() {
-  const inbox = useKeptQuery("inbox");
+/** The number in the sidebar. What it counts is only loaded by the page (`useNeedsYou`). */
+export function useNeedsYouCount(): number | undefined {
+  const waiting = useKeptQuery("waiting");
+  const chefs = useKeptQuery("myChefs");
   const now = useNow();
-  return inbox === undefined ? undefined : needsYou(inbox, now);
+  if (waiting === undefined || chefs === undefined) return undefined;
+  const { stuck, stopped } = inTrouble(chefs, now);
+  return waiting + stuck.length + stopped.length;
+}
+
+/** Everything on the Needs you page. */
+export function useNeedsYou() {
+  const waiting = useStable(useQuery(api.inbox.waiting));
+  const chefs = useStable(useKeptQuery("myChefs"));
+  const now = useNow();
+  if (waiting === undefined || chefs === undefined) return undefined;
+  const trouble = inTrouble(chefs, now);
+  return {
+    ...waiting,
+    ...trouble,
+    count:
+      waiting.decisions.length +
+      waiting.reviews.length +
+      trouble.stuck.length +
+      trouble.stopped.length,
+  };
+}
+
+/** Asks for the page's data once its link is pointed at, so it's there by the time the page opens. */
+export function usePrewarmNeedsYou(): () => void {
+  const convex = useConvex();
+  return () => convex.prewarmQuery({ query: api.inbox.waiting, args: {} });
 }

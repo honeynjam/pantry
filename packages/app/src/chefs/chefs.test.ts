@@ -10,7 +10,7 @@ import {
 import { describe, expect, it } from "vitest";
 import { assignees, personOf } from "../lib/people";
 import { issueFlag } from "./issue-flags";
-import { needsYou, type Inbox } from "./needs-you";
+import { inTrouble, type MyChefs } from "./needs-you";
 import {
   chefCommands,
   chefPrompt,
@@ -174,11 +174,9 @@ describe("on lists", () => {
   });
 });
 
-describe("needsYou", () => {
+describe("inTrouble", () => {
   it("counts a live run only once it has gone quiet", () => {
-    const inbox = {
-      decisions: [],
-      reviews: [],
+    const mine = {
       runs: [
         run("running"),
         run("running", "WEB-2", NOW - STALE_RUN_MS - 1),
@@ -201,15 +199,13 @@ describe("needsYou", () => {
           failingSince: NOW - FAILING_MS - 1,
         },
       ],
-    } as unknown as Inbox;
-    expect(needsYou(inbox, NOW)).toMatchObject({
-      count: 4,
-      stopped: [
-        { chefId: "Jam", health: "stopped" },
-        { chefId: "Egg", health: "failing" },
-      ],
-    });
-    expect(needsYou(inbox, NOW).stuck.map((row) => row.issue.key)).toEqual(["WEB-2", "WEB-3"]);
+    } as unknown as MyChefs;
+    const { stuck, stopped } = inTrouble(mine, NOW);
+    expect(stopped).toMatchObject([
+      { chefId: "Jam", health: "stopped" },
+      { chefId: "Egg", health: "failing" },
+    ]);
+    expect(stuck.map((row) => row.issue.key)).toEqual(["WEB-2", "WEB-3"]);
   });
 });
 

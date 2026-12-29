@@ -46,7 +46,7 @@ import {
 import type { Doc } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { useEffect, useState, type ReactNode } from "react";
-import { useNeedsYou } from "../chefs/needs-you";
+import { useNeedsYouCount, usePrewarmNeedsYou } from "../chefs/needs-you";
 import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
 import { preloadMarkdownEditor } from "../components/markdown-editor";
@@ -259,7 +259,8 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
   const { openPalette, newSpace } = useAppCommands();
   const { setSheetOpen } = useSidebar();
   const mine = useKeptQuery("mine");
-  const needsYou = useNeedsYou();
+  const needsYou = useNeedsYouCount();
+  const prewarmNeedsYou = usePrewarmNeedsYou();
   // On a phone the sidebar is a sheet: going somewhere closes it.
   useEffect(() => setSheetOpen(false), [pathname, search, setSheetOpen]);
   return (
@@ -292,7 +293,9 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             render={<Link href={routes.needsYou} />}
             icon={<InboxIcon />}
             label="Needs you"
-            meta={needsYou?.count ? <RollingNumber value={needsYou.count} /> : undefined}
+            meta={needsYou ? <RollingNumber value={needsYou} /> : undefined}
+            onPointerEnter={prewarmNeedsYou}
+            onFocus={prewarmNeedsYou}
             active={pathname === routes.needsYou}
           />
         </SidebarNav>

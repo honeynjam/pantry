@@ -394,14 +394,11 @@ export default defineSchema({
     // A chef's token: when its agent last called check_in. `lastUsedAt` also moves when an agent only connects,
     // so this is the one that says the chef really runs. A new token starts without it.
     checkedInAt: v.optional(v.number()),
-    // A chef's token, from the loop that starts its agent (POST /api/chef/work): when it last asked whether
-    // there's work (written at most every 10 minutes), and when and for what it was last told to start the agent.
+    // Until 0.1.43 the signs of life of a chef's loop. Now in `chefPolls`; read only through `lastPoll`.
     polledAt: v.optional(v.number()),
     wokeAt: v.optional(v.number()),
     wokeFor: v.optional(v.string()),
-    // Told there's nothing: when it asks again. Missing while the agent is at work.
     looksAt: v.optional(v.number()),
-    // The first time it was told so without the agent checking in since: it starts, but can't work.
     failingSince: v.optional(v.number()),
     revokedAt: v.optional(v.number()),
     // Set on the access token of an OAuth connection (Claude, ChatGPT…): which connection it belongs
@@ -412,6 +409,22 @@ export default defineSchema({
     .index("by_token_hash", ["tokenHash"])
     .index("by_user", ["userId"])
     .index("by_member", ["memberId"]),
+
+  /**
+   * What the loop that starts a chef's agent says (POST /api/chef/work), one row per token. Not on the token:
+   * it's written up to 20 times an hour while the chef waits, and everything that reads the token would run again.
+   */
+  chefPolls: defineTable({
+    tokenId: v.id("apiTokens"),
+    polledAt: v.number(), // when it last asked whether there's work
+    // When, and for what, it was last told to start the agent.
+    wokeAt: v.optional(v.number()),
+    wokeFor: v.optional(v.string()),
+    // Told there's nothing: when it asks again. Missing while the agent is at work.
+    looksAt: v.optional(v.number()),
+    // The first time it was told so without the agent checking in since: it starts, but can't work.
+    failingSince: v.optional(v.number()),
+  }).index("by_token", ["tokenId"]),
 
   // MCP authorization (OAuth 2.1), convex/oauth.ts. No plain secrets: codes and tokens are SHA-256.
 

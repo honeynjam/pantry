@@ -73,7 +73,9 @@ call("issues.listBySpace PAN includeDone", "issues:listBySpace", {
 call("issues.listBySpace WEB", "issues:listBySpace", { spaceId: spaces.WEB._id });
 call("issues.listMine", "issues:listMine");
 call("issues.get PAN-1200", "issues:get", { key: "PAN-1200" });
-call("inbox.list", "inbox:list");
+call("inbox.count", "inbox:count");
+call("inbox.waiting", "inbox:waiting");
+call("inbox.chefs", "inbox:chefs");
 call("chefs.list", "chefs:list");
 const chef = data("members").find((member) => member.chef);
 if (chef) call(`chefs.get ${chef.displayName}`, "chefs:get", { chefId: chef._id });

@@ -7,7 +7,7 @@ import { Button } from "@pantry/ui/components/button";
 import { IssueKey } from "@pantry/ui/components/issue-key";
 import { PantryAvatar } from "@pantry/ui/components/pantry-avatar";
 import { useMutation } from "convex/react";
-import type { ReactNode } from "react";
+import { memo, type ReactNode } from "react";
 import { toast } from "sonner";
 import { DecisionCard } from "../chefs/decision-card";
 import { RunActions, RunLinks } from "../chefs/issue-status";
@@ -177,7 +177,7 @@ const plain = (markdown: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-function ReviewRow({
+const ReviewRow = memo(function ReviewRow({
   item,
   data,
   lookups,
@@ -236,7 +236,7 @@ function ReviewRow({
       </div>
     </li>
   );
-}
+});
 
 function StuckRow({
   run,
