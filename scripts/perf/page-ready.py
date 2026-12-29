@@ -1,4 +1,4 @@
-"""Time to content on a fresh page load, per screen (docs/IMPROVEMENTS.md).
+"""Time to content on a fresh page load, per screen (docs/internal/IMPROVEMENTS.md).
 
 Each sample is a full navigation from about:blank (JS from the browser cache, a new Convex socket and
 session), timed until the screen's content is on screen. Median of N per screen, at the given CPU
@@ -27,6 +27,7 @@ SCREENS = [
     ("board /spaces/PAN/board", "/spaces/PAN/board", "[data-issue-id]", True),
     ("issue /issues/PAN-1200", "/issues/PAN-1200", "[data-slot=markdown-editor] .ProseMirror", True),
     ("my issues /my-issues", "/my-issues", "[data-issue-id]", True),
+    ("needs you /needs-you", "/needs-you", "main a[href^='/issues/']", True),
     ("sign-in /sign-in (signed out)", "/sign-in", "#sign-in-email", False),
 ]
 

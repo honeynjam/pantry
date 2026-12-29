@@ -1,4 +1,5 @@
-"""Browser perf run for Pantry (docs/IMPROVEMENTS.md): load, J/K, palette, live updates, board, issue page.
+"""Browser perf run for Pantry (docs/internal/IMPROVEMENTS.md): load, J/K, palette, live updates, board, issue page,
+Needs you, a chef's page.
 
 Run it against a `next build --profile --no-mangling` build (React's profiling build with readable
 component names) served by `next start`, on a local backend seeded with scripts/perf/devSeed.ts.
@@ -55,6 +56,18 @@ HOOK = """
 })();
 """
 
+# The first frame with a page's content, timed inside the page: see page-ready.py. One per page, so it checks the path.
+WATCH = """
+(() => {
+  if (location.pathname !== %s) return;
+  const look = () => {
+    if (document.querySelector(%s)?.getClientRects().length) window.__ready = Math.round(performance.now());
+    else requestAnimationFrame(look);
+  };
+  requestAnimationFrame(look);
+})();
+"""
+
 ROW_COMPONENTS = ("IssueRow", "IssueCard", "BoardCard", "Card")
 
 
@@ -103,9 +116,9 @@ def main():
         def load(path, ready_selector, label):
             throttle(CPU)
             ws["bytes"] = 0
-            start = time.time()
+            page.add_init_script(WATCH % (json.dumps(path), json.dumps(ready_selector)))
             page.goto(BASE + path)
-            page.wait_for_selector(ready_selector, timeout=60000)
+            ready_ms = page.wait_for_function("window.__ready", timeout=60000).json_value()
             page.wait_for_timeout(1500)  # let the subscriptions settle
             timing = page.evaluate(
                 """(sel) => {
@@ -121,7 +134,7 @@ def main():
             renders = page.evaluate("window.__renders.take()")
             results[label] = {
                 **timing,
-                "readyMs": round((time.time() - start) * 1000) - 1500,
+                "readyMs": ready_ms,
                 "wsKB": round(ws["bytes"] / 1024),
                 "renders": summary(renders),
             }
@@ -202,6 +215,15 @@ def main():
         convex("run", "--identity", identity, "issues:remove", json.dumps({"issueId": created["issueId"]}))
         page.wait_for_timeout(1500)
 
+        # A chef with nothing to do says when it looks next (POST /api/chef/work): 6 to 20 times an hour for each chef.
+        page.evaluate("window.__renders.take()")
+        ws["bytes"] = 0
+        ws["frames"] = 0
+        convex("run", "mcp:markPoll", json.dumps({"token": "pan_perf-chef-miso", "looksAt": round(time.time() * 1000) + 300000}))
+        page.wait_for_timeout(2500)
+        renders = page.evaluate("window.__renders.take()")
+        results["list.chefPoll"] = {"wsKB": round(ws["bytes"] / 1024, 1), "wsFrames": ws["frames"], "renders": summary(renders)}
+
         # An optimistic local change: priority via the row's picker is a mouse flow; use the P quick edit.
         page.keyboard.press("j")
         page.wait_for_timeout(200)
@@ -232,6 +254,12 @@ def main():
 
         # ---- My issues ----
         load("/my-issues", "[data-issue-id]", "mine.load")
+        page.mouse.move(5, 5)
+        presses("j", 10, "mine.j")
+
+        # ---- Chefs ----
+        load("/needs-you", "main a[href^='/issues/']", "needsYou.load")
+        load(f"/chefs/{reviewer()}", "main a[href^='/issues/']", "chef.load")
 
         # ---- Sign-in (signed out context: first-load JS of an auth page) ----
         anon = browser.new_context()
@@ -250,6 +278,12 @@ def main():
     print(json.dumps(results, indent=2))
     if OUT:
         Path(OUT).write_text(json.dumps(results, indent=2))
+
+
+def reviewer():
+    """The seeded chef with the longest history."""
+    rows = [json.loads(line) for line in convex("data", "members", "--format", "jsonl").splitlines() if line.startswith("{")]
+    return next(row["_id"] for row in rows if row["displayName"] == "Sage")
 
 
 _spaces = None

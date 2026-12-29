@@ -333,11 +333,84 @@ to content above were taken the old way, so don't compare new ones with them.
 Not done: asking for the token early on a device with no session yet. It would save a round trip once per device,
 and cost every signed-out visitor a failed request.
 
+## Where it stands two months later (29 Dec 2026, PAN-26)
+
+The same tools and the same 2,600 issues as in October, plus what has been added since: four chefs, 243 runs, 9 open
+questions and 60 issues waiting for my review. "October" is the result column of the tables above, "now" is 0.1.43
+with PAN-53.
+
+### Backend: as in October, except the new Needs you
+
+| Call | October: docs / kB read / kB out | Now |
+|---|---|---|
+| `issues.listBySpace` PAN | 609 / 796 / 342 | 629 / 811 / 354 |
+| `issues.listMine` | 470 / 608 / 272 | 429 / 557 / 248 |
+| `issues.move` → Done | 7 / 6.7 / – | 7 / 6.8 / – |
+| `issues.create` | 11 / 4.1 / – | 11 / 4.9 / – |
+| `mcp.listIssues` space=OPS status="In Review" | 347 / 390 / 10.5 | 348 / 409 / 10.2 |
+| **`inbox.list`** (new, open on every page for the sidebar's count) | – | **361 / 418 / 121** |
+| `chefs.list` (new, open on every page) | – | 16 / 10.7 / 1.4 |
+| `chefs.get` (new, a chef's page) | – | 176 / 218 / 22 |
+
+A chef that waits for work writes down when it looks next 6 to 12 times an hour. Each time, every open tab gets all of
+`inbox.list` again: **123 kB sent and 418 kB read to say that a chef is still there**. With two chefs that's 1.5 to
+3 MB an hour for each open tab.
+
+### Interactions: a third to two thirds slower, with the same number of rows drawn
+
+Keydown → next paint, median:
+
+| | October 4× | Now 4× | October 1× | Now 1× |
+|---|---|---|---|---|
+| J on the list | 128 ms (2 rows) | 184 ms (2 rows) | 28 ms | 48 ms |
+| K on the list | 112 ms | 160 ms | 24 ms | 48 ms |
+| X on the list | 176 ms (1 row) | 304 ms (1 row) | 40 ms | 72 ms |
+| J on My issues | – | 172 ms (2 rows) | – | 40 ms |
+| J on the board | 32 ms | 44 ms (2 cards) | 16 ms | 24 ms |
+| P quick edit | 152 ms | 272 ms | 32 ms | 64 ms |
+| ⌘K palette open | 144 ms | 264 ms | 48 ms | 80 ms |
+
+React does no more than before, so what grew is the browser's part: style, layout and paint of 600 rows. The board
+keeps cards that are off screen out of that (`content-visibility`) and stays fast.
+
+One issue changing still redraws one row and sends the whole list (606 kB). Needs you renders **32,196 components**
+for 60 reviews: every row mounts its own "Send back" dialog and status menu.
+
+### First-load JS (gzip)
+
+| Route | October | Now |
+|---|---|---|
+| `/sign-in` | 239 kB | 240 kB |
+| `/spaces/[key]`, `/my-issues` | 366–379 kB | 425 kB |
+| `/issues/[key]` | 366–379 kB | 413 kB |
+| `/` | 366–379 kB | 393 kB |
+| `/spaces/[key]/board` | 396 kB | 431 kB |
+| `/settings/[section]` | 366–379 kB | **441 kB** |
+| `/needs-you`, `/chefs/[id]` | – | 400 kB, 409 kB |
+
+What's in the list page (1,336 kB raw): Next and React 441, Base UI 179, Motion 140, Convex 84, dnd-kit 38 (only on
+the board in October), Sonner 34, tailwind-merge 27, cmdk with its Radix dialog 46, and 200 of Pantry's own. The
+settings page has the importer on top: 80 kB raw with the CSV parser, on every settings page.
+
+### Targets
+
+| Target | Now | Issue |
+|---|---|---|
+| J, K and X on 600 rows: under 50 ms at 1× | 48, 48, 72 ms | PAN-33 |
+| One issue changing draws only its own row or card | met | – |
+| A chef that waits sends an open tab under 5 kB each time | 123 kB | PAN-31 |
+| An ordinary page doesn't load what only Needs you shows | 121 kB of it | PAN-31 |
+| Settings pages load no importer | 80 kB raw | PAN-32 |
+| No page grows without somebody deciding it | nothing checks it | PAN-35 |
+
+"No page above October" isn't one of them: part of the growth is features people use on the first screen (dragging in
+the list, chefs in the sidebar). PAN-35 holds the sizes where they are after PAN-32 instead.
+
 ## How to re-measure
 
 ```bash
 # local backend on 3370/3371, owner set up in the browser at http://localhost:3340, then:
-bash scripts/perf/seed.sh                         # 2,600 issues over 3 spaces (copied in, run, removed)
+bash scripts/perf/seed.sh                         # 2,600 issues over 3 spaces, four chefs (copied in, run, removed)
 node scripts/perf/measure-backend.mjs             # docs / bytes per call (restart convex dev first: cold cache)
 NEXT_DIST_DIR=.next-size npx next build           # in apps/web, then:
 node scripts/perf/bundle-report.mjs apps/web/.next-size

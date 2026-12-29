@@ -240,6 +240,152 @@ export const batch = internalMutation({
   },
 });
 
+const CHEFS = [
+  { name: "Nori", does: "work", space: 0, shape: "toast", color: "blue" },
+  { name: "Basil", does: "work", space: 1, shape: "jam", color: "green" },
+  { name: "Miso", does: "work", space: 2, shape: "egg", color: "orange" },
+  { name: "Sage", does: "review", space: 0, shape: "honey", color: "teal" },
+] as const;
+
+/**
+ * Chefs as they are after some weeks of use: four of them, Nori and Basil on an issue, the other two waiting
+ * for work, 60 finished handovers on issues in review, 40 older runs each, one issue given back, and nine open
+ * questions. Their tokens are `pan_perf-chef-<name>` (local only), so a waiting chef can be played with curl.
+ */
+export const chefs = internalMutation({
+  args: { tokenHashes: v.array(v.string()) },
+  handler: async (ctx, { tokenHashes }) => {
+    const rand = rng(99);
+    const workspace = (await ctx.db.query("workspaces").first())!;
+    const workspaceId = workspace._id;
+    const members = await ctx.db
+      .query("members")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    if (members.some((member) => member.chef)) return;
+    const owner = members.find((member) => member.role === "owner")!;
+    await ctx.db.patch("workspaces", workspaceId, { chefs: true });
+    const spaces = await ctx.db
+      .query("spaces")
+      .withIndex("by_workspace", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    const statuses = await ctx.db
+      .query("statuses")
+      .withIndex("by_workspace_and_order", (q) => q.eq("workspaceId", workspaceId))
+      .collect();
+    const statusOf = (category: string) => statuses.find((s) => s.category === category)!;
+    const now = Date.now();
+    const summary = () =>
+      `## What changed\n\n${sentence(rand, 30)}.\n\n- ${sentence(rand, 12)}\n- ${sentence(rand, 14)}\n\n## Checked\n\n${sentence(rand, 35)}.`;
+
+    for (const [index, chef] of CHEFS.entries()) {
+      const space = spaces.find((row) => row.key === ["PAN", "WEB", "OPS"][chef.space])!;
+      const chefId = await ctx.db.insert("members", {
+        workspaceId,
+        displayName: chef.name,
+        role: "member",
+        chef: {
+          job: chef.does === "work" ? "Dev chef" : "Reviewer",
+          does: chef.does,
+          avatar: { shape: chef.shape, color: chef.color, expression: "dots" },
+          ownerId: owner._id,
+          limit: 1,
+        },
+      });
+      await ctx.db.insert("chefStations", {
+        workspaceId,
+        chefId,
+        spaceId: space._id,
+        statusId: statusOf("unstarted")._id,
+        allLabelIds: [],
+        anyLabelIds: [],
+        brief: `${sentence(rand, 60)}.`,
+        alwaysAsk: "pricing, copy",
+      });
+      await ctx.db.insert("apiTokens", {
+        userId: owner.userId!,
+        workspaceId,
+        memberId: chefId,
+        name: chef.name,
+        tokenPrefix: "pan_perf",
+        tokenHash: tokenHashes[index]!,
+        lastUsedAt: now,
+        checkedInAt: now,
+        polledAt: now,
+      });
+      const issuesIn = (category: string, count: number) =>
+        ctx.db
+          .query("issues")
+          .withIndex("by_space_and_status", (q) =>
+            q.eq("spaceId", space._id).eq("statusId", statusOf(category)._id),
+          )
+          .take(count);
+      const run = (issueId: Id<"issues">, at: number, extra: Partial<Doc<"runs">>) =>
+        ctx.db.insert("runs", {
+          workspaceId,
+          issueId,
+          chefId,
+          kind: chef.does,
+          state: "finished",
+          updatedAt: at,
+          endedAt: at,
+          branch: `chef/${space.key.toLowerCase()}-${Math.floor(rand() * 900)}`,
+          previewUrl: "https://preview.example.test",
+          links: [{ label: "Pull request", url: "https://example.test/pr" }],
+          summary: summary(),
+          ...extra,
+        });
+      for (const issue of await issuesIn("done", 40)) await run(issue._id, now - 30 * DAY, {});
+      if (chef.does === "review") {
+        for (const issue of (await issuesIn("review", 60)).slice(0, 20)) {
+          await run(issue._id, now - DAY, { verdict: "approved", round: 1 });
+          await ctx.db.patch("issues", issue._id, {
+            review: { state: "approved", round: 1, byId: chefId },
+          });
+        }
+        continue;
+      }
+      for (const issue of await issuesIn("review", 20)) {
+        await run(issue._id, now - 2 * DAY, {});
+        await ctx.db.patch("issues", issue._id, { assigneeId: chefId });
+      }
+      const [busy, back] = await issuesIn("started", 2);
+      if (index < 2) {
+        const id = await run(busy!._id, now, { state: "running", endedAt: undefined });
+        await ctx.db.patch("issues", busy!._id, {
+          assigneeId: chefId,
+          run: { id, chefId, kind: "work", state: "running" },
+        });
+      } else {
+        const id = await run(back!._id, now - DAY, { state: "givenBack" });
+        await ctx.db.patch("issues", back!._id, {
+          assigneeId: chefId,
+          run: { id, chefId, kind: "work", state: "givenBack" },
+        });
+      }
+      for (const issue of (await issuesIn("unstarted", 4)).slice(1)) {
+        await ctx.db.insert("decisions", {
+          workspaceId,
+          issueId: issue._id,
+          askedById: chefId,
+          via: "mcp",
+          forId: owner._id,
+          question: `${sentence(rand, 25)}?`,
+          options: [{ label: sentence(rand, 3), detail: sentence(rand, 12) }, { label: "Neither" }],
+          recommended: 0,
+          state: "open",
+        });
+        await ctx.db.patch("issues", issue._id, { openDecisions: 1 });
+      }
+    }
+  },
+});
+
+async function sha256(text: string) {
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
+}
+
 /** `npx convex run devSeed:run '{"scale":1}'`: PAN 1,500, WEB 800, OPS 300 issues at scale 1. */
 export const run = internalAction({
   args: { scale: v.optional(v.number()) },
@@ -283,6 +429,11 @@ export const run = internalAction({
         left -= count;
       }
     }
+    await ctx.runMutation(internal.devSeed.chefs, {
+      tokenHashes: await Promise.all(
+        CHEFS.map((chef) => sha256(`pan_perf-chef-${chef.name.toLowerCase()}`)),
+      ),
+    });
     return { spaces: spaces.length };
   },
 });
@@ -302,7 +453,16 @@ export const counts = internalQuery({
   args: {},
   handler: async (ctx) => {
     const out: Record<string, number> = {};
-    for (const table of ["issues", "comments", "activity", "projects", "labels"] as const) {
+    for (const table of [
+      "issues",
+      "comments",
+      "activity",
+      "projects",
+      "labels",
+      "runs",
+      "decisions",
+      "chefStations",
+    ] as const) {
       out[table] = (await ctx.db.query(table).take(20000)).length;
     }
     return out;

@@ -73,6 +73,10 @@ call("issues.listBySpace PAN includeDone", "issues:listBySpace", {
 call("issues.listBySpace WEB", "issues:listBySpace", { spaceId: spaces.WEB._id });
 call("issues.listMine", "issues:listMine");
 call("issues.get PAN-1200", "issues:get", { key: "PAN-1200" });
+call("inbox.list", "inbox:list");
+call("chefs.list", "chefs:list");
+const chef = data("members").find((member) => member.chef);
+if (chef) call(`chefs.get ${chef.displayName}`, "chefs:get", { chefId: chef._id });
 call("issues.search 'board'", "issues:search", { text: "board" });
 call("issues.search '42'", "issues:search", { text: "42" });
 call("mcp.listIssues (no filter)", "mcp:listIssues", { token, limit: 50 }, { as: null });
