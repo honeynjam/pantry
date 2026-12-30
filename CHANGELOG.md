@@ -8,6 +8,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+## [0.1.50] - 2026-12-30
+
 ### Changed
 
 - **Pantry opens straight to your work.** When you come back, Home, My issues, Needs you, the last five spaces and the
@@ -386,7 +388,8 @@ work on its issues over MCP. The Mac app is not in this release yet.
 - **`GET /api/instance`**, a quick health check: your instance's name, Convex URLs, server version, the oldest Mac
   app it supports, and whether the auth secret is still missing.
 
-[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.43...HEAD
+[Unreleased]: https://github.com/honeynjam/pantry/compare/v0.1.50...HEAD
+[0.1.50]: https://github.com/honeynjam/pantry/compare/v0.1.43...v0.1.50
 [0.1.43]: https://github.com/honeynjam/pantry/compare/v0.1.42...v0.1.43
 [0.1.42]: https://github.com/honeynjam/pantry/compare/v0.1.41...v0.1.42
 [0.1.41]: https://github.com/honeynjam/pantry/compare/v0.1.40...v0.1.41

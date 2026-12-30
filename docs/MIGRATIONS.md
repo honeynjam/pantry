@@ -10,7 +10,7 @@ the new schema when functions are pushed, and refuses the push if any row doesn'
 3. **Narrow** (release N+1 or later): the schema accepts only the new shape. Shipped only when every
    instance has run step 2, and guarded so it can't be deployed onto unmigrated data.
 
-## A chef's signs of life (0.1.44): one new table, no migration
+## A chef's signs of life (0.1.50): one new table, no migration
 
 `chefPolls` holds what a chef's loop writes while it waits (`polledAt`, `looksAt`, `wokeAt`, `wokeFor`,
 `failingSince`), which used to be on its `apiTokens` row. Nothing moves the old values: `lastPoll`
