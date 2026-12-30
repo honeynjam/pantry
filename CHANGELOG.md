@@ -26,6 +26,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Moving around is much quicker.** Opening an issue, going back, and switching between list, board, spaces and
   settings no longer wait for the web server, and the sidebar isn't loaded again each time. How much you notice depends
   on how far away your server is.
+- **You keep your place in a list.** Going back from an issue puts the list, board or My issues where you left it, with
+  the issue marked, so J goes on to the next one. Opened from the sidebar it starts at the top.
 - **The list you came from is still there.** Going back to a list or space you had open in the last five minutes is
   instant, and it's up to date. An issue starts loading when you rest on its row or press it, and opens with its title
   and properties at once: the description and comments follow when the connection is slow.
@@ -51,6 +53,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Moving up with K no longer hides the marked issue under a group's header, and moving down with issues selected no
+  longer hides it under the bar at the bottom.
 - Signing out counts at once in every open tab, also when your server can't be reached.
 - An issue's title gets the right height again when you turn your phone or resize the window.
 - A second filter ticked right after the first could undo it.

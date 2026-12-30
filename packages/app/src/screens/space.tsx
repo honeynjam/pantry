@@ -9,9 +9,10 @@ import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { HistoryIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { useIssueActions } from "../issues/actions";
 import { EditControls, Editing } from "../issues/editing";
+import { useOlderDone } from "../issues/list-place";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import {
   applyFilters,
@@ -71,7 +72,7 @@ export function SpaceIssues({
   view: SpaceIssuesView;
   renderBoard?: (props: BoardProps) => React.ReactNode;
 }) {
-  const [includeDone, setIncludeDone] = useState(false);
+  const [includeDone, setIncludeDone] = useOlderDone();
   const { data: result, live } = useKeptList(space._id, includeDone);
   const issues = useStable(result);
   // It stays live for a while after this screen goes: coming back from an issue, or from another space, is instant.
@@ -388,8 +389,9 @@ export function IssueList({
             layoutScroll
             data-any-selected={selected.size > 0 || undefined}
             style={keyWidth}
-            // The rows' own 12px padding puts their content on the page's gutter.
-            className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:pb-20"
+            // The rows' own 12px padding puts their content on the page's gutter. What J and K go to never ends up
+            // under a group's header or the selection bar (scroll-pt, scroll-pb).
+            className="group/list min-h-0 flex-1 scroll-pt-10 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:scroll-pb-20 data-any-selected:pb-20"
           >
             <EditControls>
               {groups.map((group) => (

@@ -26,6 +26,7 @@ import { useShortcut, useShortcutMap, useShortcutScope } from "../use-shortcuts"
 import type { IssueActions } from "./actions";
 import type { Lookups, ListIssue } from "./lookups";
 import { issueDrag } from "./drag-state";
+import { focusTarget, useListPlace, useReturn } from "./list-place";
 import { useQuickEdit, type QuickEditKind } from "./quick-edit";
 import { SelectionBar } from "./selection-bar";
 
@@ -56,12 +57,6 @@ const QUICK_EDITS: {
   { kind: "dueDate", id: "dueDate", label: "Change due date…", icon: <CalendarIcon /> },
 ];
 
-/** The focusable part of an issue's row (its title link) or card. */
-function focusTarget(container: HTMLElement | null, id: Id<"issues">): HTMLElement | null {
-  const element = container?.querySelector<HTMLElement>(`[data-issue-id="${id}"]`);
-  return element ? (element.querySelector<HTMLElement>("[data-issue-focus]") ?? element) : null;
-}
-
 /** Focus the issue's row or card (so screen readers follow) and scroll it into view. */
 function focusIssue(container: HTMLElement | null, id: Id<"issues">) {
   const target = focusTarget(container, id);
@@ -86,7 +81,8 @@ export function useIssueSelection({
   container: RefObject<HTMLElement | null>;
 }) {
   const { navigate } = useStableNavigation();
-  const [cursorState, setCursorState] = useState<Id<"issues"> | null>(null);
+  const back = useReturn(ordered);
+  const [cursorState, setCursorState] = useState<Id<"issues"> | null>(back?.marked ?? null);
   const [selectedState, setSelected] = useState<ReadonlySet<Id<"issues">>>(new Set());
   // After a picker closes, focus returns to the cursor's row even if it moved (status changes do).
   const cursorRef = useRef<Id<"issues"> | null>(null);
@@ -104,6 +100,7 @@ export function useIssueSelection({
   useEffect(() => {
     cursorRef.current = cursor;
   });
+  useListPlace({ back, ordered, cursor, container });
 
   const targets = (): ListIssue[] => {
     if (selected.size > 0) return ordered.filter((issue) => selected.has(issue._id));

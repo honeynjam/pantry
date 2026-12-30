@@ -44,6 +44,9 @@ are on top of it.
   hover: a quick click gets lost.
 - Issue keys can be long (10 letters and any number), so never give one a fixed width. In a list, use
   `<IssueKey column>` and put `keyColumn(keys)` in the list's `style`: the column fits the longest key.
+- A list, My issues and a board open where someone was when they come back to them (src/issues/list-place.ts). Going back
+  is `navigate(address, { back: true })`. A sticky header or bar over the rows needs its height as `scroll-pt`/`scroll-pb`
+  on what scrolls, or J and K hide the marked row under it.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Build screens from packages/ui components and tokens, animate with its motion tokens, and give every animation
   a reduced-motion branch (packages/ui/AGENTS.md).

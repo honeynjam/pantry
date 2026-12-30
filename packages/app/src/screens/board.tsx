@@ -470,7 +470,7 @@ function Board({ issues, all, lookups, space, newIssue, groupBy }: BoardProps) {
           <div
             ref={container}
             data-any-selected={selected.size > 0 || undefined}
-            className="px-page min-h-0 flex-1 overflow-auto overscroll-x-contain pb-6 data-any-selected:pb-20"
+            className="px-page min-h-0 flex-1 scroll-pt-11 overflow-auto overscroll-x-contain pb-6 data-any-selected:scroll-pb-20 data-any-selected:pb-20"
           >
             {/* Status headers once, above every lane. */}
             <div className="bg-page sticky top-0 z-20 flex w-max items-start gap-4 pb-1">
@@ -721,10 +721,13 @@ function Column({
       )}
       <div
         ref={setNodeRef}
+        data-column={header || undefined}
         className={cn(
           "no-scrollbar bg-lane flex flex-1 flex-col gap-2 rounded-[22px] p-2.5 transition-colors duration-(--duration-fast)",
           // Room for the selection bar, so it never covers the last card.
-          header ? "min-h-24 overflow-y-auto [[data-any-selected]_&]:pb-14" : "min-h-14",
+          header
+            ? "min-h-24 overflow-y-auto [[data-any-selected]_&]:scroll-pb-14 [[data-any-selected]_&]:pb-14"
+            : "min-h-14",
           isOver && "bg-[color-mix(in_oklab,var(--accent)_7%,var(--lane))]",
         )}
       >
@@ -883,6 +886,7 @@ const Card = memo(function Card({
       layout={reduceMotion ? false : "position"}
       transition={spring.smooth}
       data-issue-id={issue._id}
+      data-card
       data-cursor={isCursor || undefined}
       data-selected={isSelected || undefined}
       className={cn(

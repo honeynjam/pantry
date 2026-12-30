@@ -160,6 +160,7 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
   useShortcut("escape", "issue", () =>
     navigate(
       backFromIssue(issueKey.split("-")[0]?.toUpperCase() ?? "", lookups.project(issue?.projectId)),
+      { back: true },
     ),
   );
   if (result === null) {
@@ -795,7 +796,7 @@ function IssueMenu({
           try {
             await remove(issue, subIssues);
             toast(`Deleted ${issue.key}`);
-            navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)));
+            navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)), { back: true });
           } catch (err) {
             toast.error(describeError(err, "Couldn't delete the issue."));
           }

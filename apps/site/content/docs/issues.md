@@ -41,6 +41,10 @@ An issue's header shows its space and project: click either one to go there. `Es
 you opened the issue from, with its filters. If you opened it some other way, like a link, `Esc` goes to its project,
 or to its space when it has no project.
 
+Going back, with `Esc` or your browser's back button, puts you where you were in the list, with the issue you opened
+marked, so `J` goes on to the next one. If it moved or is gone, the issue that took its place is marked instead. Opened
+from the sidebar, a list starts at its top.
+
 ### The board
 
 Columns are a quiet header (status, name and count) over the cards; point at a header for **+** (new issue in

@@ -2,13 +2,16 @@
 
 import {
   createContext,
+  useCallback,
   useContext,
+  useEffect,
   useMemo,
   type AnchorHTMLAttributes,
   type ComponentType,
   type MouseEvent,
   type ReactNode,
 } from "react";
+import { arrivedAt, goingTo } from "./came-back";
 
 export type LinkProps = AnchorHTMLAttributes<HTMLAnchorElement> & {
   href: string;
@@ -28,7 +31,8 @@ export type Navigation = {
    * the next one from here, or a second quick click undoes the first.
    */
   currentSearch: () => string;
-  navigate: (to: string, options?: { replace?: boolean }) => void;
+  /** `back`: to where someone came from. A list then opens where they were, and not at its top. */
+  navigate: (to: string, options?: { replace?: boolean; back?: boolean }) => void;
   Link: ComponentType<LinkProps>;
 };
 
@@ -43,11 +47,20 @@ export function NavigationProvider({
   value: Navigation;
   children: ReactNode;
 }) {
-  const { navigate, Link } = value;
+  const { navigate: go, Link, pathname, search } = value;
+  const navigate = useCallback<Navigation["navigate"]>(
+    (to, options) => {
+      goingTo(to, options?.back);
+      go(to, options);
+    },
+    [go],
+  );
+  useEffect(() => arrivedAt(pathname + search), [pathname, search]);
   const stable = useMemo(() => ({ navigate, Link }), [navigate, Link]);
+  const navigation = useMemo(() => ({ ...value, navigate }), [value, navigate]);
   return (
     <StableNavigationContext value={stable}>
-      <NavigationContext value={value}>{children}</NavigationContext>
+      <NavigationContext value={navigation}>{children}</NavigationContext>
     </StableNavigationContext>
   );
 }
