@@ -105,7 +105,7 @@ export function AppCommandsProvider({
   children: ReactNode;
 }) {
   useShortcutListener();
-  const { pathname, search, navigate } = useNavigation();
+  const { pathname, search, currentPathname, currentSearch, navigate } = useNavigation();
   const { toggleSidebar } = useSidebar();
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
@@ -113,16 +113,27 @@ export function AppCommandsProvider({
   const [creatingSpace, setCreatingSpace] = useState<{ kind?: Kind } | null>(null);
   const [creatingChef, setCreatingChef] = useState<{ space?: Doc<"spaces"> } | null>(null);
 
-  // Going somewhere else, also with the browser's back button, closes what was open over the last page.
-  const [openedAt, setOpenedAt] = useState(pathname);
-  if (openedAt !== pathname) {
-    setOpenedAt(pathname);
-    setPaletteOpen(false);
-    setHelpOpen(false);
-    setCreating(null);
-    setCreatingSpace(null);
-    setCreatingChef(null);
+  // Going somewhere else, also with the browser's back button, closes what was open over the last page. The address
+  // changes a moment before the new page is drawn: what someone opens in between is over the new one, and stays.
+  const [page, setPage] = useState(pathname);
+  const [openedOver, setOpenedOver] = useState(pathname);
+  if (page !== pathname) {
+    setPage(pathname);
+    if (openedOver !== pathname) {
+      setPaletteOpen(false);
+      setHelpOpen(false);
+      setCreating(null);
+      setCreatingSpace(null);
+      setCreatingChef(null);
+    }
   }
+  const opens = useCallback(
+    (open: () => void) => {
+      setOpenedOver(currentPathname());
+      open();
+    },
+    [currentPathname],
+  );
 
   const keyOnScreen = spaceKeyFromPath(pathname);
   useEffect(() => rememberSpace(keyOnScreen), [keyOnScreen]);
@@ -141,11 +152,10 @@ export function AppCommandsProvider({
         });
         return;
       }
-      setCreating(
-        request.space ? request : { ...defaultsFor({ pathname, search, data }), ...request },
-      );
+      const from = { pathname: currentPathname(), search: currentSearch(), data };
+      opens(() => setCreating(request.space ? request : { ...defaultsFor(from), ...request }));
     },
-    [currentSpace, data, pathname, search],
+    [currentPathname, currentSearch, currentSpace, data, opens],
   );
 
   const goToSpace = (view: "list" | "board") => {
@@ -157,9 +167,9 @@ export function AppCommandsProvider({
     navigate((view === "list" ? list : board) + carry);
   };
 
-  useShortcut("palette", "global", () => setPaletteOpen(true));
-  useShortcut("search", "global", () => setPaletteOpen(true));
-  useShortcut("help", "global", () => setHelpOpen(true));
+  useShortcut("palette", "global", () => opens(() => setPaletteOpen(true)));
+  useShortcut("search", "global", () => opens(() => setPaletteOpen(true)));
+  useShortcut("help", "global", () => opens(() => setHelpOpen(true)));
   useShortcut("sidebar", "global", () => toggleSidebar());
   useShortcut("newIssue", "global", () => newIssue());
   useShortcut("goMyIssues", "global", () => navigate(routes.myIssues));
@@ -177,15 +187,16 @@ export function AppCommandsProvider({
     () => ({
       data,
       currentSpace,
-      openPalette: () => setPaletteOpen(true),
-      openHelp: () => setHelpOpen(true),
+      openPalette: () => opens(() => setPaletteOpen(true)),
+      openHelp: () => opens(() => setHelpOpen(true)),
       newIssue,
-      newSpace: (kind?: Kind) => void openWhenLoaded(spaceDialog, () => setCreatingSpace({ kind })),
+      newSpace: (kind?: Kind) =>
+        void openWhenLoaded(spaceDialog, () => opens(() => setCreatingSpace({ kind }))),
       newChef: (space?: Doc<"spaces">) =>
-        void openWhenLoaded(chefDialog, () => setCreatingChef({ space })),
+        void openWhenLoaded(chefDialog, () => opens(() => setCreatingChef({ space }))),
       toggleSidebar,
     }),
-    [data, currentSpace, newIssue, toggleSidebar],
+    [data, currentSpace, newIssue, opens, toggleSidebar],
   );
 
   const NewSpaceDialog = spaceDialog.useIfLoaded();

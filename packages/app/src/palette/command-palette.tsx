@@ -40,7 +40,15 @@ import {
   ChefHatIcon,
   InboxIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { activeChefs, personOf, usesChefs } from "../lib/people";
 import { SpaceIcon } from "../components/space-icon";
@@ -84,7 +92,20 @@ export function CommandPalette({
   onOpenChange: (open: boolean) => void;
 }) {
   const [query, setQuery] = useState("");
+  // It starts empty every time. Picking a row, its shortcut and a move to another page close it from outside.
+  const [wasOpen, setWasOpen] = useState(open);
+  if (wasOpen !== open) {
+    setWasOpen(open);
+    setQuery("");
+  }
   const input = useRef<HTMLInputElement>(null);
+  // Base UI focuses it when the dialog opens, but not when it opens again while it's still closing: right after a jump
+  // or Esc, what someone typed went nowhere.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const frame = requestAnimationFrame(() => input.current?.focus());
+    return () => cancelAnimationFrame(frame);
+  }, [open]);
   useShortcutScope("overlay", open);
   useShortcut("palette", "overlay", () => onOpenChange(false), open);
 
@@ -99,7 +120,6 @@ export function CommandPalette({
           setQuery("");
           return;
         }
-        if (!next) setQuery("");
         onOpenChange(next);
       }}
     >

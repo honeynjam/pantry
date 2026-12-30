@@ -385,7 +385,8 @@ const isOnboarded = (data: WorkspaceData) => data.me.onboardedAt !== undefined;
 
 /**
  * After a move the keyboard goes on from the new page, not from the link in the sidebar or from a row that's gone.
- * Focus that's still in the page (the List and Board switch) stays there.
+ * Focus that's still in the page (the List and Board switch) stays there, and so does the cursor in a dialog that was
+ * opened while the page was on its way.
  */
 function useFocusOnMove(id: string): RefObject<HTMLElement | null> {
   const main = useRef<HTMLElement>(null);
@@ -394,7 +395,9 @@ function useFocusOnMove(id: string): RefObject<HTMLElement | null> {
     if (last.current === id) return;
     last.current = id;
     const page = main.current;
-    if (!page || page.contains(document.activeElement)) return;
+    const focused = document.activeElement;
+    if (!page || page.contains(focused)) return;
+    if (focused?.closest("[data-slot=dialog-content][data-open]")) return;
     // Focusable only for now: otherwise a click between two things would focus the whole page.
     page.setAttribute("tabindex", "-1");
     page.focus({ preventScroll: true });

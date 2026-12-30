@@ -22,6 +22,7 @@ function Link({ href, ...props }: LinkProps) {
 }
 
 const currentSearch = () => window.location.search;
+const currentPathname = () => window.location.pathname;
 
 /** Client-only root for the app routes: Convex + Better Auth, and Next.js routing for packages/app. */
 export default function ClientApp({ children }: { children: ReactNode }) {
@@ -34,7 +35,14 @@ export default function ClientApp({ children }: { children: ReactNode }) {
     [router],
   );
   const navigation = useMemo<Navigation>(
-    () => ({ pathname, search: params ? `?${params}` : "", currentSearch, navigate, Link }),
+    () => ({
+      pathname,
+      search: params ? `?${params}` : "",
+      currentSearch,
+      currentPathname,
+      navigate,
+      Link,
+    }),
     [pathname, params, navigate],
   );
   useEffect(() => followVersions(onPartMissing), []);

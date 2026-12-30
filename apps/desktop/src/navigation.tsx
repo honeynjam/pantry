@@ -23,6 +23,7 @@ export function useMemoryNavigation(initial = "/"): Navigation {
         const now = latest.current.split("?")[1];
         return now ? `?${now}` : "";
       },
+      currentPathname: () => latest.current.split("?")[0] || "/",
       navigate: go,
       Link: AppLink,
     };

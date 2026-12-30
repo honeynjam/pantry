@@ -31,6 +31,8 @@ export type Navigation = {
    * the next one from here, or a second quick click undoes the first.
    */
   currentSearch: () => string;
+  /** The path at this moment. After a move it's ahead of `pathname`, which waits for the new page to be drawn. */
+  currentPathname: () => string;
   /** `back`: to where someone came from. A list then opens where they were, and not at its top. */
   navigate: (to: string, options?: { replace?: boolean; back?: boolean }) => void;
   Link: ComponentType<LinkProps>;

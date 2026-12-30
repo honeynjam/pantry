@@ -66,6 +66,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Signing out counts at once in every open tab, also when your server can't be reached.
 - An issue's title gets the right height again when you turn your phone or resize the window.
 - A second filter ticked right after the first could undo it.
+- Opening ⌘K again right after closing it with Esc puts the cursor in the search field again. What you typed went
+  nowhere.
 - With Convex on its own domain, the Vercel build could work out the wrong address for sign-in. It now uses the one
   Convex gives it.
 - A very long comment or link in the Send back dialog no longer pushes its button off the screen.

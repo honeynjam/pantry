@@ -147,6 +147,7 @@ describe("Needs you", () => {
             pathname: "/needs-you",
             search: "",
             currentSearch: () => "",
+            currentPathname: () => "/needs-you",
             navigate: () => {},
             Link: "a" as never,
           },

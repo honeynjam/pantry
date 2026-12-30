@@ -24,6 +24,7 @@ describe("useIssueFilters", () => {
       pathname: "/spaces/PAN",
       search: address,
       currentSearch: () => address,
+      currentPathname: () => "/spaces/PAN",
       navigate: (to) => {
         address = to.replace("/spaces/PAN", "");
       },

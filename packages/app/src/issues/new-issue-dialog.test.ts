@@ -89,6 +89,7 @@ describe("the new-issue dialog", () => {
             pathname: "/",
             search: "",
             currentSearch: () => "",
+            currentPathname: () => "/",
             navigate: () => {},
             Link: () => null,
           },

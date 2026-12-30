@@ -46,6 +46,7 @@ function show(section: "statuses" | "general" | "labels", allowed: boolean) {
     pathname: `/settings/${section}`,
     search: "",
     currentSearch: () => "",
+    currentPathname: () => `/settings/${section}`,
     navigate: () => {},
     Link: () => null,
   };
