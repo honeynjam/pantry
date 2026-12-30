@@ -116,7 +116,7 @@ export const IssueRow = memo(function IssueRow({
         value={issue.priority}
         onChange={(priority) => void actions.update(issue._id, { priority })}
       />
-      <IssueKey value={issue.key} className="w-14 shrink-0" />
+      <IssueKey value={issue.key} column />
       <StatusPicker
         statuses={data.statuses}
         value={issue.statusId}

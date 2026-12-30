@@ -5,6 +5,7 @@ import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { Button } from "@pantry/ui/components/button";
+import { keyColumn } from "@pantry/ui/components/issue-key";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
 import { useQuery } from "convex/react";
@@ -346,6 +347,7 @@ export function IssueList({
       issues.every((issue) => issue.spaceId === spaceId) ? spaceId : undefined,
     );
   }, [issues, lookups]);
+  const keyWidth = useMemo(() => keyColumn(issues.map((issue) => issue.key)), [issues]);
   const selection = useIssueSelection({ ordered, lookups, actions, container });
   const { cursor, selected, setCursor, toggle } = selection.value;
   const dropGroups = useMemo<DropGroup[]>(
@@ -387,6 +389,7 @@ export function IssueList({
             ref={container}
             layoutScroll
             data-any-selected={selected.size > 0 || undefined}
+            style={keyWidth}
             // The rows' own 12px padding puts their content on the page's gutter.
             className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:pb-20"
           >

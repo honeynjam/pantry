@@ -6,7 +6,7 @@ import { CalendarIcon, FolderIcon, PlusIcon } from "lucide-react";
 import { AvatarStack, PersonAvatar } from "@pantry/ui/components/avatar-stack";
 import { Badge } from "@pantry/ui/components/badge";
 import { Button } from "@pantry/ui/components/button";
-import { IssueKey } from "@pantry/ui/components/issue-key";
+import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { Keycap } from "@pantry/ui/components/keycap";
 import { LabelChip } from "@pantry/ui/components/label-chip";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
@@ -287,6 +287,7 @@ function PropertiesPanel() {
 
 export function PartsSection() {
   const brand = useDesignBrand();
+  const listKeys = [`${brand.defaultKey}-7`, `${brand.defaultKey}-1024`, "SHELF-260"];
   return (
     <Section
       id="parts"
@@ -338,6 +339,19 @@ export function PartsSection() {
             <IssueKey value={`${brand.defaultKey}-7`} />
             <IssueKey value={`${brand.defaultKey}-1024`} />
             <AvatarStack people={[{ name: "Kris Owner" }, { name: "Partner Member" }]} size="sm" />
+          </Specimen>
+        </SubSection>
+        <SubSection title="Issue keys in a list" hint="one line, as wide as the longest key">
+          <Specimen className="flex-col items-stretch gap-2">
+            <div style={keyColumn(listKeys)} className="flex flex-col gap-2 text-sm">
+              {listKeys.map((key) => (
+                <span key={key} className="flex items-center gap-2">
+                  <IssueKey value={key} column />
+                  <StatusGlyph category="unstarted" />
+                  <span className="text-foreground">Titles line up</span>
+                </span>
+              ))}
+            </div>
           </Specimen>
         </SubSection>
         <SubSection title="Keycap sequences">

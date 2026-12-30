@@ -12,7 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@pantry/ui/components/dropdown-menu";
-import { IssueKey } from "@pantry/ui/components/issue-key";
+import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { Popover, PopoverContent, PopoverTrigger } from "@pantry/ui/components/popover";
 import { useSidebar } from "@pantry/ui/components/sidebar";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
@@ -366,7 +366,10 @@ function SubIssueList({
   const { Link } = useNavigation();
   return (
     <IssueContextMenu issues={subIssues} lookups={lookups} actions={actions}>
-      <ul className="border-border divide-border-subtle flex flex-col divide-y overflow-hidden rounded-lg border">
+      <ul
+        style={keyColumn(subIssues.map((sub) => sub.key))}
+        className="border-border divide-border-subtle flex flex-col divide-y overflow-hidden rounded-lg border"
+      >
         {subIssues.map((sub) => (
           <li
             key={sub._id}
@@ -378,7 +381,7 @@ function SubIssueList({
               value={sub.statusId}
               onChange={(statusId) => void actions.move(sub._id, statusId)}
             />
-            <IssueKey value={sub.key} className="w-14" />
+            <IssueKey value={sub.key} column />
             <Link
               href={routes.issue(sub.key)}
               className="text-foreground min-w-0 flex-1 truncate outline-none after:absolute after:inset-0 focus-visible:underline focus-visible:underline-offset-4"
@@ -592,7 +595,10 @@ function ParentPicker({
             aria-label="Find a parent issue"
             className="text-foreground placeholder:text-muted-foreground h-9 bg-transparent px-3 text-sm outline-none"
           />
-          <div className="border-border-subtle flex max-h-64 flex-col overflow-y-auto border-t pt-1">
+          <div
+            style={keyColumn(options.map((row) => row.key))}
+            className="border-border-subtle flex max-h-64 flex-col overflow-y-auto border-t pt-1"
+          >
             {candidates === undefined ? (
               <span className="text-muted-foreground px-3 py-1.5 text-sm">Loading…</span>
             ) : options.length === 0 ? (
@@ -609,7 +615,7 @@ function ParentPicker({
                   }}
                   className="text-foreground hover:bg-accent focus-visible:bg-accent h-menu-item rounded-menu-item flex shrink-0 items-center gap-2 px-2.5 text-left text-sm outline-none"
                 >
-                  <IssueKey value={row.key} className="w-14" />
+                  <IssueKey value={row.key} column />
                   <span className="truncate">{row.title}</span>
                 </button>
               ))

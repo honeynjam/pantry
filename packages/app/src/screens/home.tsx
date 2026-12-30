@@ -3,6 +3,7 @@
 import type { Doc } from "@pantry/backend/dataModel";
 import { AvatarStack } from "@pantry/ui/components/avatar-stack";
 import { Button } from "@pantry/ui/components/button";
+import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
@@ -107,7 +108,10 @@ function WorkspaceHome({ data }: { data: WorkspaceData }) {
             )}
           </div>
         ) : (
-          <ul className="-mx-3 flex flex-col">
+          <ul
+            style={keyColumn(sorted.slice(0, SHOWN).map((issue) => issue.key))}
+            className="-mx-3 flex flex-col"
+          >
             {sorted.slice(0, SHOWN).map((issue) => (
               <HomeIssue key={issue._id} issue={issue} data={data} />
             ))}
@@ -140,7 +144,10 @@ function WorkspaceHome({ data }: { data: WorkspaceData }) {
               going.
             </p>
           ) : (
-            <ul className="-mx-3 flex flex-col">
+            <ul
+              style={keyColumn(group.spaces.map((space) => space.key))}
+              className="-mx-3 flex flex-col"
+            >
               {group.spaces.map((space) => {
                 const projects = data.projects.filter((project) => project.spaceId === space._id);
                 return (
@@ -153,9 +160,7 @@ function WorkspaceHome({ data }: { data: WorkspaceData }) {
                           {projects.length} {projects.length === 1 ? "project" : "projects"}
                         </span>
                       )}
-                      <span className="text-muted-foreground tabular w-12 text-right text-sm">
-                        {space.key}
-                      </span>
+                      <IssueKey value={space.key} column className="min-w-12 text-right text-sm" />
                     </HomeRow>
                   </li>
                 );
@@ -210,9 +215,7 @@ function HomeIssue({ issue, data }: { issue: ListIssue; data: WorkspaceData }) {
             {formatDay(issue.dueDate)}
           </span>
         )}
-        <span className="text-muted-foreground tabular w-16 shrink-0 text-right text-sm max-sm:hidden">
-          {issue.key}
-        </span>
+        <IssueKey value={issue.key} column className="min-w-16 text-right text-sm max-sm:hidden" />
         {space && <SpaceIcon space={space} size="sm" />}
       </HomeRow>
     </li>

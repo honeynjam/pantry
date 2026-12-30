@@ -18,7 +18,7 @@ import {
   defaultDropAnimationSideEffects,
 } from "@dnd-kit/core";
 import type { Doc, Id } from "@pantry/backend/dataModel";
-import { IssueKey } from "@pantry/ui/components/issue-key";
+import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { PriorityGlyph } from "@pantry/ui/components/priority-glyph";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { duration, ease, usePrefersReducedMotion } from "@pantry/ui/lib/motion";
@@ -28,6 +28,7 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
@@ -337,6 +338,7 @@ export function ListDragAndDrop({
       };
 
   const active = activeId ? byId(activeId) : undefined;
+  const keyWidth = useMemo(() => keyColumn(ordered.map((issue) => issue.key)), [ordered]);
   const state = useMemo(() => ({ target, activeId, order }), [target, activeId, order]);
 
   return (
@@ -372,7 +374,9 @@ export function ListDragAndDrop({
         {announcement}
       </span>
       <DragOverlay dropAnimation={dropAnimation}>
-        {active ? <LiftedRow issue={active} count={count} lookups={lookups} /> : null}
+        {active ? (
+          <LiftedRow issue={active} count={count} lookups={lookups} style={keyWidth} />
+        ) : null}
       </DragOverlay>
     </DndContext>
   );
@@ -392,14 +396,17 @@ function LiftedRow({
   issue,
   count,
   lookups,
+  style,
 }: {
   issue: ListIssue;
   count: number;
   lookups: Lookups;
+  /** The list's `keyColumn`: the copy hangs outside the list, and its title shouldn't shift. */
+  style: CSSProperties;
 }) {
   const status = lookups.status(issue.statusId);
   return (
-    <div className="relative cursor-grabbing">
+    <div style={style} className="relative cursor-grabbing">
       {count > 1 && (
         // The rest of the selection, as the edge of a stack under the row.
         <span
@@ -409,7 +416,7 @@ function LiftedRow({
       )}
       <div className="bg-popover shadow-overlay text-foreground relative flex h-(--row-height) items-center gap-2 rounded-[12px] px-3 text-sm">
         <PriorityGlyph priority={issue.priority} />
-        <IssueKey value={issue.key} className="w-14 shrink-0" />
+        <IssueKey value={issue.key} column />
         {status && <StatusGlyph category={status.category} color={statusColor(status)} />}
         <span className="min-w-0 flex-1 truncate">{issue.title}</span>
         {count > 1 && (

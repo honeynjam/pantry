@@ -19,6 +19,8 @@ are on top of it.
 - Rows and cards of long lists have `skip-offscreen` (packages/ui globals.css), stay memoised, and mount only what's
   visible. It clips them to their own box, so nothing in them may stick out. Never swap an element for another one on
   hover: a quick click gets lost.
+- Issue keys can be long (10 letters and any number), so never give one a fixed width. In a list, use
+  `<IssueKey column>` and put `keyColumn(keys)` in the list's `style`: the column fits the longest key.
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Build screens from packages/ui components and tokens, animate with its motion tokens, and give every animation
   a reduced-motion branch (packages/ui/AGENTS.md).

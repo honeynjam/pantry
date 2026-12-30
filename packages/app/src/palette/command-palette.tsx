@@ -12,7 +12,7 @@ import {
   CommandList,
   CommandShortcut,
 } from "@pantry/ui/components/command";
-import { IssueKey } from "@pantry/ui/components/issue-key";
+import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { Keycap } from "@pantry/ui/components/keycap";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { useTheme } from "@pantry/ui/lib/theme";
@@ -411,6 +411,7 @@ function PaletteBody({
   const ids = groups.flatMap((group) => group.items.map((entry) => entry.item.id));
   const active = ids.includes(value) ? value : (ids[0] ?? "");
   const count = ids.length;
+  const keys = groups.flatMap((group) => group.items.flatMap(({ item }) => item.issue?.key ?? []));
 
   const run = (row: Row) => {
     close();
@@ -430,7 +431,7 @@ function PaletteBody({
         ref={inputRef}
         aria-label="Search issues, projects and actions"
       />
-      <CommandList>
+      <CommandList style={keyColumn(keys)}>
         <CommandEmpty>
           {query.trim() ? `Nothing matches “${query.trim()}”.` : "Type to search."}
         </CommandEmpty>
@@ -509,7 +510,7 @@ function PaletteRow({
           ) : (
             <span className="size-3.5" />
           )}
-          <IssueKey value={item.issue.key} className="w-16 shrink-0" />
+          <IssueKey value={item.issue.key} column className="min-w-16" />
         </>
       ) : (
         <span className="flex size-4 shrink-0 items-center justify-center" aria-hidden>
