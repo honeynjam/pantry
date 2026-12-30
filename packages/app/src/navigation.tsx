@@ -21,6 +21,11 @@ export type Navigation = {
   pathname: string;
   /** The query string, with its leading `?` (or ""). Filters live here. */
   search: string;
+  /**
+   * The query string at this moment. After a change it's ahead of `search`, which waits for the next render: work out
+   * the next one from here, or a second quick click undoes the first.
+   */
+  currentSearch: () => string;
   navigate: (to: string, options?: { replace?: boolean }) => void;
   Link: ComponentType<LinkProps>;
 };

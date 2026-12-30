@@ -1,5 +1,5 @@
 import { type LinkProps, type Navigation } from "@pantry/app";
-import { useMemo, useState, type MouseEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react";
 
 /**
  * In-memory routing for the static build: Tauri serves one index.html, so there is no server to
@@ -8,7 +8,13 @@ import { useMemo, useState, type MouseEvent } from "react";
  */
 export function useMemoryNavigation(initial = "/"): Navigation {
   const [pathname, setPathname] = useState(initial);
-  // One Link component for the app's lifetime (setPathname is stable), so links never remount.
+  // Where the app is going, before React has drawn it.
+  const latest = useRef(initial);
+  const go = useCallback((to: string) => {
+    latest.current = to;
+    setPathname(to);
+  }, []);
+  // One Link component for the app's lifetime (`go` is stable), so links never remount.
   const [Link] = useState(
     () =>
       function Link({ href, onClick, ...props }: LinkProps) {
@@ -19,7 +25,7 @@ export function useMemoryNavigation(initial = "/"): Navigation {
               onClick?.(event);
               if (event.defaultPrevented || event.metaKey || event.ctrlKey) return;
               event.preventDefault();
-              setPathname(href);
+              go(href);
             }}
             {...props}
           />
@@ -31,8 +37,12 @@ export function useMemoryNavigation(initial = "/"): Navigation {
     return {
       pathname: path,
       search: query ? `?${query}` : "",
-      navigate: (to) => setPathname(to),
+      currentSearch: () => {
+        const now = latest.current.split("?")[1];
+        return now ? `?${now}` : "";
+      },
+      navigate: go,
       Link,
     };
-  }, [pathname, Link]);
+  }, [pathname, go, Link]);
 }

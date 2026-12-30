@@ -51,7 +51,7 @@ const URL_DEBOUNCE_MS = 250;
  * later, so typing doesn't push a navigation per key).
  */
 export function useIssueFilters() {
-  const { pathname, search, navigate } = useNavigation();
+  const { pathname, search, currentSearch, navigate } = useNavigation();
   const fromUrl = useMemo(() => parseFilters(search), [search]);
   const [draft, setDraft] = useState(fromUrl.q);
   // The title text we last put in the URL. A URL change we didn't make (back/forward, a link)
@@ -67,27 +67,32 @@ export function useIssueFilters() {
   }
 
   const write = useCallback(
-    (next: Filters) => {
+    (change: (now: Filters) => Filters) => {
+      const now = currentSearch();
+      const next = change(parseFilters(now));
       setWritten(next.q);
-      const target = pathname + serializeFilters(next, search);
-      if (target !== pathname + search) navigate(target, { replace: true });
+      const to = serializeFilters(next, now);
+      if (to !== now) navigate(pathname + to, { replace: true });
     },
-    [pathname, search, navigate],
+    [pathname, currentSearch, navigate],
   );
 
   useEffect(() => {
     if (draft.trim() === fromUrl.q.trim()) return;
-    const timer = setTimeout(() => write({ ...fromUrl, q: draft.trim() }), URL_DEBOUNCE_MS);
+    const timer = setTimeout(() => write((now) => ({ ...now, q: draft.trim() })), URL_DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, fromUrl, write]);
 
   const filters = useMemo(() => ({ ...fromUrl, q: draft }), [fromUrl, draft]);
+  /** Takes a change, not a value: `filters` may be a click behind. */
   const setFilters = useCallback(
-    (next: Filters) => {
-      setDraft(next.q);
-      write({ ...next, q: next.q.trim() });
-    },
-    [write],
+    (change: (now: Filters) => Filters) =>
+      write((now) => {
+        const next = change({ ...now, q: draft });
+        setDraft(next.q);
+        return { ...next, q: next.q.trim() };
+      }),
+    [draft, write],
   );
   return { filters, setFilters, setTitle: setDraft };
 }
@@ -165,7 +170,7 @@ export function FilterBar({
   projects = [],
 }: {
   filters: Filters;
-  setFilters: (filters: Filters) => void;
+  setFilters: (change: (now: Filters) => Filters) => void;
   lookups: Lookups;
   facets?: FilterFacet[];
   /** The space's projects, for the project facet. */
@@ -173,8 +178,8 @@ export function FilterBar({
 }) {
   const { data } = lookups;
   const toggle = <F extends FilterFacet>(facet: F, value: Filters[F][number]) =>
-    setFilters(toggleValue(filters, facet, value));
-  const clearFacet = (facet: FilterFacet) => setFilters({ ...filters, [facet]: [] });
+    setFilters((now) => toggleValue(now, facet, value));
+  const clearFacet = (facet: FilterFacet) => setFilters((now) => ({ ...now, [facet]: [] }));
 
   return (
     <div
@@ -357,7 +362,7 @@ export function FilterBar({
 
       {/* One filter in use has its own clear button; this one clears several at once. */}
       {activeFilters(filters) > 1 && (
-        <Button variant="ghost" onClick={() => setFilters(EMPTY_FILTERS)}>
+        <Button variant="ghost" onClick={() => setFilters(() => EMPTY_FILTERS)}>
           Clear all
         </Button>
       )}

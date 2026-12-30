@@ -72,7 +72,7 @@ function MyIssues({ data }: { data: WorkspaceData }) {
           description="Open issues assigned to you show up here, across projects. Press I on an issue to take it."
         />
       ) : visible.length === 0 && hasFilters(filters) ? (
-        <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
+        <NoMatches onClear={() => setFilters(() => EMPTY_FILTERS)} />
       ) : (
         <IssueList issues={visible} lookups={lookups} newIssue={newIssue} order="updated" />
       )}

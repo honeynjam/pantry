@@ -88,7 +88,7 @@ export function SpaceIssues({
   const issues = useStable(useQuery(api.issues.listBySpace, { spaceId: space._id, includeDone }));
   const lookups = useLookups(data);
   const commands = useAppCommands();
-  const { pathname, search, navigate } = useNavigation();
+  const { pathname, search, currentSearch, navigate } = useNavigation();
   const projects = lookups.projectsOf(space._id);
   const { filters, setFilters, setTitle } = useIssueFilters();
   const groupBy = parseGroup(search);
@@ -142,7 +142,7 @@ export function SpaceIssues({
           aria-label="Group by"
           value={groupBy}
           onValueChange={(next) =>
-            navigate(pathname + serializeGroup(next, search), { replace: true })
+            navigate(pathname + serializeGroup(next, currentSearch()), { replace: true })
           }
           options={[
             { value: "status", label: "By status" },
@@ -164,7 +164,7 @@ export function SpaceIssues({
         !includeDone ? (
         <EmptySpace space={space} onCreate={() => newIssue()} />
       ) : visible.length === 0 && filtering ? (
-        <NoMatches onClear={() => setFilters(EMPTY_FILTERS)} />
+        <NoMatches onClear={() => setFilters(() => EMPTY_FILTERS)} />
       ) : view === "board" && renderBoard ? (
         renderBoard({ issues: visible, all: issues, lookups, space, newIssue, groupBy })
       ) : (

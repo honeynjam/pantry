@@ -11,6 +11,8 @@ function Link({ href, ...props }: LinkProps) {
   return <NextLink href={href} {...props} />;
 }
 
+const currentSearch = () => window.location.search;
+
 /** Client-only root for the app routes: Convex + Better Auth, and Next.js routing for packages/app. */
 export default function ClientApp({ children }: { children: ReactNode }) {
   const router = useRouter();
@@ -21,9 +23,15 @@ export default function ClientApp({ children }: { children: ReactNode }) {
     () => ({
       pathname,
       search: params ? `?${params}` : "",
-      // Filter changes replace the URL in place: no scroll jump, no history entry per click.
-      navigate: (to, options) =>
-        options?.replace ? router.replace(to, { scroll: false }) : router.push(to),
+      currentSearch,
+      navigate: (to, options) => {
+        if (!options?.replace) return router.push(to);
+        // Filters and grouping stay on the page, and it already has the issues: only the address changes. The router
+        // would ask the server for the page first, and nothing on screen moves until that's back.
+        if (to.split("?")[0] === window.location.pathname)
+          window.history.replaceState(null, "", to);
+        else router.replace(to, { scroll: false });
+      },
       Link,
     }),
     [pathname, params, router],

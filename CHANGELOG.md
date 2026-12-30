@@ -20,6 +20,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   along, a chef that waits for work doesn't make every tab load them again, and a change to one issue sends a
   quarter less of its list.
 - **Pages load less code.** The importer only loads when you go to Settings → Import and export.
+- **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
+  project" no longer wait for the server.
+
+### Fixed
+
+- A second filter ticked right after the first could undo it.
 
 ### Fixed
 
