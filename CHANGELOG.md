@@ -36,6 +36,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   project" no longer wait for the server.
 - **The new issue dialog closes the moment you create an issue.** Tick "Create more" to add several in a row. If an
   issue can't be created, the dialog opens again with everything you typed and says why.
+- **Needs you reacts on the click.** Moving, approving, sending back and answering show at once. If one can't be saved,
+  it comes back in its place with a message, and your comment or answer is kept.
 - **Agents wait less.** Every tool call makes one trip to the database instead of two, and `check_in` one instead of
   three. Agents no longer wait for each other's writes. The further your server is from your database, the more you
   notice it.
@@ -49,6 +51,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A second filter ticked right after the first could undo it.
 - With Convex on its own domain, the Vercel build could work out the wrong address for sign-in. It now uses the one
   Convex gives it.
+- A very long comment or link in the Send back dialog no longer pushes its button off the screen.
 - When the database can't be reached, an agent gets an error instead of hearing that its token is no good, which could
   make it throw away a good sign-in.
 

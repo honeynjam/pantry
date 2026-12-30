@@ -1,7 +1,6 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
-import type { Doc } from "@pantry/backend/dataModel";
+import type { Doc, Id } from "@pantry/backend/dataModel";
 import { Button } from "@pantry/ui/components/button";
 import {
   Dialog,
@@ -12,12 +11,10 @@ import {
   DialogTitle,
 } from "@pantry/ui/components/dialog";
 import { Textarea } from "@pantry/ui/components/textarea";
-import { useMutation } from "convex/react";
 import { useState, type FormEvent } from "react";
-import { toast } from "sonner";
-import { useIssueActions } from "../issues/actions";
+import { sentBack, useIssueActions, useReviewActions } from "../issues/actions";
+import { unsentValue } from "../lib/unsent";
 import { useAppCommands } from "../shell/app-commands";
-import { describeError, FormError } from "../screens/form-error";
 import { useShortcutScope } from "../use-shortcuts";
 
 /**
@@ -41,7 +38,7 @@ export function ReviewActions({
   const { data } = useAppCommands();
   const actions = useIssueActions();
   const done = data.statuses.find((status) => status.category === "done");
-  const approve = useMutation(api.inbox.approve);
+  const { approve, sendBack } = useReviewActions();
   const [pending, setPending] = useState(false);
   const [returning, setReturning] = useState(false);
   // Needs you has one of these on every row, so the dialog waits until somebody goes for its button.
@@ -73,16 +70,8 @@ export function ReviewActions({
           disabled={pending}
           onClick={async () => {
             setPending(true);
-            try {
-              await approve({ issueId: issue._id, merge: true });
-              toast(`Approved ${issue.key}`, {
-                description: `${chefName ?? "Its chef"} merges it the next time it wakes.`,
-              });
-            } catch (err) {
-              toast.error(describeError(err, "Couldn't approve it."));
-            } finally {
-              setPending(false);
-            }
+            await approve(issue, chefName ?? "Its chef");
+            setPending(false);
           }}
         >
           Approve and merge
@@ -94,6 +83,8 @@ export function ReviewActions({
           onOpenChange={setReturning}
           issue={issue}
           chefName={chefName}
+          me={data.me._id}
+          onSend={(comment) => sendBack(data.me._id, issue, comment)}
         />
       )}
     </div>
@@ -105,38 +96,31 @@ function SendBackDialog({
   onOpenChange,
   issue,
   chefName,
+  me,
+  onSend,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   issue: Pick<Doc<"issues">, "_id" | "key">;
   chefName?: string;
+  me: Id<"members">;
+  onSend: (comment: string) => void;
 }) {
-  const sendBack = useMutation(api.inbox.sendBack);
-  const [comment, setComment] = useState("");
-  const [error, setError] = useState<string | null>(null);
-  const [pending, setPending] = useState(false);
+  // One that didn't arrive: sending took this dialog off the page, so it starts from what was written then.
+  const [comment, setComment] = useState(() => unsentValue(sentBack, me, issue._id) ?? "");
   useShortcutScope("overlay", open);
 
-  async function submit(event: FormEvent) {
+  function submit(event: FormEvent) {
     event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    setError(null);
-    try {
-      await sendBack({ issueId: issue._id, comment });
-      onOpenChange(false);
-      setComment("");
-    } catch (err) {
-      setError(describeError(err, "Couldn't send it back."));
-    } finally {
-      setPending(false);
-    }
+    if (!open) return;
+    onOpenChange(false);
+    onSend(comment);
   }
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent>
-        <form onSubmit={submit} className="flex flex-col gap-4">
+        <form onSubmit={submit} className="flex min-w-0 flex-col gap-4">
           <DialogHeader>
             <DialogTitle>Send {issue.key} back</DialogTitle>
             <DialogDescription>
@@ -150,16 +134,16 @@ function SendBackDialog({
             onChange={(event) => setComment(event.target.value)}
             aria-label="What has to change"
             placeholder="What has to change?"
+            className="max-h-[45vh]"
             autoFocus
             required
           />
-          <FormError message={error} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={() => onOpenChange(false)}>
               Cancel
             </Button>
-            <Button type="submit" disabled={pending || !comment.trim()}>
-              {pending ? "Sending…" : "Send back"}
+            <Button type="submit" disabled={!comment.trim()}>
+              Send back
             </Button>
           </DialogFooter>
         </form>

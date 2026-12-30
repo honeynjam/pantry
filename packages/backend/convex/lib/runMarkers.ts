@@ -1,6 +1,6 @@
 import type { Doc } from "../_generated/dataModel";
 import type { MutationCtx } from "../_generated/server";
-import type { StatusCategory } from "./rules";
+import { moveEndsRun, type StatusCategory } from "./rules";
 
 /**
  * Keeps an issue's `run` and `review` honest when somebody changes the issue directly (moves it,
@@ -24,23 +24,5 @@ export async function stopRunAfterMove(
   issue: Doc<"issues">,
   category: StatusCategory,
 ) {
-  if (!issue.run) return;
-  const holds = issue.run.kind === "review" ? "review" : "started";
-  if (issue.run.state === "givenBack" || category !== holds) await stopRun(ctx, issue);
-}
-
-/**
- * Agent review across a status change. Coming back into review after "changes" is the next round;
- * leaving review drops the verdict. Issues no agent ever reviewed carry nothing.
- */
-export function reviewAfterMove(
-  issue: Doc<"issues">,
-  from: StatusCategory | undefined,
-  to: StatusCategory,
-): { review?: Doc<"issues">["review"] } {
-  if (!issue.review) return {};
-  if (to !== "review") return { review: undefined };
-  if (from === "review") return {};
-  const { byId, round } = issue.review;
-  return { review: { state: "waiting", round: round + 1, byId } };
+  if (issue.run && moveEndsRun(issue.run, category)) await stopRun(ctx, issue);
 }

@@ -12,7 +12,7 @@ import { readFileSync } from "node:fs";
 const see = "See AGENTS.md.";
 
 const tsFiles = ["**/*.{ts,tsx,mts,cts,js,jsx,mjs,cjs}"];
-const testFiles = ["**/*.test.{ts,tsx}"];
+const testFiles = ["**/*.test.{ts,tsx}", "**/*.fixtures.ts"];
 
 /** The shortcut registry: the only files in packages/app that may listen for keys (M3, spec §4). */
 export const shortcutRegistryFiles = [

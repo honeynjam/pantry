@@ -31,8 +31,10 @@ import { CheckIcon, MoreHorizontalIcon, PlusIcon, XIcon } from "lucide-react";
 import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { MarkdownEditor } from "../components/markdown-editor";
+import { answers, useDecisionActions } from "../issues/actions";
 import { fullDate, timeAgo } from "../lib/format";
 import { people, personOf } from "../lib/people";
+import { unsentValue } from "../lib/unsent";
 import { describeError, FormError } from "../screens/form-error";
 import { useShortcutScope } from "../use-shortcuts";
 
@@ -56,10 +58,11 @@ export function DecisionCard({
   me: Doc<"members">;
   children?: ReactNode;
 }) {
-  const answer = useMutation(api.decisions.answer);
-  const withdraw = useMutation(api.decisions.withdraw);
-  const [picked, setPicked] = useState<number | null>(null);
-  const [text, setText] = useState("");
+  const { answer, withdraw } = useDecisionActions();
+  // One that didn't arrive: answering took the card off the page, so it's back with what was in it.
+  const [unsent] = useState(() => unsentValue(answers, me._id, decision._id));
+  const [picked, setPicked] = useState(unsent?.picked ?? null);
+  const [text, setText] = useState(unsent?.text ?? "");
   const [pending, setPending] = useState(false);
   const askedBy = members.find((member) => member._id === decision.askedById);
   const isFor = members.find((member) => member._id === decision.forId);
@@ -69,17 +72,9 @@ export function DecisionCard({
     event.preventDefault();
     if (pending) return;
     setPending(true);
-    try {
-      await answer({
-        decisionId: decision._id,
-        ...(picked !== null ? { optionIndex: picked } : {}),
-        ...(text.trim() ? { answer: text } : {}),
-      });
+    if (await answer(me._id, decision._id, { picked, text }))
       toast(askedBy?.chef ? `Answered. ${askedBy.displayName} will carry on.` : "Answered");
-    } catch (err) {
-      toast.error(describeError(err, "Couldn't save the answer."));
-      setPending(false);
-    }
+    else setPending(false);
   }
 
   return (
@@ -116,15 +111,7 @@ export function DecisionCard({
             <MoreHorizontalIcon />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem
-              onClick={async () => {
-                try {
-                  await withdraw({ decisionId: decision._id });
-                } catch (err) {
-                  toast.error(describeError(err, "Couldn't drop the question."));
-                }
-              }}
-            >
+            <DropdownMenuItem onClick={() => void withdraw(decision._id)}>
               <XIcon />
               Drop the question
             </DropdownMenuItem>

@@ -1,8 +1,15 @@
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
-import { isOpen, isTerminal, normalizeTitle } from "@pantry/backend/rules";
+import {
+  isOpen,
+  isTerminal,
+  moveEndsRun,
+  normalizeTitle,
+  reviewAfterMove,
+  type StatusCategory,
+} from "@pantry/backend/rules";
 import type { OptimisticLocalStore } from "convex/browser";
-import type { FunctionArgs } from "convex/server";
+import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { ListIssue } from "./lookups";
 
 /**
@@ -15,12 +22,20 @@ import type { ListIssue } from "./lookups";
  *
  * Lists carry issues without their description (`ListIssue`); only `issues.get`'s issue has one.
  * The builders are generic over both, so each cached copy keeps its own shape.
+ *
+ * Needs you (`inbox.*`) only ever loses entries here (`settle`): who something waits for is decided on the server.
  */
 
 type Issue = ListIssue;
 type MoveArgs = FunctionArgs<typeof api.issues.move>;
 type UpdateArgs = FunctionArgs<typeof api.issues.update>;
 type CommentArgs = FunctionArgs<typeof api.comments.add>;
+type ApproveArgs = FunctionArgs<typeof api.inbox.approve>;
+type SendBackArgs = FunctionArgs<typeof api.inbox.sendBack>;
+type AnswerArgs = FunctionArgs<typeof api.decisions.answer>;
+type IssuePage = NonNullable<FunctionReturnType<typeof api.issues.get>>;
+type Waiting = FunctionReturnType<typeof api.inbox.waiting>;
+type MyChefs = FunctionReturnType<typeof api.inbox.chefs>;
 
 /** Statuses in workspace order, and who "me" is, from the shell's cached workspace query. */
 function workspace(store: OptimisticLocalStore) {
@@ -126,6 +141,76 @@ function replaceEverywhere(
   }
 }
 
+/** Changes one issue in the lists, on its page and wherever else it's cached. Its status and place stay the same. */
+function patchIssue(
+  store: OptimisticLocalStore,
+  issueId: Id<"issues">,
+  next: <T extends Issue>(issue: T) => T,
+) {
+  const current = findIssue(store, issueId);
+  for (const { args, value } of store.getAllQueries(api.issues.listBySpace)) {
+    if (!value?.some((issue) => issue._id === issueId)) continue;
+    store.setQuery(
+      api.issues.listBySpace,
+      args,
+      value.map((issue) => (issue._id === issueId ? next(issue) : issue)),
+    );
+  }
+  replaceEverywhere(store, issueId, next);
+  if (current) syncMine(store, next(current));
+}
+
+/** Changes what an issue's own page has besides the issue: its questions, comments and runs. */
+function patchPage(
+  store: OptimisticLocalStore,
+  issueId: Id<"issues">,
+  next: (page: IssuePage) => Partial<IssuePage>,
+) {
+  for (const { args, value } of store.getAllQueries(api.issues.get))
+    if (value?.issue._id === issueId)
+      store.setQuery(api.issues.get, args, { ...value, ...next(value) });
+}
+
+/**
+ * Takes off Needs you what an action has settled, and as many off the number in the sidebar. That number is all most
+ * pages have, so without the list to look in it stays as it is until the server answers.
+ */
+function settle(
+  store: OptimisticLocalStore,
+  settled: {
+    decision?: (decision: Waiting["decisions"][number]) => boolean;
+    review?: (item: Waiting["reviews"][number]) => boolean;
+    run?: (run: MyChefs["runs"][number]) => boolean;
+  },
+) {
+  const { decision = () => false, review = () => false, run = () => false } = settled;
+  const waiting = store.getQuery(api.inbox.waiting, {});
+  if (waiting) {
+    const decisions = waiting.decisions.filter((row) => !decision(row));
+    const reviews = waiting.reviews.filter((row) => !review(row));
+    const gone =
+      waiting.decisions.length + waiting.reviews.length - decisions.length - reviews.length;
+    if (gone > 0) {
+      store.setQuery(api.inbox.waiting, {}, { decisions, reviews });
+      const count = store.getQuery(api.inbox.count, {});
+      if (count !== undefined) store.setQuery(api.inbox.count, {}, Math.max(0, count - gone));
+    }
+  }
+  // The number counts these itself (`useNeedsYouCount`).
+  const chefs = store.getQuery(api.inbox.chefs, {});
+  if (chefs?.runs.some(run))
+    store.setQuery(api.inbox.chefs, {}, { ...chefs, runs: chefs.runs.filter((row) => !run(row)) });
+}
+
+/** What chefs and questions left on an issue, once a person has moved it. */
+function markersAfterMove(issue: Issue, from: StatusCategory | undefined, to: StatusCategory) {
+  return {
+    ...reviewAfterMove(issue, from, to),
+    ...(issue.run && moveEndsRun(issue.run, to) ? { run: undefined } : {}),
+    ...(isTerminal(to) ? { openDecisions: undefined } : {}),
+  };
+}
+
 /** Keep My issues in step: an open issue assigned to me is listed, anything else isn't. */
 function syncMine(store: OptimisticLocalStore, issue: Issue) {
   const mine = store.getQuery(api.issues.listMine, {});
@@ -138,12 +223,29 @@ function syncMine(store: OptimisticLocalStore, issue: Issue) {
   store.setQuery(api.issues.listMine, {}, next);
 }
 
-/** `issues.move`: new status, category, `completedAt` and place; the lists re-sort around it. */
+/**
+ * `issues.move`: new status, category, `completedAt` and place; the lists re-sort around it. Out of review it's nobody's
+ * to review any more, and closing it drops its open questions.
+ */
 export function optimisticMove(store: OptimisticLocalStore, args: MoveArgs, now = Date.now()) {
   const current = findIssue(store, args.issueId);
   const data = workspace(store);
   const status = data?.statuses.find((row) => row._id === args.statusId);
-  if (!current || !data || !status) return;
+  if (!data || !status) return;
+  // Needs you may be all that has the issue, so this comes before looking for it in the lists.
+  const closes = isTerminal(status.category);
+  const leaves = ({ issue }: { issue: Pick<Issue, "_id" | "statusId"> }) =>
+    issue._id === args.issueId && issue.statusId !== status._id;
+  settle(store, {
+    decision: (row) => closes && leaves(row),
+    review: (row) => status.category !== "review" && leaves(row),
+    run: (row) => leaves(row) && moveEndsRun(row, status.category),
+  });
+  if (closes)
+    patchPage(store, args.issueId, ({ decisions }) => ({
+      decisions: decisions.filter((row) => row.state !== "open"),
+    }));
+  if (!current) return;
   const statusOrder = new Map(data.statuses.map((row, index) => [row._id, index]));
   const changed = current.statusId !== status._id;
   const previous = data.statuses.find((row) => row._id === current.statusId);
@@ -163,6 +265,7 @@ export function optimisticMove(store: OptimisticLocalStore, args: MoveArgs, now 
       completedAt,
       sortOrder,
       updatedAt: now,
+      ...markersAfterMove(issue, previous?.category, status.category),
     };
   };
 
@@ -192,6 +295,9 @@ export function optimisticMove(store: OptimisticLocalStore, args: MoveArgs, now 
     completedAt: result.completedAt,
     sortOrder: result.sortOrder,
     updatedAt: result.updatedAt,
+    run: result.run,
+    review: result.review,
+    openDecisions: result.openDecisions,
   }));
   syncMine(store, result);
 }
@@ -281,6 +387,96 @@ export function optimisticComment(
       comments: [...value.comments, comment],
     });
   }
+}
+
+/**
+ * `inbox.approve`: it's off my list when its chef merges it, and the review a chef may be busy with ends. Without that
+ * it stays: a person still has to merge it.
+ */
+export function optimisticApprove(
+  store: OptimisticLocalStore,
+  { issueId, merge = false }: ApproveArgs,
+  now = Date.now(),
+) {
+  const me = workspace(store)?.me;
+  if (!me) return;
+  settle(store, {
+    review: (row) => merge && row.chefMerges && row.issue._id === issueId,
+    run: (row) => row.issue._id === issueId,
+  });
+  patchIssue(store, issueId, (issue) => ({
+    ...issue,
+    review: {
+      state: "accepted",
+      round: issue.review?.round ?? 1,
+      byId: me._id,
+      ...(merge ? { merge } : {}),
+    },
+    run: undefined,
+    updatedAt: now,
+  }));
+}
+
+/** `inbox.sendBack`: a comment, and back to In Progress. */
+export function optimisticSendBack(
+  store: OptimisticLocalStore,
+  { issueId, comment }: SendBackArgs,
+  now = Date.now(),
+) {
+  const started = workspace(store)?.statuses.find((status) => status.category === "started");
+  if (!started) return;
+  optimisticComment(store, { issueId, body: comment }, now);
+  optimisticMove(store, { issueId, statusId: started._id }, now);
+}
+
+/**
+ * `decisions.answer`, and `decisions.withdraw` without an `answered`. The question is closed, and after the last one
+ * a chef that waited for it can carry on.
+ */
+export function optimisticCloseDecision(
+  store: OptimisticLocalStore,
+  decisionId: Id<"decisions">,
+  answered?: Pick<AnswerArgs, "optionIndex" | "answer">,
+  now = Date.now(),
+) {
+  const me = workspace(store)?.me;
+  const issueId =
+    store.getQuery(api.inbox.waiting, {})?.decisions.find((row) => row._id === decisionId)
+      ?.issueId ??
+    store
+      .getAllQueries(api.issues.get)
+      .flatMap(({ value }) => value?.decisions ?? [])
+      .find((row) => row._id === decisionId)?.issueId;
+  if (!me || !issueId) return;
+  settle(store, { decision: (row) => row._id === decisionId });
+  const carriesOn = (run: { state: string }, left: number) => left === 0 && run.state === "waiting";
+  patchPage(store, issueId, ({ issue, decisions, runs }) => {
+    const left = (issue.openDecisions ?? 0) - 1;
+    return {
+      decisions: answered
+        ? decisions.map((row) =>
+            row._id === decisionId
+              ? { ...row, ...answered, state: "answered", closedById: me._id, closedAt: now }
+              : row,
+          )
+        : decisions.filter((row) => row._id !== decisionId),
+      runs: runs.map((run) =>
+        run._id === issue.run?.id && carriesOn(run, left)
+          ? { ...run, state: "answered", updatedAt: now }
+          : run,
+      ),
+    };
+  });
+  patchIssue(store, issueId, (issue) => {
+    const left = Math.max(0, (issue.openDecisions ?? 0) - 1);
+    return {
+      ...issue,
+      openDecisions: left === 0 ? undefined : left,
+      run:
+        issue.run && carriesOn(issue.run, left) ? { ...issue.run, state: "answered" } : issue.run,
+      updatedAt: now,
+    };
+  });
 }
 
 /** Optimistic comments carry a temporary id until the server's copy replaces them. */

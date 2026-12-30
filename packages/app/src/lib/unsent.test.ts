@@ -88,4 +88,16 @@ describe("unsent", () => {
     expect(stores.map((store) => store.read())).toEqual([[], []]);
     expect(one.map.size + two.map.size).toBe(0);
   });
+
+  it("signing out also drops what a page that isn't loaded has kept", () => {
+    const storage = {
+      "pantry-unsent:answers": "[]",
+      "something-else": "1",
+      getItem: () => null,
+      setItem: () => {},
+      removeItem: vi.fn(),
+    };
+    forgetUnsent(storage);
+    expect(storage.removeItem.mock.calls).toEqual([["pantry-unsent:answers"]]);
+  });
 });

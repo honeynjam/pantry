@@ -5,8 +5,15 @@ import { fail, notFound } from "./errors";
 import { requireChefsOn, worksIn } from "./chefs";
 import { decisionsOf, withdrawDecisionsOf } from "./decisions";
 import { isProject, issueSpaceId, type Project } from "./model";
-import { isChef, isRetired, isTerminal, normalizeTitle, type StatusCategory } from "./rules";
-import { reviewAfterMove, stopRun, stopRunAfterMove } from "./runMarkers";
+import {
+  isChef,
+  isRetired,
+  isTerminal,
+  normalizeTitle,
+  reviewAfterMove,
+  type StatusCategory,
+} from "./rules";
+import { stopRun, stopRunAfterMove } from "./runMarkers";
 import { getProjectForSpace, getSpace } from "./spaces";
 
 /**

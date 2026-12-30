@@ -37,7 +37,8 @@ export const screen: Screen<"needs-you"> = {
 
 type Items = NonNullable<ReturnType<typeof useNeedsYou>>;
 
-function NeedsYou({ data }: { data: WorkspaceData }) {
+/** The page without its shell. */
+export function NeedsYou({ data }: { data: WorkspaceData }) {
   const items = useNeedsYou();
   const lookups = useLookups(data);
   const chefs = usesChefs(data);

@@ -1,13 +1,21 @@
 "use client";
 
 import { api } from "@pantry/backend/api";
-import type { Id } from "@pantry/backend/dataModel";
+import type { Doc, Id } from "@pantry/backend/dataModel";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
 import { useMemo } from "react";
 import { toast } from "sonner";
-import { describeError } from "../screens/form-error";
-import { optimisticMove, optimisticUpdate } from "./optimistic";
+import { ignoreSecondClick } from "../lib/second-click";
+import { createUnsent } from "../lib/unsent";
+import { describeError, WENT_WRONG } from "../screens/form-error";
+import {
+  optimisticApprove,
+  optimisticCloseDecision,
+  optimisticMove,
+  optimisticSendBack,
+  optimisticUpdate,
+} from "./optimistic";
 
 export type IssueActions = ReturnType<typeof useIssueActions>;
 
@@ -45,6 +53,7 @@ export function useIssueActions() {
         statusId: Id<"statuses">,
         placement: { beforeId?: Id<"issues">; afterId?: Id<"issues"> } = {},
       ) => {
+        ignoreSecondClick();
         try {
           await move({ issueId, statusId, ...placement });
         } catch (err) {
@@ -53,5 +62,116 @@ export function useIssueActions() {
       },
     }),
     [update, move],
+  );
+}
+
+/** What was written to send an issue back with, by issue, and the answers to questions, by question. */
+export const sentBack = createUnsent<string>("sent-back");
+export const answers = createUnsent<{ picked: number | null; text: string }>("answers");
+
+/** A person's word on an issue in review. It's off Needs you on the click, and back there if the server refuses. */
+export function useReviewActions() {
+  const rawApprove = useMutation(api.inbox.approve);
+  const rawSendBack = useMutation(api.inbox.sendBack);
+  const approve = useMemo(
+    () => rawApprove.withOptimisticUpdate((store, args) => optimisticApprove(store, args)),
+    [rawApprove],
+  );
+  const sendBack = useMemo(
+    () => rawSendBack.withOptimisticUpdate((store, args) => optimisticSendBack(store, args)),
+    [rawSendBack],
+  );
+  return useMemo(
+    () => ({
+      /** For its chef to merge, which is `merger`. */
+      approve: async (issue: Pick<Doc<"issues">, "_id" | "key">, merger: string) => {
+        ignoreSecondClick();
+        try {
+          await approve({ issueId: issue._id, merge: true });
+          toast(`Approved ${issue.key}`, {
+            description: `${merger} merges it the next time it wakes.`,
+          });
+        } catch (err) {
+          toast.error(`Couldn't approve ${issue.key}`, {
+            description: describeError(err, WENT_WRONG),
+          });
+        }
+      },
+      sendBack: async (
+        by: Id<"members">,
+        issue: Pick<Doc<"issues">, "_id" | "key">,
+        comment: string,
+      ) => {
+        ignoreSecondClick();
+        sentBack.sending({ id: issue._id, by, value: comment });
+        try {
+          await sendBack({ issueId: issue._id, comment });
+          sentBack.drop(issue._id);
+        } catch (err) {
+          const reason = describeError(err, WENT_WRONG);
+          sentBack.refused(issue._id, reason);
+          toast.error(`Couldn't send ${issue.key} back`, {
+            description: `${reason} Your comment is kept.`,
+          });
+        }
+      },
+    }),
+    [approve, sendBack],
+  );
+}
+
+/** Closing a question. It goes on the click, and comes back with what was answered if the server refuses. */
+export function useDecisionActions() {
+  const rawAnswer = useMutation(api.decisions.answer);
+  const rawWithdraw = useMutation(api.decisions.withdraw);
+  const answer = useMemo(
+    () =>
+      rawAnswer.withOptimisticUpdate((store, { decisionId, ...answered }) =>
+        optimisticCloseDecision(store, decisionId, answered),
+      ),
+    [rawAnswer],
+  );
+  const withdraw = useMemo(
+    () =>
+      rawWithdraw.withOptimisticUpdate((store, { decisionId }) =>
+        optimisticCloseDecision(store, decisionId),
+      ),
+    [rawWithdraw],
+  );
+  return useMemo(
+    () => ({
+      /** Whether it was saved. */
+      answer: async (
+        by: Id<"members">,
+        decisionId: Id<"decisions">,
+        { picked, text }: { picked: number | null; text: string },
+      ): Promise<boolean> => {
+        ignoreSecondClick();
+        answers.sending({ id: decisionId, by, value: { picked, text } });
+        try {
+          await answer({
+            decisionId,
+            ...(picked !== null ? { optionIndex: picked } : {}),
+            ...(text.trim() ? { answer: text } : {}),
+          });
+          answers.drop(decisionId);
+          return true;
+        } catch (err) {
+          const reason = describeError(err, WENT_WRONG);
+          answers.refused(decisionId, reason);
+          toast.error("Couldn't save the answer", { description: reason });
+          return false;
+        }
+      },
+      withdraw: async (decisionId: Id<"decisions">) => {
+        ignoreSecondClick();
+        try {
+          await withdraw({ decisionId });
+        } catch (err) {
+          toast.error(describeError(err, "Couldn't drop the question."));
+        }
+      },
+    }),
+    [answer, withdraw],
   );
 }

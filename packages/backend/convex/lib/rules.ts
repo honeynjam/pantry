@@ -177,6 +177,28 @@ export function needsPersonReview(
   );
 }
 
+/** Whether a status change by anyone but the run itself ends the run the issue carries. */
+export const moveEndsRun = (
+  run: Pick<Doc<"runs">, "kind" | "state">,
+  to: StatusCategory,
+): boolean => run.state === "givenBack" || to !== (run.kind === "review" ? "review" : "started");
+
+/**
+ * Agent review across a status change. Coming back into review after "changes" is the next round;
+ * leaving review drops the verdict. Issues no agent ever reviewed carry nothing.
+ */
+export function reviewAfterMove(
+  issue: Pick<Doc<"issues">, "review">,
+  from: StatusCategory | undefined,
+  to: StatusCategory,
+): { review?: Doc<"issues">["review"] } {
+  if (!issue.review) return {};
+  if (to !== "review") return { review: undefined };
+  if (from === "review") return {};
+  const { byId, round } = issue.review;
+  return { review: { state: "waiting", round: round + 1, byId } };
+}
+
 /**
  * The person an issue's reviews and trouble go to: its assignee, or the owner of the chef it's
  * assigned to; with no assignee, whoever created it (or their chef's owner).

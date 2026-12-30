@@ -163,7 +163,10 @@ not what Git allows. To be sure, protect your main branch on GitHub, or give the
 
 For work in review you have two choices. **Send back** with a comment, and the same chef carries on with the same
 branch. Or finish it: merge it yourself and click **Move to Done**, or, where the chef may merge, click **Approve and
-merge**. It stays on your list until it's done.
+merge**.
+
+What you've dealt with leaves the list at once. If it can't be saved, Pantry says why and puts it back in its place,
+with the comment or answer you wrote.
 
 Everyone has their own list. Questions and work go to the issue's assignee, or to the person the chef belongs to.
 

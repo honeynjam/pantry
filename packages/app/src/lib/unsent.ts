@@ -42,6 +42,9 @@ function tabStorage(): TabStorage | undefined {
   }
 }
 
+/** What every store's key starts with. */
+const PREFIX = `${brand.name.toLowerCase()}-unsent:`;
+
 const stores = new Set<Pick<UnsentStore<unknown>, "clear" | "read">>();
 
 /** Asks before the tab closes on something that's still on its way. Convex only does while it's connected. */
@@ -53,7 +56,7 @@ if (typeof window !== "undefined") window.addEventListener("beforeunload", warnB
 
 /** Give it another `name` when the shape of `T` changes: a tab can reload into a newer release. */
 export function createUnsent<T>(name: string, storage = tabStorage()): UnsentStore<T> {
-  const key = `${brand.name.toLowerCase()}-unsent:${name}`;
+  const key = PREFIX + name;
   const listeners = new Set<() => void>();
   let entries = saved();
 
@@ -107,9 +110,16 @@ export function createUnsent<T>(name: string, storage = tabStorage()): UnsentSto
   return store;
 }
 
+/** What this member sent under `id`, while it hasn't arrived. */
+export const unsentValue = <T>(store: UnsentStore<T>, by: string, id: string): T | undefined =>
+  store.read().find((entry) => entry.id === id && entry.by === by)?.value;
+
 /** For signing out. */
-export function forgetUnsent() {
+export function forgetUnsent(storage = tabStorage()) {
   for (const store of stores) store.clear();
+  // And what pages that aren't loaded right now have kept.
+  for (const key of Object.keys(storage ?? {}))
+    if (key.startsWith(PREFIX)) storage?.removeItem(key);
 }
 
 /** What came back to this member: refused, or cut off by a reload. The oldest first. */
