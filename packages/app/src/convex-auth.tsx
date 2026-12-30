@@ -1,6 +1,6 @@
 "use client";
 
-import { ConvexProviderWithAuth, type ConvexReactClient } from "convex/react";
+import { ConvexProviderWithAuth } from "convex/react";
 import {
   useCallback,
   useEffect,
@@ -12,10 +12,16 @@ import {
   type ReactNode,
 } from "react";
 import type { PantryAuthClient } from "./auth-client";
-import { fetchTokenWithRetry, recoveryDelayMs } from "./convex-token";
+import { fetchTokenWithRetry, recoveryDelayMs, usableUntil } from "./convex-token";
 import { verifyOneTimeTokenFromUrl, type CrossDomainAuthActions } from "./cross-domain";
 import { presumedSession } from "./entry-state";
 import type { LastVisit } from "./last-visit";
+import type { LiveConvex } from "./live-connection";
+
+async function askForToken(authClient: PantryAuthClient) {
+  const result = await authClient.convex.token({ fetchOptions: { throw: false } });
+  return result.data?.token ?? null;
+}
 
 /**
  * Convex ↔ Better Auth bridge (replaces @convex-dev/better-auth's ConvexBetterAuthProvider).
@@ -29,7 +35,11 @@ import type { LastVisit } from "./last-visit";
  * Someone who was signed in on this device before most likely still is, so the token is asked for at the
  * same time as the session instead of after it. If the session turns out to be gone, that's a sign-out.
  */
-function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: LastVisit) {
+function useConvexAuthFromBetterAuth(
+  live: LiveConvex,
+  authClient: PantryAuthClient,
+  lastVisit: LastVisit,
+) {
   const { data, isPending, isRefetching, error, refetch } = authClient.useSession();
   const signedOut = useSyncExternalStore(lastVisit.subscribe, lastVisit.signedOut);
   const sessionId = presumedSession({ data, isPending, error }, lastVisit.session(), signedOut);
@@ -109,7 +119,7 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: La
   // Bumping this hands Convex a new fetchAccessToken, which makes it set auth again.
   const [recoveryRound, setRecoveryRound] = useState(0);
   const tokenFailures = useRef(0);
-  const cache = useRef<{ sessionId: string; token: string } | null>(null);
+  const cache = useRef<{ sessionId: string; token: string; until: number } | null>(null);
   const recoveryTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
     () => () => {
@@ -123,36 +133,45 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: La
       if (!sessionId || current.current?.sessionId !== sessionId) return null;
       const { signal } = current.current;
       const cached = cache.current;
-      if (!forceRefreshToken && cached?.sessionId === sessionId) return cached.token;
+      if (!forceRefreshToken && cached?.sessionId === sessionId && Date.now() < cached.until)
+        return cached.token;
 
       // Convex holds its connection until this returns, so don't keep retrying for a session that's gone.
-      const token = await fetchTokenWithRetry(
-        async () => {
-          const result = await authClient.convex.token({ fetchOptions: { throw: false } });
-          return result.data?.token ?? null;
-        },
-        { signal },
-      );
+      const token = await fetchTokenWithRetry(() => askForToken(authClient), { signal });
       if (signal.aborted) return null;
 
       if (token) {
-        cache.current = { sessionId, token };
+        cache.current = { sessionId, token, until: usableUntil(token, Date.now()) };
         tokenFailures.current = 0;
         return token;
       }
       cache.current = null;
       tokenFailures.current += 1;
       if (recoveryTimer.current) clearTimeout(recoveryTimer.current);
-      recoveryTimer.current = setTimeout(
-        () => setRecoveryRound((round) => round + 1),
-        recoveryDelayMs(tokenFailures.current),
-      );
+      recoveryTimer.current = setTimeout(() => {
+        // Unless it's back already: another round would sign out and in again under somebody's hands.
+        if (!live.convex.isSignedIn) setRecoveryRound((round) => round + 1);
+      }, recoveryDelayMs(tokenFailures.current));
       return null;
     },
     // recoveryRound is intentionally a dependency: a new function identity re-runs Convex's setAuth.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [authClient, sessionId, recoveryRound],
+    [live, authClient, sessionId, recoveryRound],
   );
+
+  // A tab that slept: with a token that has run out, get a new one before connecting. Only one try, and nothing is lost
+  // when it fails: Convex then connects with the old one, is refused, and goes the usual way.
+  const renewToken = useCallback(async () => {
+    if (!sessionId || current.current?.sessionId !== sessionId) return false;
+    const { signal } = current.current;
+    const cached = cache.current;
+    if (cached?.sessionId === sessionId && Date.now() < cached.until) return true;
+    const token = await askForToken(authClient).catch(() => null);
+    if (!token || signal.aborted) return false;
+    cache.current = { sessionId, token, until: usableUntil(token, Date.now()) };
+    return true;
+  }, [authClient, sessionId]);
+  useEffect(() => live.watch(renewToken), [live, renewToken]);
 
   return useMemo(
     () => ({
@@ -165,13 +184,13 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: La
 }
 
 export function ConvexBetterAuth({
-  client,
+  live,
   authClient,
   lastVisit,
   crossDomain = false,
   children,
 }: {
-  client: ConvexReactClient;
+  live: LiveConvex;
   authClient: PantryAuthClient;
   lastVisit: LastVisit;
   /** The auth client was created with `crossDomain: true` (Mac app). */
@@ -182,9 +201,9 @@ export function ConvexBetterAuth({
   const useAuth = useMemo(
     () =>
       function useAuthForConvex() {
-        return useConvexAuthFromBetterAuth(authClient, lastVisit);
+        return useConvexAuthFromBetterAuth(live, authClient, lastVisit);
       },
-    [authClient, lastVisit],
+    [live, authClient, lastVisit],
   );
 
   // Cross-domain only: finish a redirect-based sign-in that came back with ?ott=.
@@ -198,7 +217,7 @@ export function ConvexBetterAuth({
   }, [authClient, crossDomain]);
 
   return (
-    <ConvexProviderWithAuth client={client} useAuth={useAuth}>
+    <ConvexProviderWithAuth client={live.convex} useAuth={useAuth}>
       {children}
     </ConvexProviderWithAuth>
   );

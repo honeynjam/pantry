@@ -1,6 +1,5 @@
 "use client";
 
-import { ConvexReactClient } from "convex/react";
 import { createContext, useContext, type ReactNode } from "react";
 import { toast } from "sonner";
 import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
@@ -8,6 +7,7 @@ import { ConvexBetterAuth } from "./convex-auth";
 import { createLastVisit, deviceStorage, onDeviceStorage, type LastVisit } from "./last-visit";
 import { createHeldQueries, type HeldQueries } from "./lib/held-queries";
 import { forgetUnsent } from "./lib/unsent";
+import { createLiveConvex, type LiveConvex } from "./live-connection";
 
 const AuthClientContext = createContext<PantryAuthClient | null>(null);
 
@@ -51,14 +51,14 @@ export function useSignOut(): () => void {
  */
 const clients = new Map<
   string,
-  { convex: ConvexReactClient; auth: PantryAuthClient; lastVisit: LastVisit; held: HeldQueries }
+  { live: LiveConvex; auth: PantryAuthClient; lastVisit: LastVisit; held: HeldQueries }
 >();
 
 function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDomain: boolean) {
   const key = `${convexUrl}|${authBaseUrl ?? ""}|${crossDomain ? "cross-domain" : "same-origin"}`;
   let entry = clients.get(key);
   if (!entry) {
-    const convex = new ConvexReactClient(convexUrl);
+    const live = createLiveConvex(convexUrl);
     const lastVisit = createLastVisit({
       server: convexUrl,
       store: deviceStorage(),
@@ -71,10 +71,10 @@ function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDom
       toast.dismiss();
     });
     entry = {
-      convex,
+      live,
       auth: createPantryAuthClient(authBaseUrl, { crossDomain }),
       lastVisit,
-      held: createHeldQueries(convex),
+      held: createHeldQueries(live.convex),
     };
     clients.set(key, entry);
   }
@@ -94,14 +94,9 @@ export function PantryProviders({
   crossDomain?: boolean;
   children: ReactNode;
 }) {
-  const { convex, auth, lastVisit, held } = getClients(convexUrl, authBaseUrl, crossDomain);
+  const { live, auth, lastVisit, held } = getClients(convexUrl, authBaseUrl, crossDomain);
   return (
-    <ConvexBetterAuth
-      client={convex}
-      authClient={auth}
-      lastVisit={lastVisit}
-      crossDomain={crossDomain}
-    >
+    <ConvexBetterAuth live={live} authClient={auth} lastVisit={lastVisit} crossDomain={crossDomain}>
       <AuthClientContext value={auth}>
         <LastVisitContext value={lastVisit}>
           <HeldQueriesContext value={held}>{children}</HeldQueriesContext>

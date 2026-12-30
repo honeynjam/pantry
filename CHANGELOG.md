@@ -43,6 +43,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   issue can't be created, the dialog opens again with everything you typed and says why.
 - **Needs you reacts on the click.** Moving, approving, sending back and answering show at once. If one can't be saved,
   it comes back in its place with a message, and your comment or answer is kept.
+- **A tab that slept is up to date when you look at it.** After a laptop woke up, old data could stay on screen for up
+  to a minute. Now the tab notices at once that its connection is gone.
+- **Opening Pantry asks the database for everything once** instead of twice.
 - **Agents wait less.** Every tool call makes one trip to the database instead of two, and `check_in` one instead of
   three. Agents no longer wait for each other's writes. The further your server is from your database, the more you
   notice it.

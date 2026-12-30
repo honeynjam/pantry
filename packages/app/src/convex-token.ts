@@ -51,6 +51,25 @@ export async function fetchTokenWithRetry(
   return null;
 }
 
+/** Convex replaces a token this long before it runs out, and so do we. */
+const LEEWAY_MS = 10_000;
+
+/**
+ * Until when a token that was just fetched can be used, by this device's clock. The token says how long it lasts;
+ * its own times are the server's, and this clock may be wrong. One that can't be read counts as good: the server
+ * decides, and Convex asks for another when it's refused.
+ */
+export function usableUntil(token: string, fetchedAt: number): number {
+  try {
+    const payload = token.split(".")[1]!.replace(/-/g, "+").replace(/_/g, "/");
+    const { iat, exp } = JSON.parse(atob(payload)) as { iat?: number; exp?: number };
+    if (typeof iat !== "number" || typeof exp !== "number") return Infinity;
+    return fetchedAt + (exp - iat) * 1000 - LEEWAY_MS;
+  } catch {
+    return Infinity;
+  }
+}
+
 /**
  * After a failed round of attempts while a session still exists, try again after this long:
  * 3s, 6s, 12s, … capped at 60s. `failures` counts consecutive failed rounds (1-based).

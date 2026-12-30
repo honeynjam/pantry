@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { fetchTokenWithRetry, recoveryDelayMs } from "./convex-token";
+import { fetchTokenWithRetry, recoveryDelayMs, usableUntil } from "./convex-token";
 
 const noSleep = vi.fn(async () => {});
 
@@ -55,5 +55,19 @@ describe("recoveryDelayMs", () => {
     expect([1, 2, 3, 4, 5, 6, 7, 20].map(recoveryDelayMs)).toEqual([
       3000, 6000, 12000, 24000, 48000, 60000, 60000, 60000,
     ]);
+  });
+});
+
+describe("usableUntil", () => {
+  const token = (payload: object) =>
+    `x.${btoa(JSON.stringify(payload)).replace(/\+/g, "-").replace(/\//g, "_").replace(/=/g, "")}.y`;
+
+  it("counts from when it was fetched, not by the server's clock", () => {
+    expect(usableUntil(token({ iat: 100, exp: 1000, name: "Zoë ÿ?>" }), 5_000_000)).toBe(5_890_000);
+  });
+
+  it("takes a token it can't read for good", () => {
+    expect(usableUntil("nonsense", 1)).toBe(Infinity);
+    expect(usableUntil(token({ exp: 1000 }), 1)).toBe(Infinity);
   });
 });

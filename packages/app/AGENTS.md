@@ -34,6 +34,9 @@ are on top of it.
   row is back for a moment when the list opens.
 - A page that opens from its copy is drawn in one go with the shell, which only then finds out it's on a phone. What
   measures itself has to do it again when `useSidebar().isSheet` changes.
+- The Convex client comes from `createLiveConvex` (src/live-connection.ts), never `new ConvexReactClient`: it notices
+  when the connection died while the computer slept. Its tests also pin `initialAuthTokenReuse`, which Convex calls
+  experimental; run them before you update Convex. scripts/perf/wake.py measures waking.
 - Queries that stay live without a screen go through `useHeldQueries` (src/lib/held-queries.ts), never Convex's
   `prewarmQuery`, which goes on after signing out. A held list is sent again on every change to it, so hold few and not
   for long. What a page waits for is fetched when its link looks like it's next: add it to `fetchAhead`
