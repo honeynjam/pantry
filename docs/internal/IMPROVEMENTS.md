@@ -389,8 +389,8 @@ for 120 reviews, because all rows draw again on every update and every row mount
 | `/needs-you`, `/chefs/[id]` | – | 400 kB, 409 kB |
 
 What's in the list page (1,336 kB raw): Next and React 441, Base UI 179, Motion 140, Convex 84, dnd-kit 38 (only on
-the board in October), Sonner 34, tailwind-merge 27, cmdk with its Radix dialog 46, and 200 of Pantry's own. The
-settings page has the importer on top: 80 kB raw with the CSV parser, on every settings page.
+the board in October), Sonner 34, tailwind-merge 27, cmdk with its Radix dialog 46 (the dialog is gone since PAN-71),
+and 200 of Pantry's own. The settings page has the importer on top: 80 kB raw with the CSV parser, on every settings page.
 
 ### Targets
 
@@ -571,6 +571,73 @@ Every one of these downloads 261 to 618 kB over the live connection, because eac
 | Board (173 cards) | 320 ms | 731 ms |
 | Issue | 278 ms | 686 ms |
 
+## Round two: moving around, reloading and waiting (30 Dec 2026, PAN-54 to PAN-71)
+
+Same data, machine and way of measuring as the starting point above. Production builds of `aba1f4b`, median of 7.
+
+| From click to content | near | split | far |
+|---|---|---|---|
+| Open an issue (173 rows) | 139 → **47** ms | 301 → **51** ms | **147** ms |
+| Back to the list (173 rows) | 175 → **94** ms | 333 → **95** ms | **92** ms |
+| List to board (173 rows) | 135 → **76** ms | 263 → **81** ms | **75** ms |
+| Board to list (173 rows) | 149 → **87** ms | 274 → **86** ms | **85** ms |
+| Open an issue (621 rows) | 162 → **70** ms | 336 → **83** ms | **146** ms |
+| Back to the list (621 rows) | 349 → **245** ms | 479 → **249** ms | **251** ms |
+| Another space (173 rows) | 183 → **96** ms | 334 → **97** ms | **99** ms |
+| Space to My issues | 191 → 175 ms | 173 → 176 ms | 161 ms |
+| My issues to Home | 42 → 36 ms | 37 → 40 ms | 37 ms |
+| Home to Settings | 92 → **23** ms | 184 → **23** ms | **23** ms |
+| Settings to a space | 181 → **84** ms | 326 → **83** ms | **85** ms |
+
+`far` had no starting point. None of these moves asks the web server for a page any more. They download 0 to 9 kB
+instead of 261 to 618; a space nobody opened yet still costs its list (127 kB for 300 rows). What's left is drawing, so
+the distance hardly counts. Two waits stay: opening an issue from far away (title and properties are there at once, the
+text follows after 147 ms), and My issues, which draws every row of the seeded owner.
+
+| Reloading, files cached | near | split | far |
+|---|---|---|---|
+| Home | 100 → 97 ms | 129 → 131 ms | 119 ms |
+| My issues | **252** ms | **281** ms | **272** ms |
+| List (173 rows) | 349 → **178** ms | 744 → **209** ms | **201** ms |
+| List (621 rows) | **324** ms | **357** ms | **346** ms |
+| Board (173 cards) | 320 → **161** ms | 731 → **192** ms | **184** ms |
+| Issue | 278 → **117** ms | 686 → **149** ms | **141** ms |
+
+That's what the device kept from the last visit. Something it never opened waits for the database as before, but not
+for a page made on request.
+
+| Other waits | Before | Now |
+|---|---|---|
+| A Mac slept 2 minutes, until a change made elsewhere shows (near / split / far) | 57.2 s | **76 / 170 / 452 ms** |
+| The same after 16 minutes, with a sign-in token that ran out (near) | 57.4 s | **162 ms** |
+| After 2 minutes, when the network needs 2 s to come back (near) | 57.2 s | **2.1 s**, those 2 included |
+| New issue: the dialog starts to close (40 ms each way) | 158 ms | **4 ms** |
+| Ticking a filter or "Group by" (173 rows) | 260 ms (split) | **34 and 37 ms** (far; up to 82 when all rows come back) |
+| Needs you, Move to Done (40 ms each way) | 163 ms | **30 ms** |
+| ⌘K: the first matching issue after a key (near) | 190 ms | **9–18 ms** |
+| Deleting 20 issues in the list of 621 (near) | 1.8 s | **265 ms** |
+| An agent's `get_issue` (40 ms each way) | 184 ms | **93 ms** |
+| An agent's `check_in` (40 ms each way) | 320 ms | **110 ms** |
+
+On a Mac the clock that Convex's timers use stands still during sleep, so its 60 seconds of silence only start to count
+after waking. Where the clock runs on, waking took 226 ms and takes 77 now.
+
+20 comments at once on different issues all go through, and so do 20 new issues at once in one space (100 of 100 with
+the client's own retries, the slowest after 2.6 s).
+
+**Targets of PAN-55, on a list of 173:**
+
+- Any move under 100 ms: met, except to My issues. Opening an issue under 60 ms: met near and split, not far.
+- No page request and no sidebar data when moving around: met.
+- Reloading a list, board or issue under 300 ms: met.
+- A click on a filter, Create or Needs you shows in under 80 ms: met, but for one click of 14 on a filter, at 82.
+- Page sizes from PAN-35: met. The 15 kB of the palette's dialog library paid for what came in: the list is 422 kB as
+  before, the board 429 (428), an issue 411 (408), sign-in 247 (241).
+
+**Not measured:** a live install after these changes, real Safari and Firefox (only WebKit, Safari's engine, and not for
+speed), a real phone, a laptop that really slept (the script suspends the page and holds back its connection), the Mac
+app, and Vercel's gain from the direct sign-in check (PAN-61); a plain Next server gains nothing from that one.
+
 ## How to re-measure
 
 ```bash
@@ -588,7 +655,9 @@ python3 scripts/perf/page-ready.py http://localhost:3340 owner.json --cpu 1,4 [-
 node scripts/perf/slow-proxy.mjs --ms 40 3340:3341 3380:3370 3381:3371
 python3 scripts/perf/first-paint.py http://localhost:3340 owner.json --cpu 1
 # with the distances of a real install (near, split or far), from the same build:
-node scripts/perf/topo-proxy.mjs split --web 3340:3341 --convex 3380:3370
+# (--direct-sign-in: like a Vercel install since PAN-61, where sign-in checks go straight to Convex)
+node scripts/perf/topo-proxy.mjs split --web 3340:3341 --convex 3380:3370 --direct-sign-in
 python3 scripts/perf/nav.py http://localhost:3340 owner.json --json nav.json   # moves inside the open app
 python3 scripts/perf/reload.py http://localhost:3340 owner.json                # reloading, files cached
+python3 scripts/perf/wake.py http://localhost:3340 owner.json --asleep 120     # waking a tab that slept
 ```

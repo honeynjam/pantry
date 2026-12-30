@@ -1,9 +1,9 @@
 """How long a tab that slept shows old data (docs/internal/IMPROVEMENTS.md, PAN-67).
 
 The tab sleeps the way a computer makes it: no timer runs, the connection is dead but looks open, and what's sent into
-it gets no answer. Meanwhile an issue in the list gets another title, for every tab its own. From the moment the tab is visible again it's
-timed until that title shows. Run it through topo-proxy.mjs. It renames issues: only use a test database, and not two
-of these on one list at a time.
+it gets no answer. Meanwhile an issue in the list gets another title, for every tab its own. From the moment the tab is
+visible again it's timed until that title shows. Run it through topo-proxy.mjs. It renames issues: only use a test
+database, and not two of these on one list at a time.
 
     python3 scripts/perf/wake.py http://localhost:3340 owner.json [--asleep 120] [--clock stops|runs] [--runs 5]
         [--offline 0 [--unnoticed]] [--browser chromium] [--path /spaces/OPS] [--json out.json]
