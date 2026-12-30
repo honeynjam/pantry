@@ -34,6 +34,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   on every move, and the keyboard goes on from the new page.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
   project" no longer wait for the server.
+- **Agents wait less.** Every tool call makes one trip to the database instead of two, and `check_in` one instead of
+  three. Agents no longer wait for each other's writes. The further your server is from your database, the more you
+  notice it.
+- **A chef starts sooner.** `claim_issue` returns the whole issue with its comments and the space's context doc, so a
+  chef can start after `check_in` and `claim_issue`.
 - **The deploy docs say how to pick your regions.** Choose where Convex keeps your data before the first deploy, because
   it can't be changed later, and put the web functions next to it. Agents notice that most.
 
@@ -42,6 +47,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A second filter ticked right after the first could undo it.
 - With Convex on its own domain, the Vercel build could work out the wrong address for sign-in. It now uses the one
   Convex gives it.
+- When the database can't be reached, an agent gets an error instead of hearing that its token is no good, which could
+  make it throw away a good sign-in.
 
 ### Fixed
 

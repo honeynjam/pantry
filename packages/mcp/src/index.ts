@@ -2,6 +2,7 @@
 // used by apps/web (/api/mcp, /api/oauth/*, /.well-known/*).
 export { createVerifyToken, type PantryAuthExtra } from "./auth";
 export { convexBackend, type Backend } from "./backend";
+export { createToolCaller } from "./call";
 export {
   authorizationServerMetadata,
   createOAuthHandlers,

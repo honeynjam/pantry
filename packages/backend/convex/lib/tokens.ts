@@ -41,3 +41,29 @@ export const TOKEN_TOUCH_INTERVAL_MS = 10 * 60 * 1000;
 export function shouldTouch(lastUsedAt: number | undefined, now: number): boolean {
   return lastUsedAt === undefined || now - lastUsedAt >= TOKEN_TOUCH_INTERVAL_MS;
 }
+
+/** What only a clock can say about the token of a call that read something. */
+export type TokenTimes = { expiresAt: number | null; lastUsedAt: number | null };
+
+/**
+ * A tool's answer with its token's times, for the route to look at: Convex can repeat a cached answer for some
+ * seconds after the token expired, and a query can't write down that the token was used. A web app up to 0.1.43 sends
+ * no `resource` and gets the bare answer. The type stays the answer's; `unstamp` takes it apart again.
+ */
+export function stamp<T>(
+  answer: T,
+  token: { expiresAt?: number; lastUsedAt?: number },
+  resource: string | undefined,
+): T {
+  if (resource === undefined) return answer;
+  const times: TokenTimes = {
+    expiresAt: token.expiresAt ?? null,
+    lastUsedAt: token.lastUsedAt ?? null,
+  };
+  return { answer, times } as T;
+}
+
+/** The other half of `stamp`. */
+export function unstamp<T>(stamped: T): { answer: T; times: TokenTimes } {
+  return stamped as { answer: T; times: TokenTimes };
+}

@@ -39,6 +39,10 @@ The command you pasted asks Pantry whether there's something to do. Only then it
 calls `check_in`, does what it says, and stops. The agent doesn't have to remember anything: its rules, what it has,
 what came back and what's ready all come from Pantry.
 
+Two calls are enough to start on an issue. `check_in` says which one, and `claim_issue` takes it and returns all of it:
+the description, the last 50 comments, answered questions, what chefs did on it before, and the space's
+[context doc](/docs/context-docs).
+
 Nobody is there to click "allow", so the command says what the agent may do without asking:
 
 - **Claude Code**: use Pantry, edit files, search the web, and run `git`, `npm`, `npx`, `pnpm`, `yarn` and `bun`. A

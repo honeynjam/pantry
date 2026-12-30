@@ -183,6 +183,7 @@ describe("a chef's token", () => {
       s.t.mutation(api.mcp.updateSpace, { token, space: "PAN", name: "X" }),
       s.t.mutation(api.mcp.updateSpaceContext, { token, space: "PAN", body: "x" }),
       s.t.mutation(api.mcp.archiveProject, { token, space: "PAN", project: "Launch" }),
+      s.t.mutation(api.mcp.unarchiveProject, { token, space: "PAN", project: "Launch" }),
       s.t.mutation(api.mcp.updateStatus, { token, status: "Todo", name: "x" }),
       s.t.mutation(api.mcp.reorderStatuses, { token, statuses: [] }),
     ];
@@ -255,6 +256,31 @@ describe("claiming", () => {
     expect(await messageOf(claim(s, toast.token, later.key))).toMatch(/isn't in your station/);
     expect((await checkIn(s, toast.token)).ready.map((row) => row.key)).toEqual([bug.key]);
     await claim(s, toast.token, bug.key);
+  });
+
+  it.each(["work", "review"] as const)("returns all a chef needs to start (%s)", async (does) => {
+    const s = await setUp();
+    const { token } = await hire(s, "Toast", does);
+    const issue = { description: "Steps…", ...(does === "review" ? { status: "In Review" } : {}) };
+    const { key } = await mcpIssue(s, "Fix login", issue);
+    await s.t.mutation(api.mcp.createSubIssue, { token: s.token, parent: key, title: "Test it" });
+    const issueId = (await issueRow(s.t, key))!._id;
+    const words = { issueId, authorId: s.memberId, via: "app" as const };
+    await s.t.run(async (ctx) => {
+      for (let i = 0; i < 60; i++) await ctx.db.insert("comments", { ...words, body: `c${i}` });
+    });
+
+    const claimed = await claim(s, token, key);
+    expect(claimed.issue).toEqual(await s.t.query(api.mcp.getIssue, { token, key }));
+    expect(claimed.spaceContext).toEqual(
+      await s.t.query(api.mcp.getSpaceContext, { token, space: "PAN" }),
+    );
+    expect(claimed.issue).toMatchObject({ description: "Steps…", subIssues: [{}], runs: [{}] });
+    // A long thread is cut to its last 50 comments, as in get_issue.
+    expect(claimed.issue.comments.map((comment) => comment.body)).toEqual(
+      Array.from({ length: 50 }, (_, i) => `c${i + 10}`),
+    );
+    expect(claimed.spaceContext.context).toMatch(/pnpm test/);
   });
 
   it("needs all of one set of labels and any of the other", async () => {

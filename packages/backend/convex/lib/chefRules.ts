@@ -5,8 +5,11 @@ import { brand } from "./brand";
  * copied part is one short paragraph and better rules reach every chef with the next update.
  */
 
+const CLAIM =
+  "Take one issue at a time with claim_issue. It returns the whole issue, comments included, and the space's context doc: read both before you start, no other call needed. To carry on with an issue you already have, read them with get_issue and get_space_context.";
+
 const REVIEWS = [
-  "Take one issue at a time with claim_issue, then read it with get_issue and get_space_context.",
+  CLAIM,
   "Review the change itself (claim_issue gives you its branch and preview) against what the issue asks for. Don't rely on what the chef that made it says about it.",
   "Run the project's checks and look for bugs.",
   "Finish with review_issue: approved, or changes with exactly what has to change.",
@@ -15,7 +18,7 @@ const REVIEWS = [
 ];
 
 const WORKS = [
-  "Take one issue at a time with claim_issue, then read it with get_issue, comments included, and get_space_context before you start.",
+  CLAIM,
   "If it's code, work on a branch of its own in its own worktree. If claim_issue gives you a branch, the work was started before: carry on with that one.",
   "Call update_run with the branch as soon as you have one, then every 20 minutes or so while you work. After 45 quiet minutes your next session takes over, thinking this one stopped.",
   "If another session or thread does the work and keeps running after you stop, record it with update_run (thread) and check on it every time you wake.",

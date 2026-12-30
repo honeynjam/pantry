@@ -2,8 +2,9 @@ import { ConvexError } from "convex/values";
 import type { Doc } from "../_generated/dataModel";
 import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import { brand } from "./brand";
+import { isOurResource } from "./oauth";
 import { isChef, isPerson, isRetired, type Chef, type Person } from "./rules";
-import { MAX_TOKEN_LENGTH, sha256Hex } from "./tokens";
+import { MAX_TOKEN_LENGTH, sha256Hex, shouldTouch } from "./tokens";
 
 type AnyCtx = QueryCtx | MutationCtx | ActionCtx;
 
@@ -61,19 +62,26 @@ export async function requireOwner(ctx: QueryCtx | MutationCtx): Promise<Person>
   return me;
 }
 
-export type TokenOwner = { apiToken: Doc<"apiTokens">; member: Doc<"members"> };
+export type TokenOwner = {
+  apiToken: Doc<"apiTokens">;
+  member: Doc<"members">;
+  /** The connection behind an app's token (Claude, ChatGPT…). Personal API tokens have none. */
+  grant: Doc<"oauthGrants"> | null;
+};
 
 /**
  * The API token behind an MCP call and the member it acts as. Every public MCP function calls this
  * first (spec §10b): the plain token is hashed and looked up; a revoked or unknown token, or one
  * whose member is gone, is rejected. Everything the caller touches is then resolved inside
- * `member.workspaceId`.
+ * `member.workspaceId`. The route asks nothing before a tool runs, so for a tool this is the only
+ * check: pass on `resource`, the address the agent called.
  */
 export async function requireToken(
   ctx: QueryCtx | MutationCtx,
   token: string,
+  resource?: string,
 ): Promise<TokenOwner> {
-  const owner = await findToken(ctx, token);
+  const owner = await findToken(ctx, token, resource);
   if (!owner) {
     throw new ConvexError({
       code: "INVALID_TOKEN",
@@ -83,10 +91,30 @@ export async function requireToken(
   return owner;
 }
 
+/** `requireToken` for a tool that writes. It notes the use along the way, so no agent waits for that. */
+export async function requireTokenToWrite(
+  ctx: MutationCtx,
+  token: string,
+  resource?: string,
+): Promise<TokenOwner> {
+  const owner = await requireToken(ctx, token, resource);
+  await noteTokenUse(ctx, owner.apiToken);
+  return owner;
+}
+
+/** Records use of a token, at most once per 10 minutes (spec §10b). Returns whether it wrote. */
+export async function noteTokenUse(ctx: MutationCtx, apiToken: Doc<"apiTokens">): Promise<boolean> {
+  const now = Date.now();
+  if (!shouldTouch(apiToken.lastUsedAt, now)) return false;
+  await ctx.db.patch("apiTokens", apiToken._id, { lastUsedAt: now });
+  return true;
+}
+
 /** `requireToken` without the throw: null for anything that isn't a live token. */
 export async function findToken(
   ctx: QueryCtx | MutationCtx,
   token: string,
+  resource?: string,
 ): Promise<TokenOwner | null> {
   const trimmed = token.trim();
   if (!trimmed.startsWith(brand.tokenPrefix) || trimmed.length > MAX_TOKEN_LENGTH) return null;
@@ -97,8 +125,12 @@ export async function findToken(
     .first();
   if (!apiToken || apiToken.revokedAt !== undefined) return null;
   // OAuth access tokens expire (convex/oauth.ts); personal API tokens have no expiresAt. The MCP
-  // route also checks `expiresAt` from mcp.verifyToken, since a cached query result can be stale.
+  // route also checks `expiresAt` itself, since a cached query result can be stale.
   if (apiToken.expiresAt !== undefined && apiToken.expiresAt <= Date.now()) return null;
+  // They also end with their connection, and are only good at the address they were made for (RFC 8707).
+  const grant = apiToken.grantId ? await ctx.db.get("oauthGrants", apiToken.grantId) : null;
+  if (apiToken.grantId && (!grant || grant.revokedAt !== undefined)) return null;
+  if (grant && resource !== undefined && !isOurResource(resource, grant.resource)) return null;
   const member = await ctx.db.get("members", apiToken.memberId);
   if (!member || member.workspaceId !== apiToken.workspaceId) return null;
   if (isChef(member)) {
@@ -107,17 +139,24 @@ export async function findToken(
     if (workspace?.chefs !== true || isRetired(member)) return null;
     if (!(await ctx.db.get("members", member.chef.ownerId))) return null;
   } else if (member.userId !== apiToken.userId) return null;
-  return { apiToken, member };
+  return { apiToken, member, grant };
 }
 
 /** The chef behind an MCP call; a person's token gets an error that says how to get a chef's. */
-export async function requireChef(ctx: QueryCtx | MutationCtx, token: string): Promise<Chef> {
-  return (await requireChefToken(ctx, token)).chef;
+export async function requireChefToken(
+  ctx: QueryCtx | MutationCtx,
+  token: string,
+  resource?: string,
+) {
+  return onlyChef(await requireToken(ctx, token, resource));
 }
 
-/** `requireChef` with the token's row, for what the app keeps about its agent. */
-export async function requireChefToken(ctx: QueryCtx | MutationCtx, token: string) {
-  const { member, apiToken } = await requireToken(ctx, token);
+/** `requireChefToken` for a tool that writes: see `requireTokenToWrite`. */
+export async function requireChefToWrite(ctx: MutationCtx, token: string, resource?: string) {
+  return onlyChef(await requireTokenToWrite(ctx, token, resource)).chef;
+}
+
+function onlyChef({ member, apiToken }: TokenOwner): { chef: Chef; apiToken: Doc<"apiTokens"> } {
   if (isChef(member)) return { chef: member, apiToken };
   throw new ConvexError({
     code: "NOT_A_CHEF",

@@ -107,7 +107,7 @@ export function chefPrompt({ name, does }: ChefWork): string {
     does === "review"
       ? "Never push, merge, deploy or change the code."
       : "Never push to the main branch, merge, deploy or publish unless check_in says that issue is yours to merge.";
-  return `You are ${name}, a chef in ${brand.name}: an agent that works by itself, with nobody reading its replies. Call check_in on the ${chefServerName(name)} MCP server, follow the rules it returns and do what \`next\` says. ${never} If that server is out of reach, stop.`;
+  return `You are ${name}, a chef in ${brand.name}: an agent that works by itself, with nobody reading its replies. Call check_in on the ${chefServerName(name)} MCP server, follow the rules it returns and do what \`next\` says. When that's an issue to claim, claim_issue returns all of it and the space's context doc: after those two calls you can start. ${never} If that server is out of reach, stop.`;
 }
 
 // ---------------------------------------------------------------------------------------------

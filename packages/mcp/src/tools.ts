@@ -5,8 +5,8 @@ import { PRIORITY_NAMES } from "@pantry/backend/priority";
 import { PALETTE, SPACE_KEY_PATTERN } from "@pantry/backend/validate";
 import type { FunctionArgs } from "convex/server";
 import { z } from "zod";
-import type { PantryAuthExtra } from "./auth";
-import type { Backend } from "./backend";
+import type { CallExtra } from "./auth";
+import type { Backend, ToolBackend } from "./backend";
 
 /**
  * The MCP tools (spec §6, §10b "MCP tools"): issue work plus organising (spaces, context docs,
@@ -36,7 +36,8 @@ export const SERVER_INSTRUCTIONS = [
 export const CHEF_INSTRUCTIONS = [
   `${brand.name} is an issue tracker, and you're one of its chefs: an agent with your own name, job and limits. Everything you do shows under your name.`,
   `Call check_in first every time you start, follow the \`rules\` it returns and do what \`next\` says. It returns everything you need, so you don't have to remember anything.`,
-  `Take issues with claim_issue instead of moving them yourself, then read them with get_issue and get_space_context.`,
+  `Take issues with claim_issue instead of moving them yourself. It returns the whole issue with its comments, and the space's context doc: read both and you can start.`,
+  `Only to carry on with an issue you already have, read it with get_issue and get_space_context.`,
   `Keep update_run current while you work, and finish with hand_over, review_issue or release_issue.`,
   `Never push to the main branch, merge, deploy or publish unless \`merging\` in check_in or claim_issue says that issue is yours to merge.`,
   `When you need a call only a person can make (pricing, copy, which approach), raise it with ask_decision and leave that issue until it's answered.`,
@@ -369,7 +370,7 @@ function userMessage(err: unknown): string | null {
 type Links = { issue: (key: string) => string; space: (key: string) => string };
 type Run<S extends z.ZodType> = (
   args: z.infer<S>,
-  call: { token: string; backend: Backend; links: Links },
+  call: { token: string; backend: ToolBackend; links: Links },
 ) => Promise<unknown>;
 
 /** Whose token is calling: a person's (their agent works as them) or a chef's own. */
@@ -378,6 +379,8 @@ export type Audience = "people" | "chefs";
 type ToolDef<S extends z.ZodType> = {
   title: string;
   description: string;
+  /** What a chef reads instead. Without it, the same minus `READ_FIRST`: `claim_issue` brings the context doc. */
+  forChefs?: string;
   readOnly: boolean;
   /** Changes that can't be undone (deleting). */
   destructive?: boolean;
@@ -403,6 +406,7 @@ export const tools = {
   get_space_context: tool({
     title: "Get space context",
     description: `Read a space's context doc (what it is, how to work in it, conventions) and its project names. Call this first, before starting work on any issue in the space: the space is the part of the issue key before the dash (${KEY}-42 → ${KEY}).`,
+    forChefs: `Read a space's context doc (what it is, how to work in it, conventions) and its project names. claim_issue already gave you the one for the issue you claimed; this is for other spaces.`,
     readOnly: true,
     schema: schemas.get_space_context,
     run: ({ space }, { token, backend }) =>
@@ -621,9 +625,15 @@ export const tools = {
     readOnly: true,
     schema: schemas.check_in,
     run: async (_args, { token, backend, links }) => {
-      // First, so the app knows this chef runs even if reading its desk fails.
-      await backend.mutation(api.mcp.markCheckIn, { token });
-      const desk = await backend.query(api.mcp.checkIn, { token });
+      // Together, so the chef waits once. Both to their end: marking it is how the app knows this chef runs, even
+      // if reading its desk fails.
+      const [marked, read] = await Promise.allSettled([
+        backend.mutation(api.mcp.markCheckIn, { token }),
+        backend.query(api.mcp.checkIn, { token }),
+      ]);
+      if (marked.status === "rejected") throw marked.reason;
+      if (read.status === "rejected") throw read.reason;
+      const desk = read.value;
       const linked = <T extends { key: string }>(row: T) => ({ ...row, url: links.issue(row.key) });
       return {
         ...desk,
@@ -637,7 +647,7 @@ export const tools = {
   claim_issue: tool({
     title: "Claim issue",
     only: "chefs",
-    description: `For chefs: take an issue before you work on it or review it. It's refused, with the reason, if another chef has it, it isn't in your station, or you're at your limit; then move on. Taking work assigns the issue to you and moves it to In Progress; taking a review leaves both alone. If the work was started before, you get its branch: carry on with that one. For work, \`merging\` says what to do when it's done: hand it over, or merge it. Read the issue with get_issue and the space's context with get_space_context next.`,
+    description: `For chefs: take an issue before you work on it or review it. It's refused, with the reason, if another chef has it, it isn't in your station, or you're at your limit; then move on. Taking work assigns the issue to you and moves it to In Progress; taking a review leaves both alone. You get everything you need to start, so there's nothing left to look up: \`issue\` is what get_issue returns (description, the last 50 comments, answered questions, earlier runs) and \`spaceContext\` what get_space_context returns. If the work was started before, you get its branch: carry on with that one. For work, \`merging\` says what to do when it's done: hand it over, or merge it.`,
     readOnly: false,
     schema: schemas.claim_issue,
     run: async ({ key }, { token, backend, links }) => {
@@ -694,8 +704,8 @@ export type ToolName = keyof typeof tools;
 /**
  * Registers the tools `audience` can use on `server`: a person's agent never sees the chefs' tools, and a
  * chef never sees the ones kept for people. Each call reads the token and the instance URL from
- * `ctx.http.authInfo` (set by `withMcpAuth` + `createVerifyToken`) and passes the raw token to Convex,
- * which re-checks it: the Convex functions are public.
+ * `ctx.http.authInfo` (set by `createToolCaller`, or by `withMcpAuth` + `createVerifyToken` for a batch) and
+ * passes the raw token to Convex, which checks it: the Convex functions are public.
  */
 export function registerTools(
   server: McpServer,
@@ -707,7 +717,10 @@ export function registerTools(
       toolName,
       {
         title: def.title,
-        description: def.description,
+        description:
+          audience === "chefs"
+            ? (def.forChefs ?? def.description.replace(READ_FIRST, "").trimEnd())
+            : def.description,
         inputSchema: def.schema,
         annotations: {
           readOnlyHint: def.readOnly,
@@ -717,7 +730,7 @@ export function registerTools(
       },
       async (args: unknown, ctx: ServerContext): Promise<CallToolResult> => {
         const auth = ctx.http?.authInfo;
-        const extra = auth?.extra as PantryAuthExtra | undefined;
+        const extra = auth?.extra as CallExtra | undefined;
         if (!auth?.token || !extra)
           return failure(`Send your ${brand.name} API token as "Authorization: Bearer <token>".`);
         const links: Links = {
@@ -725,7 +738,8 @@ export function registerTools(
           space: (key) => `${extra.appUrl}/spaces/${encodeURIComponent(key)}`,
         };
         try {
-          return json(await def.run(args, { token: auth.token, backend, links }));
+          const call = { token: auth.token, backend: extra.backend ?? backend, links };
+          return json(await def.run(args, call));
         } catch (err) {
           const message = userMessage(err);
           if (message) return failure(message);

@@ -9,6 +9,9 @@ functions. The root AGENTS.md still applies; these rules are on top of it.
   MCP functions resolve everything (spaces, projects, issues, …) inside the token's workspace and return "not found" otherwise.
   The only exceptions are setup.status, setup.createWorkspace, setup.suggestWorkspace, invites.accept and invites.peek; keep them minimal
   and don't add more without a reason written next to the function.
+- Nobody asks about a token before a tool runs, so the tool's function in mcp.ts is the only check. It takes `...caller`
+  and hands `resource` on to requireToken, or to requireTokenToWrite in a mutation, which also notes the use. A read
+  goes back through `stamp`. mcp-token.test.ts fails for a tool that doesn't.
 - Every issue write updates updatedAt and inserts one activity row (via "app" or "mcp").
 - Status changes (app or MCP) go through the one helper behind issues.move; issues.update never changes status.
 - Sub-issues: one level, no loops, always inherit the parent's space and project (one shared helper, app and MCP).

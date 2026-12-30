@@ -1,6 +1,6 @@
 Every space has a context doc: Markdown your agents read before they start work on any of its issues. Agents get
 it with `get_space_context`, and the MCP server tells them to read it first, so it's the best place for anything
-you'd otherwise repeat in every prompt.
+you'd otherwise repeat in every prompt. A [chef](/docs/chefs) gets it with every issue it claims.
 
 Edit it in the space's settings. Agents can rewrite it with `update_space_context`, which replaces the whole doc,
 so they're told to read it first and keep what still holds.

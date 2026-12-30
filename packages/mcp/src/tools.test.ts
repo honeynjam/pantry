@@ -6,7 +6,14 @@ import { createMcpHandler, withMcpAuth } from "mcp-handler";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PantryAuthExtra } from "./auth";
 import type { Backend } from "./backend";
-import { registerTools, SERVER_INSTRUCTIONS, type Audience, type ToolName } from "./tools";
+import {
+  CHEF_INSTRUCTIONS,
+  registerTools,
+  SERVER_INSTRUCTIONS,
+  tools,
+  type Audience,
+  type ToolName,
+} from "./tools";
 
 const TOKEN = "pan_test-token";
 const extra: PantryAuthExtra = {
@@ -467,6 +474,16 @@ describe("chef tools", () => {
     expect(chefs).toContain("ask_decision");
   });
 
+  it("don't send a chef to the context doc that claim_issue already brings", async () => {
+    const texts = async (audience: Audience) => {
+      const client = await connect(fakeBackend({}).backend, stubAuth, audience);
+      return (await client.listTools()).tools.map((tool) => tool.description!);
+    };
+    const before = /before (you )?start(ing)? work/;
+    expect((await texts("people")).some((text) => before.test(text))).toBe(true);
+    expect((await texts("chefs")).filter((text) => before.test(text))).toEqual([]);
+  });
+
   it("check_in links every issue it mentions", async () => {
     const { backend, calls } = fakeBackend({
       "mcp:markCheckIn": () => null,
@@ -481,13 +498,47 @@ describe("chef tools", () => {
     });
     const client = await connect(backend, stubAuth, "chefs");
     const desk = (await call(client, "check_in", {})).json();
-    // Marked first: that's how the app knows this chef's agent runs.
     expect(calls.map((entry) => entry.fn)).toEqual(["mcp:markCheckIn", "mcp:checkIn"]);
     expect(desk).toMatchObject({
       working: [{ key: "PAN-1", url: "https://pantry.example.com/issues/PAN-1" }],
       sentBack: [{ url: "https://pantry.example.com/issues/PAN-2" }],
       ready: [{ url: "https://pantry.example.com/issues/PAN-3" }],
     });
+  });
+
+  it("check_in marks that the chef runs even when reading its desk fails", async () => {
+    let marked = false;
+    const { backend } = fakeBackend({
+      "mcp:markCheckIn": async () => {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        marked = true;
+      },
+      "mcp:checkIn": () => {
+        throw userError("No desk.");
+      },
+    });
+    const result = await call(await connect(backend, stubAuth, "chefs"), "check_in", {});
+    expect(result).toMatchObject({ isError: true, text: "No desk." });
+    // The answer waited for it, or the server could stop before it's written.
+    expect(marked).toBe(true);
+  });
+
+  it("claim_issue tells a chef it can start, and passes on the issue and the context doc", async () => {
+    const claimed = {
+      claimed: "PAN-1",
+      doing: "work",
+      issue: { key: "PAN-1", description: "Steps…", comments: [{ body: "Hi" }] },
+      spaceContext: { context: "# PAN" },
+    };
+    const { backend, calls } = fakeBackend({ "mcp:claimIssue": () => claimed });
+    const client = await connect(backend, stubAuth, "chefs");
+    expect((await call(client, "claim_issue", { key: "PAN-1" })).json()).toEqual({
+      ...claimed,
+      url: "https://pantry.example.com/issues/PAN-1",
+    });
+    expect(calls).toHaveLength(1);
+    expect(tools.claim_issue.description).toMatch(/everything you need to start/);
+    expect(CHEF_INSTRUCTIONS).toMatch(/the space's context doc: read both and you can start/);
   });
 
   it("passes only what was given, and refuses links that aren't http(s)", async () => {

@@ -33,11 +33,20 @@ function backendWith(verify: unknown, touch: () => unknown = () => true) {
 }
 
 const req = new Request("https://pantry.example.com/api/mcp", { method: "POST" });
+/** What waits until the answer is out. */
+const afterwards: (() => Promise<void>)[] = [];
 const verifier = (backend: Backend) =>
-  createVerifyToken(backend, { appUrl: () => "https://pantry.example.com/", now: () => NOW });
+  createVerifyToken(backend, {
+    appUrl: () => "https://pantry.example.com/",
+    afterAnswer: (work) => afterwards.push(work),
+    now: () => NOW,
+  });
 
 describe("createVerifyToken", () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    afterwards.length = 0;
+  });
 
   it("no bearer token: undefined, without asking Convex", async () => {
     const { backend, calls } = backendWith(owner(null));
@@ -70,7 +79,7 @@ describe("createVerifyToken", () => {
     });
   });
 
-  it("touches lastUsedAt only when it's 10 minutes old or never set", async () => {
+  it("touches lastUsedAt only when it's 10 minutes old or never set, after the answer", async () => {
     for (const [lastUsedAt, touched] of [
       [null, true],
       [NOW - 9 * MINUTE, false],
@@ -79,16 +88,20 @@ describe("createVerifyToken", () => {
     ] as const) {
       const { backend, calls } = backendWith(owner(lastUsedAt));
       await verifier(backend)(req, "pan_live");
+      expect(calls).toEqual(["mcp:verifyToken"]);
+      for (const work of afterwards.splice(0)) await work();
       expect(calls.includes("mcp:touchToken"), `lastUsedAt ${lastUsedAt}`).toBe(touched);
     }
   });
 
-  it("a failed lastUsedAt write doesn't block the call", async () => {
-    vi.spyOn(console, "error").mockImplementation(() => {});
+  it("a failed lastUsedAt write is only logged", async () => {
+    const log = vi.spyOn(console, "error").mockImplementation(() => {});
     const { backend } = backendWith(owner(null), () => {
       throw new Error("offline");
     });
     expect(await verifier(backend)(req, "pan_live")).toMatchObject({ token: "pan_live" });
+    await afterwards[0]!();
+    expect(log).toHaveBeenCalledOnce();
   });
 
   describe("OAuth access tokens", () => {
