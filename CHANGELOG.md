@@ -22,6 +22,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Pages load less code.** The importer only loads when you go to Settings → Import and export.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
   project" no longer wait for the server.
+- **The deploy docs say how to pick your regions.** Choose where Convex keeps your data before the first deploy, because
+  it can't be changed later, and put the web functions next to it. Agents notice that most.
 
 ### Fixed
 

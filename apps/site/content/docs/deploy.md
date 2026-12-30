@@ -10,7 +10,9 @@ but Vercel's Hobby plan is for non-commercial use only.
    settings alone. If the form shows the repo root instead, click **Edit** next to Root Directory and pick
    `apps/web`.
 4. **Add the Convex integration** when Vercel asks (it's pre-selected): accept the terms and create a new Convex
-   project. Keep both **Production** and **Preview** enabled and leave **Custom Prefix** empty.
+   project. Under **Deployment Region**, choose the one nearest to you: it
+   [can't be changed later](#pick-your-regions). Keep both **Production** and **Preview** enabled and leave **Custom
+   Prefix** empty.
 5. **Deploy.** The build deploys your Convex functions, creates the auth secret on your Convex deployment (once;
    it survives redeploys), points Convex at your production URL and builds the web app.
 6. **Open your production URL** (`https://<project>.vercel.app`). The setup screen creates your account and
@@ -28,6 +30,21 @@ Then [onboarding](/docs/onboarding) starts.
 - **Convex** holds your data and runs every change, so all screens update live.
 - Only production deploys run. Preview builds are skipped, so they never touch your Convex data. Every push to your
   repo's production branch redeploys the web app and Convex together, and runs any data migrations.
+
+## Pick your regions
+
+Your data stays in the region you choose for Convex, and moving it means starting a new deployment and importing
+everything there. So choose it before the first deploy. Convex charges 30% more outside the US.
+
+Vercel runs the web functions in Washington, D.C. unless you change that. That's right for Convex in US East. If yours
+is somewhere else, put them next to it, or every call your agents make crosses that distance:
+
+1. In Vercel, open the project → Settings → Functions → **Function Regions**.
+2. Pick the region closest to your Convex deployment, for example Dublin (`dub1`) for Convex in Ireland. The Convex
+   dashboard shows yours under Settings → General.
+3. Redeploy. The setting only counts for new deployments.
+
+If you run the web app somewhere else, run it close to Convex too.
 
 ## Check it's healthy
 

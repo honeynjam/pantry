@@ -20,7 +20,9 @@ Vercel Hobby is for non-commercial use).
    click **Edit** next to Root Directory and pick `apps/web`. If it's missed, the first build stops with a
    message telling you how to fix it in Settings.
 4. **Add the Convex integration** when Vercel asks (it's pre-selected by the button): accept the terms and create a
-   new Convex project. Keep both **Production** and **Preview** enabled and leave **Custom Prefix** empty.
+   new Convex project. Under **Deployment Region**, choose the one nearest to you: it can't be changed later
+   ([more about regions](apps/site/content/docs/deploy.md#pick-your-regions)). Keep both **Production** and **Preview** enabled
+   and leave **Custom Prefix** empty.
    This gives the build a `CONVEX_DEPLOY_KEY`.
 5. **Deploy.** The build deploys your Convex functions, creates a `BETTER_AUTH_SECRET` on your Convex deployment
    (once; it survives redeploys), points Convex `SITE_URL` at your production URL, and builds the web app.
