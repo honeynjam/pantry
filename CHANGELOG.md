@@ -62,6 +62,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Moving up with K no longer hides the marked issue under a group's header, and moving down with issues selected no
   longer hides it under the bar at the bottom.
 - A new name for a space, project, label or status no longer jumps back to the old one for a moment.
+- Clicking into a name and out again no longer undoes a change somebody else made to it in the meantime.
 - Signing out counts at once in every open tab, also when your server can't be reached.
 - An issue's title gets the right height again when you turn your phone or resize the window.
 - A second filter ticked right after the first could undo it.

@@ -69,7 +69,7 @@ export function useIssueActions() {
 
 /**
  * Deletes issues, with their sub-issues, in as few calls as the server allows (it says what's left for a next one).
- * Returns how many it deleted, and what the server said if it refused. Nothing stays on this device either
+ * Returns how many it deleted, and what the server said if it refused one. Nothing stays on this device either
  * (`dropIssue`).
  */
 export function useDeleteIssues() {
@@ -83,17 +83,26 @@ export function useDeleteIssues() {
       const byId = new Map(issues.map((issue) => [issue._id, issue]));
       let left = [...byId.keys()];
       let deleted = 0;
+      let error: unknown;
+      let atOnce = left.length;
       while (left.length > 0) {
+        const rest = left.slice(atOnce);
         try {
-          const done = await removeMany({ issueIds: left });
+          const done = await removeMany({ issueIds: left.slice(0, atOnce) });
           for (const id of done.deleted) dropIssue(visit, byId.get(id)!, known);
           deleted += done.deleted.length;
-          left = done.left;
-        } catch (error) {
-          return { deleted, error };
+          left = [...done.left, ...rest];
+        } catch (err) {
+          // One that can't be deleted takes the whole call with it. One by one, the others still go.
+          if (left.length > 1 && atOnce > 1) {
+            atOnce = 1;
+            continue;
+          }
+          error ??= err;
+          left = rest;
         }
       }
-      return { deleted };
+      return { deleted, error };
     },
     [removeMany, visit],
   );

@@ -9,7 +9,8 @@ export const fieldChrome = [
   "placeholder:text-muted-foreground",
   "hover:border-[color-mix(in_oklab,var(--text-muted)_70%,var(--border-strong))]",
   "focus:border-brand focus-visible:border-brand focus-visible:outline-none",
-  "disabled:cursor-not-allowed disabled:bg-muted disabled:opacity-50",
+  // iPhones fade a disabled field by themselves; `shown-off` (globals.css) says when it should.
+  "disabled:opacity-100 shown-off:cursor-not-allowed shown-off:bg-muted shown-off:opacity-50",
   "aria-invalid:border-destructive aria-invalid:focus:border-destructive",
 ].join(" ");
 

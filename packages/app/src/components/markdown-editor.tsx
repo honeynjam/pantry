@@ -1,7 +1,7 @@
 "use client";
 
 import type { MarkdownEditor as Editor } from "@pantry/ui/components/markdown-editor";
-import { createElement, type ComponentProps, type ReactNode } from "react";
+import { createElement, useState, type ComponentProps, type ReactNode } from "react";
 import { onDemand } from "../lib/on-demand";
 
 export type { MarkdownEditorHandle } from "@pantry/ui/components/markdown-editor";
@@ -22,6 +22,19 @@ export const preloadMarkdownEditor = editor.preload;
 /** Whether the editor has loaded; starts loading it if it hasn't. */
 export function useMarkdownEditorReady(): boolean {
   return editor.useLoaded() !== null;
+}
+
+/**
+ * For a page that can do without: whether to hold it back a moment more, so that markdown doesn't come in later and
+ * push the rest down. Not when the editor can't be loaded.
+ */
+export function useAwaitMarkdownEditor(): boolean {
+  const ready = useMarkdownEditorReady();
+  const failed = editor.useFailed();
+  // Once is enough: what the page then shows asks for the editor again, and that's a new try.
+  const [over, setOver] = useState(false);
+  if (!over && (ready || failed)) setOver(true);
+  return !over;
 }
 
 /** The markdown editor once it has loaded, `fallback` until then (nothing by default). */

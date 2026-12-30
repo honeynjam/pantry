@@ -14,6 +14,7 @@ import { RunActions, RunLinks } from "../chefs/issue-status";
 import { useNeedsYou } from "../chefs/needs-you";
 import { ReviewActions } from "../chefs/review-actions";
 import { useNow } from "../chefs/use-now";
+import { useAwaitMarkdownEditor } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { useIssueActions } from "../issues/actions";
 import { EditControls, Editing } from "../issues/editing";
@@ -43,7 +44,9 @@ export function NeedsYou({ data }: { data: WorkspaceData }) {
   const items = useNeedsYou();
   const lookups = useLookups(data);
   const chefs = usesChefs(data);
-  if (items === undefined) return null;
+  // The questions are markdown. From the last visit they're here before the editor is.
+  const awaitsEditor = useAwaitMarkdownEditor();
+  if (items === undefined || (items.decisions.length > 0 && awaitsEditor)) return null;
   if (items.count === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center px-6 py-16 text-center">

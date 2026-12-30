@@ -86,8 +86,10 @@ const kept = vi.hoisted(() => ({}) as Record<string, unknown>);
 vi.mock("../providers", () => ({
   useLastVisit: () => ({ read: (name: string) => kept[name], drop: () => {} }),
 }));
+const editor = vi.hoisted(() => ({ awaited: false }));
 vi.mock("../components/markdown-editor", () => ({
   MarkdownEditor: ({ value }: { value: string }) => value,
+  useAwaitMarkdownEditor: () => editor.awaited,
 }));
 
 const review = (n: number, chefMerges = false) => ({
@@ -179,6 +181,15 @@ describe("Needs you", () => {
     const on = () => controls.filter((control) => !control.closest("fieldset:disabled"));
     expect(on().map((control) => control.textContent)).toEqual([]);
     for (const name of Object.keys(kept)) delete kept[name];
+  });
+
+  it("shows itself in one go, once the questions can be drawn", async () => {
+    editor.awaited = true;
+    await act(async () => refresh());
+    expect(document.body.textContent).toBe("");
+    editor.awaited = false;
+    await act(async () => refresh());
+    expect(document.querySelectorAll("section[aria-label]").length).toBeGreaterThan(1);
   });
 
   const rows = (section: string) => [

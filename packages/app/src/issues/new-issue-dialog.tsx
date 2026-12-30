@@ -62,11 +62,22 @@ export function NewIssueDialog({
 }) {
   const create = useCreateIssue();
   const returned = useReturned(newIssues, data.me._id)[0];
-  const [edited, setEdited] = useState(false);
+  /** The request whose form something was typed or picked in. The next one starts untouched, however this one closed. */
+  const [edited, setEdited] = useState<NewIssueRequest | null>(null);
   const [more, setMore] = useState(false);
   // How many "Create more" has left behind: each one gets a form of its own, so nothing stays from the last.
   const [round, setRound] = useState(0);
-  const back = request && edited ? undefined : returned;
+  // The shell closes it too, when someone goes to another page: "Create more" is over then as well.
+  const asked = request !== null;
+  const [wasAsked, setWasAsked] = useState(asked);
+  if (wasAsked !== asked) {
+    setWasAsked(asked);
+    if (!asked) {
+      setMore(false);
+      setRound(0);
+    }
+  }
+  const back = request && edited === request ? undefined : returned;
   const open = request !== null || back !== undefined;
   const form = back?.id ?? `new-${round}`;
   useShortcutScope("overlay", open);
@@ -94,7 +105,6 @@ export function NewIssueDialog({
   const where = data.spaces.find((row) => row._id === start.spaceId) ?? space;
 
   function next(request: NewIssueRequest | null) {
-    setEdited(false);
     setRound(request ? round + 1 : 0);
     if (!request) setMore(false);
     onRequestChange(request);
@@ -104,7 +114,7 @@ export function NewIssueDialog({
     ignoreSecondClick();
     if (back) newIssues.drop(back.id);
     void create(data.me._id, issue, { offerToOpen: !more });
-    next(more ? (request ?? { space: where, parent: issue.parent }) : null);
+    next(more ? { ...(request ?? { space: where, parent: issue.parent }) } : null);
   }
 
   function close() {
@@ -143,7 +153,7 @@ export function NewIssueDialog({
             }
             more={more}
             onMoreChange={setMore}
-            onEdit={() => !back && setEdited(true)}
+            onEdit={() => !back && setEdited(request)}
             onSubmit={submit}
             onCancel={close}
           />

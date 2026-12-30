@@ -63,6 +63,7 @@ import { useFetchAhead } from "./fetch-ahead";
 import { projectColor } from "./space-color";
 import { SidebarContextMenu } from "./sidebar-menu";
 import { UserMenu } from "./user-menu";
+import { Editing } from "../issues/editing";
 import { dropGoneSpaces, useKeptQuery, useKeptWorkspace } from "../use-kept-query";
 import { useLastVisit } from "../providers";
 import { whenIdle } from "../lib/when-idle";
@@ -454,19 +455,22 @@ export function AppShell({
         saveOpen(SIDEBAR_KEY, next);
       }}
     >
-      <AppCommandsProvider data={data}>
-        <AppSidebar data={data} />
-        <SidebarInset ref={main} className="outline-none">
-          <header className="px-page flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pt-3 pb-1.5">
-            <SidebarTrigger />
-            <div className="flex min-w-0 flex-1 items-center gap-2.5">{title(data)}</div>
-            {actions && <div className="flex shrink-0 items-center gap-3">{actions(data)}</div>}
-          </header>
-          <div key={id} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-            {data.upgrading ? <Upgrading /> : children(data)}
-          </div>
-        </SidebarInset>
-      </AppCommandsProvider>
+      {/* All of it may be from the last visit. A page with data of its own says again whether that is live. */}
+      <Editing allowed={live}>
+        <AppCommandsProvider data={data}>
+          <AppSidebar data={data} />
+          <SidebarInset ref={main} className="outline-none">
+            <header className="px-page flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pt-3 pb-1.5">
+              <SidebarTrigger />
+              <div className="flex min-w-0 flex-1 items-center gap-2.5">{title(data)}</div>
+              {actions && <div className="flex shrink-0 items-center gap-3">{actions(data)}</div>}
+            </header>
+            <div key={id} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+              {data.upgrading ? <Upgrading /> : children(data)}
+            </div>
+          </SidebarInset>
+        </AppCommandsProvider>
+      </Editing>
     </SidebarProvider>
   );
 }

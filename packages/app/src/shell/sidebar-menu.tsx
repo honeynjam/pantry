@@ -43,6 +43,7 @@ import {
 import { useRef, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../components/confirm-dialog";
+import { useCanEdit } from "../issues/editing";
 import { projectSearch } from "../issues/filters";
 import { absoluteUrl, copyText, openInNewTab } from "../lib/clipboard";
 import { kindOf, KIND_LABEL } from "../lib/vocabulary";
@@ -138,6 +139,7 @@ export function SidebarContextMenu({
 function SpaceItems({ space, onArchive }: { space: Doc<"spaces">; onArchive: () => void }) {
   const { navigate } = useNavigation();
   const commands = useAppCommands();
+  const canEdit = useCanEdit();
   const noun = KIND_LABEL[kindOf(space)].one;
   return (
     <>
@@ -174,7 +176,7 @@ function SpaceItems({ space, onArchive }: { space: Doc<"spaces">; onArchive: () 
         </ContextMenuItem>
       </ContextMenuGroup>
       <ContextMenuSeparator />
-      <ContextMenuItem onClick={onArchive}>
+      <ContextMenuItem disabled={!canEdit} onClick={onArchive}>
         <ArchiveIcon />
         Archive {noun.toLowerCase()}…
       </ContextMenuItem>
@@ -195,6 +197,7 @@ function ProjectItems({
 }) {
   const { navigate } = useNavigation();
   const commands = useAppCommands();
+  const canEdit = useCanEdit();
   const update = useMutation(api.projects.update);
   if (!space) return null;
   const filter = projectSearch(project);
@@ -228,12 +231,12 @@ function ProjectItems({
           <PlusIcon />
           New issue in {project.name}
         </ContextMenuItem>
-        <ContextMenuItem onClick={onRename}>
+        <ContextMenuItem disabled={!canEdit} onClick={onRename}>
           <PencilIcon />
           Rename…
         </ContextMenuItem>
         <ContextMenuSub>
-          <ContextMenuSubTrigger>
+          <ContextMenuSubTrigger disabled={!canEdit}>
             <PaletteIcon />
             Colour
           </ContextMenuSubTrigger>
@@ -263,7 +266,7 @@ function ProjectItems({
         </ContextMenuItem>
       </ContextMenuGroup>
       <ContextMenuSeparator />
-      <ContextMenuItem onClick={onArchive}>
+      <ContextMenuItem disabled={!canEdit} onClick={onArchive}>
         <ArchiveIcon />
         Archive project…
       </ContextMenuItem>

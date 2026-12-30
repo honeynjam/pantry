@@ -37,6 +37,7 @@ function SegmentedControl<T extends string>({
   onValueChange,
   options,
   size = "default",
+  disabled,
   className,
   "aria-label": ariaLabel,
 }: {
@@ -44,6 +45,7 @@ function SegmentedControl<T extends string>({
   onValueChange: (value: T) => void;
   options: ReadonlyArray<SegmentedOption<T>>;
   size?: "sm" | "default";
+  disabled?: boolean;
   className?: string;
   "aria-label"?: string;
 }) {
@@ -53,6 +55,7 @@ function SegmentedControl<T extends string>({
     <RadioGroup
       value={value}
       onValueChange={(next) => onValueChange(next as T)}
+      disabled={disabled}
       aria-label={ariaLabel}
       data-slot="segmented-control"
       data-size={size}

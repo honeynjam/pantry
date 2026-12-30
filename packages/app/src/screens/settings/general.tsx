@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../../components/confirm-dialog";
 import { WorkspaceMark } from "../../components/workspace-mark";
+import { useCanEdit } from "../../issues/editing";
 import { activeChefs, usesChefs } from "../../lib/people";
 import { MODE_CHOICES, useSetMode } from "../../onboarding/mode-choice";
 import { modeOf, vocabulary, type Mode } from "../../lib/vocabulary";
@@ -21,6 +22,7 @@ import { SettingsGroup, SettingsPanel } from "./parts";
 /** Whether the workspace uses chefs. Off by default, and then nothing else in the app mentions them. */
 function ChefsSwitch({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
+  const canEdit = useCanEdit();
   const setChefs = useMutation(api.workspace.setChefs);
   const { navigate } = useNavigation();
   const { newChef } = useAppCommands();
@@ -43,6 +45,7 @@ function ChefsSwitch({ data }: { data: WorkspaceData }) {
         {isOwner ? (
           <SegmentedControl
             aria-label="Use chefs"
+            disabled={!canEdit}
             value={on ? "on" : "off"}
             onValueChange={(next) => {
               if ((next === "on") === on) return;
@@ -136,6 +139,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
   const isOwner = data.me.role === "owner";
   const mode = modeOf(data.workspace);
   const setMode = useSetMode();
+  const canEdit = useCanEdit();
   const { navigate } = useNavigation();
 
   async function change(next: Mode) {
@@ -155,6 +159,7 @@ export function GeneralSettings({ data }: { data: WorkspaceData }) {
           {isOwner ? (
             <SegmentedControl
               aria-label="What this workspace works on"
+              disabled={!canEdit}
               value={mode}
               onValueChange={(next) => void change(next)}
               options={MODE_CHOICES.map((choice) => ({ value: choice.value, label: choice.label }))}

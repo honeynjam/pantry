@@ -497,7 +497,11 @@ function DeleteIssues({
         const { deleted, error } = await remove(roots, issues);
         if (error)
           toast.error(describeError(error, `Couldn't delete ${only?.key ?? "all of them"}.`));
-        if (deleted === 0) return;
+        if (deleted === 0) {
+          // Somebody else was first.
+          if (!error) toast(only ? `${only.key} was already deleted` : "They were already deleted");
+          return;
+        }
         // A parent takes its chosen sub-issues with it: count them as deleted too.
         const count = deleted === roots.length ? targets.length : deleted;
         toast(only ? `Deleted ${only.key}` : `Deleted ${plural(count, "issue")}`);

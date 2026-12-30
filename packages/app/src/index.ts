@@ -13,6 +13,7 @@ export {
   type SettingsSection,
 } from "./navigation";
 export { onPartMissing } from "./lib/on-demand";
+export { isSending } from "./lib/unsent";
 export { PantryProviders, useAuthClient } from "./providers";
 export { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 export { EntryGate, useEntryState, type EntryState } from "./entry";

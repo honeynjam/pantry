@@ -18,6 +18,11 @@
 /* `.light` inside `.dark` (and vice versa) wins, so themed subtrees work anywhere. */
 @custom-variant dark (&:where(.dark, .dark *):not(:where(.light, .light *)));
 @custom-variant light (&:where(.light, .light *, :root:not(.dark) *));
+/*
+ * Disabled, and it should look it. Not in a `<fieldset data-keeps-look disabled>`: that one is off for the moment a
+ * page from the last visit waits for the latest data, and fading everything in it would be a flash on every reload.
+ */
+@custom-variant shown-off (&:is([disabled], fieldset:disabled:not([data-keeps-look]) *));
 
 @source "../../../../apps/**/*.{ts,tsx}";
 @source "../../../app/src/**/*.{ts,tsx}";
@@ -433,6 +438,24 @@
 @utility skip-offscreen {
   @supports (anchor-name: --a) {
     content-visibility: auto;
+  }
+}
+
+/* What a disabled button looks like (../arc/button.module.css), undone where `shown-off` doesn't count either. */
+@layer components {
+  fieldset[data-keeps-look]:disabled button[data-variant]:not([disabled]) {
+    opacity: 1;
+    &:is([data-variant="secondary"], [data-variant="outline"]) {
+      color: var(--foreground);
+      background: var(--surface);
+    }
+    &[data-variant="ghost"] {
+      color: var(--text-secondary);
+    }
+    &[data-variant="destructive"] {
+      color: var(--danger);
+      background: var(--surface);
+    }
   }
 }
 

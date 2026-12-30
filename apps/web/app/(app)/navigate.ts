@@ -1,4 +1,5 @@
 import { brand } from "@pantry/backend/brand";
+import { isSending } from "@pantry/app";
 import { screenAt } from "@pantry/app/routes";
 import { watchForNewVersion } from "@/lib/new-version";
 
@@ -47,7 +48,9 @@ export function goTo(router: Router, to: string, replace = false) {
     else router.push(to);
     return;
   }
-  if (moves && version.take()) {
+  // Not while something typed is still on its way: loading would cut it off, so the browser asks first. The next move
+  // does.
+  if (moves && !isSending() && version.take()) {
     window.location[replace ? "replace" : "assign"](to);
     return;
   }

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { createUnsent, forgetUnsent } from "./unsent";
+import { createUnsent, forgetUnsent, isSending } from "./unsent";
 
 /** sessionStorage, as far as this uses it. */
 function tab() {
@@ -78,6 +78,16 @@ describe("unsent", () => {
     stop();
     store.drop("1");
     expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it("knows whether anything is still on its way", () => {
+    forgetUnsent();
+    const store = createUnsent<string>("test", tab());
+    expect(isSending()).toBe(false);
+    store.sending(entry("1"));
+    expect(isSending()).toBe(true);
+    store.refused("1", "Too long.");
+    expect(isSending()).toBe(false);
   });
 
   it("signing out drops everything", () => {

@@ -35,6 +35,7 @@ import { MarkdownEditor } from "../components/markdown-editor";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { InlineInput } from "../components/inline-input";
 import { SpaceIcon, spaceColor, spaceLook } from "../components/space-icon";
+import { EditControls, useCanEdit } from "../issues/editing";
 import { fullDate, timeAgo } from "../lib/format";
 import { activeChefs, personOf, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
@@ -61,16 +62,18 @@ export const screen: Screen<"space-settings"> = {
     if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
     return (
       <div className="px-page flex flex-1 justify-center overflow-y-auto pt-4 pb-16">
-        <SpaceSettings
-          key={space._id}
-          space={space}
-          projects={data.projects.filter((row) => row.spaceId === space._id)}
-          chefs={activeChefs(data.members).filter((chef) =>
-            data.chefSpaces.some((row) => row.chefId === chef._id && row.spaceId === space._id),
-          )}
-          hasChefs={usesChefs(data) && activeChefs(data.members).length > 0}
-          mode={modeOf(data.workspace)}
-        />
+        <EditControls>
+          <SpaceSettings
+            key={space._id}
+            space={space}
+            projects={data.projects.filter((row) => row.spaceId === space._id)}
+            chefs={activeChefs(data.members).filter((chef) =>
+              data.chefSpaces.some((row) => row.chefId === chef._id && row.spaceId === space._id),
+            )}
+            hasChefs={usesChefs(data) && activeChefs(data.members).length > 0}
+            mode={modeOf(data.workspace)}
+          />
+        </EditControls>
       </div>
     );
   },
@@ -101,6 +104,7 @@ function SpaceSettings({
   const [pendingColor, setPendingColor] = useState<AvatarColor | null>(null);
   const shownColor = pendingColor ?? spaceColor(space);
   const { navigate } = useNavigation();
+  const canEdit = useCanEdit();
   const [archiving, setArchiving] = useState(false);
   const save = async (patch: { name?: string; kind?: "product" | "client" }) => {
     try {
@@ -157,6 +161,7 @@ function SpaceSettings({
               <SegmentedControl
                 size="sm"
                 aria-label="Kind"
+                disabled={!canEdit}
                 value={space.kind ?? "product"}
                 onValueChange={(kind) => void save({ kind })}
                 options={[
@@ -216,6 +221,7 @@ function SpaceSettings({
 function SpaceChefs({ space, chefs }: { space: Doc<"spaces">; chefs: Chef[] }) {
   const { Link } = useNavigation();
   const commands = useAppCommands();
+  const canEdit = useCanEdit();
   const setReviewRounds = useMutation(api.spaces.setReviewRounds);
   const reviews = chefs.some((chef) => chef.chef.does === "review");
   return (
@@ -253,6 +259,7 @@ function SpaceChefs({ space, chefs }: { space: Doc<"spaces">; chefs: Chef[] }) {
               <SegmentedControl
                 size="sm"
                 aria-label="Review rounds"
+                disabled={!canEdit}
                 value={String(reviewRoundsOf(space))}
                 onValueChange={async (rounds) => {
                   try {

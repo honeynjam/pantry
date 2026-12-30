@@ -6,9 +6,10 @@ import { toast } from "sonner";
 const Allowed = createContext(true);
 
 /**
- * Whether issues may be changed here. A page that opens from what this device kept (use-kept-query.ts) shows an old
- * copy until the live one is there. A save overwrites without looking, so a change made on it could wipe something
- * newer: until then everything that changes an issue is off. Reading, links, filters and copying go on as usual.
+ * Whether issues, spaces, labels and other settings may be changed here. A page that opens from what this device kept
+ * (use-kept-query.ts) shows an old copy until the live one is there. A save overwrites without looking, so a change
+ * made on it could wipe something newer: until then everything that changes one is off. Reading, links, filters and
+ * copying go on as usual.
  */
 export function Editing({ allowed, children }: { allowed: boolean; children: ReactNode }) {
   return <Allowed value={allowed}>{children}</Allowed>;
@@ -18,8 +19,9 @@ export const useCanEdit = () => useContext(Allowed);
 
 /**
  * Around buttons and fields that change an issue: off all at once while it can't be, without drawing any of them
- * again (a list has thousands). Apart from a button with a border they look the same, because it's nearly always over
- * before anyone sees it. What isn't a form control (the editor, dragging, menus, keys) asks `useCanEdit`.
+ * again (a list has thousands). They look the same (`data-keeps-look`, packages/ui), because it's nearly always over
+ * before anyone sees it, and a page that fades and comes back is a flash. What isn't a form control (the editor, a
+ * SegmentedControl, dragging, menus, keys) asks `useCanEdit`.
  */
 export function EditControls({ children }: { children: ReactNode }) {
   return (
@@ -27,6 +29,7 @@ export function EditControls({ children }: { children: ReactNode }) {
       disabled={!useCanEdit()}
       role="presentation"
       data-slot="edit-controls"
+      data-keeps-look
       className="contents"
     >
       {children}

@@ -14,6 +14,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
+import { EditControls } from "../../issues/editing";
 import { useDocumentTitle } from "../../lib/document-title";
 import { routes, useNavigation, type ScreenAddress, type SettingsSection } from "../../navigation";
 import { PageTitle, type WorkspaceData } from "../../shell/app-shell";
@@ -46,7 +47,11 @@ const SECTIONS: SectionDef[] = [
     label: "General",
     icon: SlidersHorizontalIcon,
     group: "Workspace",
-    render: (data) => <GeneralSettings data={data} />,
+    render: (data) => (
+      <EditControls>
+        <GeneralSettings data={data} />
+      </EditControls>
+    ),
   },
   {
     id: "members",
@@ -75,14 +80,22 @@ const SECTIONS: SectionDef[] = [
     label: "Labels",
     icon: TagIcon,
     group: "Workspace",
-    render: (data) => <LabelsSettings data={data} />,
+    render: (data) => (
+      <EditControls>
+        <LabelsSettings data={data} />
+      </EditControls>
+    ),
   },
   {
     id: "statuses",
     label: "Statuses",
     icon: CircleDashedIcon,
     group: "Workspace",
-    render: (data) => <StatusesSettings data={data} />,
+    render: (data) => (
+      <EditControls>
+        <StatusesSettings data={data} />
+      </EditControls>
+    ),
   },
   {
     id: "import-export",

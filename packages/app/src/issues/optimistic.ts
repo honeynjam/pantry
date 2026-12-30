@@ -13,7 +13,7 @@ import type { FunctionArgs, FunctionReturnType } from "convex/server";
 import type { ListIssue } from "./lookups";
 
 /**
- * Optimistic updates (spec §10b M3 task 4): the cached `issues.listByProject`, `issues.listMine`,
+ * Optimistic updates (spec §10b M3 task 4): the cached `issues.listBySpace`, `issues.listMine`,
  * `issues.get` and `issues.search` results change the moment a write is sent, and Convex rolls
  * them back when the server answers (with its own data, or an error).
  *
@@ -56,7 +56,7 @@ function findIssue(store: OptimisticLocalStore, issueId: Id<"issues">): Issue | 
   return store.getQuery(api.issues.listMine, {})?.find((issue) => issue._id === issueId);
 }
 
-/** Status order then `sortOrder`, the order `listByProject` returns. */
+/** Status order then `sortOrder`, the order `listBySpace` returns. */
 function sortByStatus(issues: Issue[], statusOrder: Map<Id<"statuses">, number>): Issue[] {
   return [...issues].sort(
     (a, b) =>

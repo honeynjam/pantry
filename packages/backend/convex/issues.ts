@@ -273,7 +273,6 @@ export const move = mutation({
   },
 });
 
-/** Hard delete with comments, activity and sub-issues (the app asks for confirmation first). */
 /**
  * Several at once, in one go for every open tab. `left`: more than fits in one transaction, so call again with those.
  * (`remove` stays for apps that haven't been loaded again since this came.)
@@ -286,6 +285,7 @@ export const removeMany = mutation({
   },
 });
 
+/** Hard delete with comments, activity and sub-issues (the app asks for confirmation first). */
 export const remove = mutation({
   args: { issueId: v.id("issues") },
   handler: async (ctx, { issueId }) => {

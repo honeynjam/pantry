@@ -70,3 +70,12 @@ it("shows the last name of two in a row until that one is saved", async () => {
   await finish();
   expect(input().value).toBe("One");
 });
+
+it("doesn't put an old name back that changed elsewhere while the field had the focus", () => {
+  show("Bug");
+  act(() => input().focus());
+  const { onSave } = show("Defect");
+  act(() => input().blur());
+  expect(onSave).not.toHaveBeenCalled();
+  expect(input().value).toBe("Defect");
+});

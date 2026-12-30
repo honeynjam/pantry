@@ -73,7 +73,7 @@ const data = {
 
 describe("the new-issue dialog", () => {
   let root: Root;
-  let ask: (request: NewIssueRequest) => void;
+  let ask: (request: NewIssueRequest | null) => void;
 
   function Shell() {
     const [request, setRequest] = useState<NewIssueRequest | null>(null);
@@ -280,6 +280,23 @@ describe("the new-issue dialog", () => {
     );
     expect(sent.map((row) => row.args.title)).toEqual(["First", "Second"]);
     expect(field("Issue title")!.value).toBe("First");
+  });
+
+  it("leaves nothing behind when the shell closes it, on a move to another page", async () => {
+    await open();
+    await create("First");
+    await open();
+    await more();
+    await type("Issue title", "Never mind");
+    await act(async () => ask(null));
+    expect(field("Issue title")).toBeNull();
+    await open();
+    // Nothing was typed in this one, so the one that comes back takes its place.
+    await act(async () => sent[0]!.refused("Website is archived."));
+    expect(field("Issue title")!.value).toBe("First");
+    // And it's one at a time again.
+    await click("Create issue");
+    expect(field("Issue title")).toBeNull();
   });
 
   it("needs a title", async () => {

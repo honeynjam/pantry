@@ -47,10 +47,13 @@ const PREFIX = `${brand.name.toLowerCase()}-unsent:`;
 
 const stores = new Set<Pick<UnsentStore<unknown>, "clear" | "read">>();
 
+/** Whether something is still on its way. Loading a page in full would cut it off. */
+export const isSending = () =>
+  [...stores].some((store) => store.read().some((entry) => entry.state === "sending"));
+
 /** Asks before the tab closes on something that's still on its way. Convex only does while it's connected. */
 function warnBeforeLeaving(event: Event) {
-  for (const store of stores)
-    if (store.read().some((entry) => entry.state === "sending")) event.preventDefault();
+  if (isSending()) event.preventDefault();
 }
 if (typeof window !== "undefined") window.addEventListener("beforeunload", warnBeforeLeaving);
 
