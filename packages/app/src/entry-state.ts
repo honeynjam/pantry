@@ -48,12 +48,14 @@ export function isAppPage(allow: ReadonlyArray<EntryState["kind"]>): boolean {
 
 /**
  * The session the page may count on, or null. Until the server has said who is signed in, that's the one
- * from the last visit; a request that failed isn't an answer.
+ * from the last visit; a request that failed isn't an answer. One that was signed out on this device
+ * (`signedOut`) is over, also while the server still has it.
  */
 export function presumedSession(
   auth: { data: { session: { id: string } } | null; isPending: boolean; error: unknown },
   last: { id: string } | null,
+  signedOut: string | null,
 ): string | null {
-  if (auth.data) return auth.data.session.id;
+  if (auth.data) return auth.data.session.id === signedOut ? null : auth.data.session.id;
   return auth.isPending || auth.error ? (last?.id ?? null) : null;
 }

@@ -26,7 +26,7 @@ import { useShortcut, useShortcutMap, useShortcutScope } from "../use-shortcuts"
 import type { IssueActions } from "./actions";
 import type { Lookups, ListIssue } from "./lookups";
 import { issueDrag } from "./drag-state";
-import { assignToMe, useQuickEdit, type QuickEditKind } from "./quick-edit";
+import { useQuickEdit, type QuickEditKind } from "./quick-edit";
 import { SelectionBar } from "./selection-bar";
 
 /**
@@ -188,7 +188,7 @@ export function useIssueSelection({
   useShortcut("assignToMe", "list", () => {
     const list = targets();
     if (list.length === 0) return edit("assignee");
-    assignToMe(list, lookups, actions);
+    quickEdit.assignToMe(list);
   });
 
   usePaletteActions(() => {
@@ -212,7 +212,7 @@ export function useIssueSelection({
         description,
         icon: <UserRoundCheckIcon />,
         shortcut: "assignToMe",
-        run: () => assignToMe(list, lookups, actions),
+        run: () => quickEdit.assignToMe(list),
       },
       ...(selected.size > 0
         ? [
@@ -257,7 +257,7 @@ export function useIssueQuickEdit(issue: ListIssue, lookups: Lookups, actions: I
       QUICK_EDITS.map((item) => [item.id, () => quickEdit.open(item.kind, issues)]),
     ),
   );
-  useShortcut("assignToMe", "issue", () => assignToMe(issues, lookups, actions));
+  useShortcut("assignToMe", "issue", () => quickEdit.assignToMe(issues));
   usePaletteActions(() => [
     ...QUICK_EDITS.map<PaletteAction>((item) => ({
       id: `issue:${item.kind}`,
@@ -275,7 +275,7 @@ export function useIssueQuickEdit(issue: ListIssue, lookups: Lookups, actions: I
       description: issue.key,
       icon: <UserRoundCheckIcon />,
       shortcut: "assignToMe",
-      run: () => assignToMe(issues, lookups, actions),
+      run: () => quickEdit.assignToMe(issues),
     },
   ]);
   return quickEdit.element;

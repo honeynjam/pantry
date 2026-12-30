@@ -41,10 +41,15 @@ those vendors.
   give each agent its own, and revoke any that leak. Pantry stores only a SHA-256 hash of each token.
 - Sign-up is invite-only after the owner creates the workspace. An invite link works once, for one email address,
   for 7 days.
-- To open at once, the web app keeps a copy of what the sidebar, Home and Needs you show (spaces, projects, labels,
-  members, the issues assigned to you, what waits for you, what the chefs are doing) in the browser's local storage.
-  It holds the session's id, never a password or token. Signing out removes it, as do another session and an expired
-  one. If a session is ended from elsewhere, the copy is removed the next time Pantry is opened there, and may show
-  for a moment before the sign-in page does.
+- To open at once, the web app keeps a copy of what you saw last in the browser's local storage: what the sidebar,
+  Home and Needs you show (spaces, projects, labels, members, the issues assigned to you, what waits for you, what the
+  chefs are doing), the issues of the last 5 spaces you opened, and the last 10 issues you opened in full, with their
+  description, comments and activity. **It isn't encrypted:** whoever can use that browser profile, or read its files,
+  can read the copy. It's at most 2 million characters, and it holds the session's id, never a password or token. What
+  is older than 7 days is deleted the next time Pantry is opened there.
+- Signing out removes that copy at once, in every open tab, also when the server can't be reached; Pantry then goes on
+  telling the server until it hears it. Another session and an expired one remove it too. If a session is ended from
+  elsewhere, the copy is removed the next time Pantry is opened there, and may show for a moment before the sign-in
+  page does.
 - Anyone who can push to your instance's repository, or who holds its `CONVEX_DEPLOY_KEY`, can change the code your
   instance runs. Review update PRs from Sync upstream before you merge them.

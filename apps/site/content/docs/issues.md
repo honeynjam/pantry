@@ -33,8 +33,7 @@ Split work with sub-issues. They go one level deep, and always stay in their par
 - **Board** shows a column per status, or a row of columns per project when grouped by project.
 - **My issues** shows everything assigned to you, across spaces.
 - **Home** starts with what's on your plate: how many issues you have open, due in the next seven days and overdue,
-  then the ones to look at first (dated ones by date, then the furthest along and the most urgent). It opens with what
-  was there last time and catches up a moment later; your browser keeps that copy until you sign out.
+  then the ones to look at first (dated ones by date, then the furthest along and the most urgent).
 
 Lists filter by status, assignee, priority and label. Filters live in the URL, so you can bookmark or share them.
 
@@ -71,6 +70,16 @@ line shows where it will land. **Esc** cancels. If you selected issues with `X`,
 all, in their order. From the keyboard, focus an issue, press **Space** to pick it up, the arrow keys to move it, and
 **Space** or **Enter** to drop it. Sub-issues always stay in their parent's project: drop one on another project and it
 stays put, with a note saying why.
+
+## When you come back
+
+Home, My issues, Needs you, the lists and boards of the last five spaces and the last ten issues you opened show at
+once, as they were on your last visit, and catch up a moment later. Until then you can read, filter and copy, but not
+change an issue, so what you see from last time never overwrites something newer. If your server can't be reached,
+Pantry says so and keeps showing them.
+
+Your browser keeps that copy for up to seven days, with the descriptions and comments of those ten issues. It isn't
+encrypted: sign out on a computer you share, and it's gone.
 
 ## Right-click menus
 

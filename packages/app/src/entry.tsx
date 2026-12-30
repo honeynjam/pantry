@@ -51,7 +51,8 @@ export function EntryGate({
   // Asked here, not only through `auth`: the moment the session is gone or another one, this render has
   // to drop the page, so its queries are off before Convex is told and would run them signed out.
   const lastSession = visit.session();
-  const sessionId = presumedSession(useAuthClient().useSession(), lastSession);
+  const signedOut = useSyncExternalStore(visit.subscribe, visit.signedOut);
+  const sessionId = presumedSession(useAuthClient().useSession(), lastSession, signedOut);
   const appPage = isAppPage(allow);
   const fromLastVisit =
     answer.kind === "loading" && appPage && hasLastVisit && sessionId === lastSession?.id;

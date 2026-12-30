@@ -15,7 +15,8 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "test": "vitest run"
+    "test": "vitest run",
+    "kept-shape": "WRITE_KEPT_SHAPE=1 vitest run src/kept-shape.test.ts"
   },
   "devDependencies": {
     "@pantry/eslint-config": "workspace:*",

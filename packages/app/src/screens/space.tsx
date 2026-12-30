@@ -1,18 +1,17 @@
 "use client";
 
 import { motion } from "@pantry/ui/lib/motion";
-import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { Button } from "@pantry/ui/components/button";
 import { keyColumn } from "@pantry/ui/components/issue-key";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
-import { useQuery } from "convex/react";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { HistoryIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useIssueActions } from "../issues/actions";
+import { EditControls, Editing } from "../issues/editing";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import {
   applyFilters,
@@ -40,6 +39,7 @@ import { EmptyState } from "../components/empty-state";
 import { useStable } from "../lib/stable";
 import { useNavigation } from "../navigation";
 import { useHeldQueries } from "../providers";
+import { useKeptList } from "../use-kept-query";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import type { WorkspaceData } from "../shell/app-shell";
@@ -72,7 +72,8 @@ export function SpaceIssues({
   renderBoard?: (props: BoardProps) => React.ReactNode;
 }) {
   const [includeDone, setIncludeDone] = useState(false);
-  const issues = useStable(useQuery(api.issues.listBySpace, { spaceId: space._id, includeDone }));
+  const { data: result, live } = useKeptList(space._id, includeDone);
+  const issues = useStable(result);
   // It stays live for a while after this screen goes: coming back from an issue, or from another space, is instant.
   const { lists } = useHeldQueries();
   useEffect(
@@ -158,17 +159,21 @@ export function SpaceIssues({
         <EmptySpace space={space} onCreate={() => newIssue()} />
       ) : visible.length === 0 && filtering ? (
         <NoMatches onClear={() => setFilters(() => EMPTY_FILTERS)} />
-      ) : view === "board" && renderBoard ? (
-        renderBoard({ issues: visible, all: issues, lookups, space, newIssue, groupBy })
       ) : (
-        <IssueList
-          issues={visible}
-          all={issues}
-          lookups={lookups}
-          newIssue={newIssue}
-          groupBy={groupBy}
-          projects={projects}
-        />
+        <Editing allowed={live}>
+          {view === "board" && renderBoard ? (
+            renderBoard({ issues: visible, all: issues, lookups, space, newIssue, groupBy })
+          ) : (
+            <IssueList
+              issues={visible}
+              all={issues}
+              lookups={lookups}
+              newIssue={newIssue}
+              groupBy={groupBy}
+              projects={projects}
+            />
+          )}
+        </Editing>
       )}
     </div>
   );
@@ -386,35 +391,37 @@ export function IssueList({
             // The rows' own 12px padding puts their content on the page's gutter.
             className="group/list min-h-0 flex-1 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:pb-20"
           >
-            {groups.map((group) => (
-              <section
-                key={group.id}
-                aria-label={
-                  group.kind === "status"
-                    ? group.status.name
-                    : (group.project?.name ?? "No project")
-                }
-                data-drop-group={group.id}
-                className="relative pb-3"
-              >
-                <GroupHeader group={group} newIssue={newIssue} />
-                {group.issues.map((issue) => (
-                  <IssueRow
-                    key={issue._id}
-                    issue={issue}
-                    lookups={lookups}
-                    actions={actions}
-                    parentKey={issue.parentId ? family.byId.get(issue.parentId)?.key : undefined}
-                    subIssues={all && family.children.get(issue._id)}
-                    isCursor={cursor === issue._id}
-                    isSelected={selected.has(issue._id)}
-                    onCursor={setCursor}
-                    onToggle={toggle}
-                  />
-                ))}
-                <GroupDropIndicator groupId={group.id} />
-              </section>
-            ))}
+            <EditControls>
+              {groups.map((group) => (
+                <section
+                  key={group.id}
+                  aria-label={
+                    group.kind === "status"
+                      ? group.status.name
+                      : (group.project?.name ?? "No project")
+                  }
+                  data-drop-group={group.id}
+                  className="relative pb-3"
+                >
+                  <GroupHeader group={group} newIssue={newIssue} />
+                  {group.issues.map((issue) => (
+                    <IssueRow
+                      key={issue._id}
+                      issue={issue}
+                      lookups={lookups}
+                      actions={actions}
+                      parentKey={issue.parentId ? family.byId.get(issue.parentId)?.key : undefined}
+                      subIssues={all && family.children.get(issue._id)}
+                      isCursor={cursor === issue._id}
+                      isSelected={selected.has(issue._id)}
+                      onCursor={setCursor}
+                      onToggle={toggle}
+                    />
+                  ))}
+                  <GroupDropIndicator groupId={group.id} />
+                </section>
+              ))}
+            </EditControls>
           </motion.div>
         </ListDragAndDrop>
       </IssueContextMenu>

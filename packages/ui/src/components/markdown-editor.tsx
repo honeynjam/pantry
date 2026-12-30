@@ -37,6 +37,7 @@ type Callbacks = {
 function MarkdownEditor({
   value,
   editable = true,
+  locked = false,
   placeholder,
   onSave,
   onSubmit,
@@ -49,6 +50,8 @@ function MarkdownEditor({
 }: Callbacks & {
   value: string;
   editable?: boolean;
+  /** Editable, but not right now: it looks the same and only reads. Unlocking it moves nothing. */
+  locked?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
   className?: string;
@@ -74,11 +77,14 @@ function MarkdownEditor({
     callbacks.current.onSave?.(markdown);
   }, []);
 
+  const writable = editable && !locked;
+  const writableNow = React.useRef(writable);
+
   const editor = useEditor(
     {
       extensions: [
         ...markdownExtensions({ openLinksOnClick: !editable }),
-        Placeholder.configure({ placeholder: placeholder ?? "" }),
+        Placeholder.configure({ placeholder: placeholder ?? "", showOnlyWhenEditable: false }),
         Extension.create({
           name: "pantryEditorKeys",
           addKeyboardShortcuts() {
@@ -103,17 +109,18 @@ function MarkdownEditor({
       ],
       content: value,
       contentType: "markdown",
-      editable,
+      editable: writable,
       autofocus: autoFocus ? "end" : false,
       immediatelyRender: true,
       shouldRerenderOnTransaction: false,
       editorProps: {
-        attributes: {
+        attributes: () => ({
           class: cn("markdown outline-none", contentClassName),
           ...(props["aria-label"] ? { "aria-label": props["aria-label"] } : {}),
           ...(props["aria-labelledby"] ? { "aria-labelledby": props["aria-labelledby"] } : {}),
           ...(editable ? { role: "textbox", "aria-multiline": "true" } : {}),
-        },
+          ...(editable && !writableNow.current ? { "aria-readonly": "true" } : {}),
+        }),
       },
       onUpdate: () => {
         dirty.current = true;
@@ -126,8 +133,9 @@ function MarkdownEditor({
   );
 
   React.useEffect(() => {
-    if (editor && editor.isEditable !== editable) editor.setEditable(editable, false);
-  }, [editor, editable]);
+    writableNow.current = writable;
+    if (editor && editor.isEditable !== writable) editor.setEditable(writable, false);
+  }, [editor, writable]);
 
   // Live updates: take the server's text unless the user is in the middle of an edit.
   React.useEffect(() => {

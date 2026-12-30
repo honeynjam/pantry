@@ -24,6 +24,7 @@ import { addDays, formatDay, today } from "../lib/format";
 import { highlightRuns, rank } from "../palette/rank";
 import { useShortcutScope } from "../use-shortcuts";
 import type { IssueActions } from "./actions";
+import { sayNotYet, useCanEdit } from "./editing";
 import { statusColor, type Lookups, type ListIssue } from "./lookups";
 import { personOf } from "../lib/people";
 
@@ -71,9 +72,17 @@ export function useQuickEdit(
 ) {
   const [state, setState] = useState<{ kind: QuickEditKind; ids: Id<"issues">[] } | null>(null);
 
-  const open = useCallback((kind: QuickEditKind, targets: ReadonlyArray<ListIssue>) => {
-    if (targets.length > 0) setState({ kind, ids: targets.map((issue) => issue._id) });
-  }, []);
+  const canEdit = useCanEdit();
+  const open = useCallback(
+    (kind: QuickEditKind, targets: ReadonlyArray<ListIssue>) => {
+      if (!canEdit) sayNotYet();
+      else if (targets.length > 0) setState({ kind, ids: targets.map((issue) => issue._id) });
+    },
+    [canEdit],
+  );
+  /** `I`: assign every target to me. */
+  const assignToMe = (targets: ReadonlyArray<ListIssue>) =>
+    canEdit ? assignAllToMe(targets, lookups, actions) : sayNotYet();
 
   // The latest version of each target, so the dialog reflects changes as they land.
   const targets = useMemo(() => {
@@ -92,15 +101,11 @@ export function useQuickEdit(
       returnFocus={returnFocus}
     />
   );
-  return { open, element, isOpen: state !== null };
+  return { open, assignToMe, element, isOpen: state !== null };
 }
 
-/** `I`: assign every target to me, one mutation per issue that isn't mine yet. */
-export function assignToMe(
-  targets: ReadonlyArray<ListIssue>,
-  lookups: Lookups,
-  actions: IssueActions,
-) {
+/** One mutation per issue that isn't mine yet. */
+function assignAllToMe(targets: ReadonlyArray<ListIssue>, lookups: Lookups, actions: IssueActions) {
   const me = lookups.data.me._id;
   const todo = targets.filter((issue) => issue.assigneeId !== me);
   if (todo.length === 0) {

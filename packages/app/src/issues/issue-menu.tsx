@@ -1,6 +1,5 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
 import type { Id } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import {
@@ -37,7 +36,6 @@ import {
   Trash2Icon,
   UserRoundIcon,
 } from "lucide-react";
-import { useMutation } from "convex/react";
 import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { ConfirmDialog } from "../components/confirm-dialog";
@@ -48,10 +46,10 @@ import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import { shortcut, type ShortcutId } from "../shortcuts";
 import { useShortcutScope } from "../use-shortcuts";
-import type { IssueActions } from "./actions";
+import { useDeleteIssue, type IssueActions } from "./actions";
+import { useCanEdit } from "./editing";
 import { statusColor, type ListIssue, type Lookups } from "./lookups";
 import {
-  assignToMe,
   buildOptions,
   plural,
   useQuickEdit,
@@ -175,7 +173,7 @@ export function IssueContextMenu({
     event.stopPropagation();
     (event as unknown as { preventBaseUIHandler?: () => void }).preventBaseUIHandler?.();
     setOpen(false);
-    if (action === "assignToMe") assignToMe(targets, lookups, actions);
+    if (action === "assignToMe") quickEdit.assignToMe(targets);
     else if (action === "newSubIssue") newSubIssue();
     else if (action === "select") toggleOnly();
     else quickEdit.open(action, targets);
@@ -302,6 +300,7 @@ function IssueMenuItems({
   onCustomDate: () => void;
   onDelete: () => void;
 }) {
+  const canEdit = useCanEdit();
   const many = targets.length > 1;
   const only = many ? undefined : targets[0]!;
   const options = (kind: QuickEditKind) => buildOptions(kind, targets, lookups, actions, "");
@@ -314,7 +313,7 @@ function IssueMenuItems({
         {many && <ContextMenuLabel>{plural(targets.length, "issue")}</ContextMenuLabel>}
         {PROPERTIES.map((property) => (
           <ContextMenuSub key={property.kind}>
-            <ContextMenuSubTrigger>
+            <ContextMenuSubTrigger disabled={!canEdit}>
               {propertyIcon(property.kind, targets, lookups)}
               {property.label}
               <Shortcut id={property.kind} />
@@ -329,7 +328,7 @@ function IssueMenuItems({
         ))}
         {projects && <ProjectSubmenu targets={targets} projects={projects} actions={actions} />}
         <ContextMenuSub>
-          <ContextMenuSubTrigger>
+          <ContextMenuSubTrigger disabled={!canEdit}>
             <CalendarIcon />
             Due date
             <Shortcut id="dueDate" />
@@ -382,7 +381,7 @@ function IssueMenuItems({
         </ContextMenuItem>
       </ContextMenuGroup>
       <ContextMenuSeparator />
-      <ContextMenuItem variant="destructive" onClick={onDelete}>
+      <ContextMenuItem variant="destructive" disabled={!canEdit} onClick={onDelete}>
         <Trash2Icon />
         {many ? `Delete ${plural(targets.length, "issue")}…` : "Delete issue…"}
       </ContextMenuItem>
@@ -400,6 +399,7 @@ function ProjectSubmenu({
   projects: Project[];
   actions: IssueActions;
 }) {
+  const canEdit = useCanEdit();
   const movable = targets.filter((issue) => issue.parentId === undefined);
   if (movable.length === 0) {
     return (
@@ -447,7 +447,7 @@ function ProjectSubmenu({
   ];
   return (
     <ContextMenuSub>
-      <ContextMenuSubTrigger>
+      <ContextMenuSubTrigger disabled={!canEdit}>
         <LayersIcon />
         Project
       </ContextMenuSubTrigger>
@@ -471,7 +471,7 @@ function DeleteIssues({
   issues: ReadonlyArray<ListIssue>;
   onDone: () => void;
 }) {
-  const remove = useMutation(api.issues.remove);
+  const remove = useDeleteIssue();
   const byId = new Map(issues.map((issue) => [issue._id, issue]));
   const targets = (ids ?? []).map((id) => byId.get(id)).filter((issue) => issue !== undefined);
   const chosen = new Set(targets.map((issue) => issue._id));
@@ -497,7 +497,7 @@ function DeleteIssues({
         let deleted = 0;
         for (const issue of roots) {
           try {
-            await remove({ issueId: issue._id });
+            await remove(issue, issues);
             deleted += 1;
           } catch (err) {
             toast.error(describeError(err, `Couldn't delete ${issue.key}.`));

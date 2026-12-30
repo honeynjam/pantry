@@ -9,6 +9,9 @@ import { onDemand } from "../lib/on-demand";
 import { whenIdle } from "../lib/when-idle";
 import { screenAt, useNavigation, type ScreenAddress, type ScreenName } from "../navigation";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import { useLastVisit } from "../providers";
+import { copyShownAt } from "../use-kept-query";
+import { KeptCopyBoundary } from "./last-visit-guards";
 import { NotMemberScreen } from "./not-member";
 import type { Screen } from "./screen";
 
@@ -72,19 +75,26 @@ function Shown({ at }: { at: ScreenAddress }) {
   } | null;
   const failed = part.useFailed();
   const id = idOf(at);
+  const visit = useLastVisit();
   // The rest, once this one is there and the browser has nothing better to do: then every move is instant.
   useEffect(() => whenIdle(() => Object.values(SCREENS).forEach((other) => other.preload())), []);
+  // The header and the page each start again by themselves.
+  const guarded = (data: WorkspaceData, part: ReactNode) => (
+    <KeptCopyBoundary key={id} copy={copyShownAt(at, data.spaces)} visit={visit}>
+      {part}
+    </KeptCopyBoundary>
+  );
   return (
     <AppShell
       id={id}
-      title={(data) => screen && <screen.Title data={data} at={at} />}
+      title={(data) => screen && guarded(data, <screen.Title data={data} at={at} />)}
       actions={
         screen?.Actions && ((data) => screen.Actions && <screen.Actions data={data} at={at} />)
       }
     >
       {(data) =>
         screen ? (
-          <screen.Body data={data} at={at} />
+          guarded(data, <screen.Body data={data} at={at} />)
         ) : failed ? (
           <EmptyState
             icon={<UnplugIcon />}

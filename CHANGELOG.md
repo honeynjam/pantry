@@ -10,10 +10,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
-- **Pantry opens straight to your work.** When you come back, Home and the sidebar show what was there last time at
-  once and catch up a moment later, instead of a blank page and "Loading…". Every page opens sooner, and so does the
-  first visit on a new device. For this your browser keeps a copy of the workspace's names and members, the issues
-  assigned to you, what waits for you and what the chefs are doing, until you sign out.
+- **Pantry opens straight to your work.** When you come back, Home, My issues, Needs you, the last five spaces and the
+  last ten issues you opened show what was there last time at once and catch up a moment later, instead of a blank page
+  and "Loading…". Issues can be changed as soon as they're up to date. Every page opens sooner, and so does the first
+  visit on a new device.
+- **Your browser keeps a copy for that,** with the descriptions and comments of those ten issues, for up to seven days.
+  It isn't encrypted, so sign out on a computer you share: that removes it.
 - **Long lists are quicker.** In a list of 600 issues, moving with J and K and selecting with X take a third of the time
   they did. The list and My issues also open sooner, most of all on slower computers. Safari needs version 26 for this.
 - **Less data for every open tab.** The number next to Needs you no longer brings the summaries of everything in review
@@ -49,6 +51,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Signing out counts at once in every open tab, also when your server can't be reached.
+- An issue's title gets the right height again when you turn your phone or resize the window.
 - A second filter ticked right after the first could undo it.
 - With Convex on its own domain, the Vercel build could work out the wrong address for sign-in. It now uses the one
   Convex gives it.

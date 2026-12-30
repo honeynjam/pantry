@@ -21,6 +21,7 @@ import { ExternalLinkIcon, GitBranchIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { toast } from "sonner";
 import type { IssueActions } from "../issues/actions";
+import { EditControls } from "../issues/editing";
 import type { Lookups } from "../issues/lookups";
 import { timeAgo } from "../lib/format";
 import { personOf } from "../lib/people";
@@ -58,7 +59,7 @@ function Strip({
           </span>
         )}
       </div>
-      {children}
+      <EditControls>{children}</EditControls>
     </div>
   );
 }

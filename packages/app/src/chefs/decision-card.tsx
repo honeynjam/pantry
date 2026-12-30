@@ -32,6 +32,7 @@ import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { toast } from "sonner";
 import { MarkdownEditor } from "../components/markdown-editor";
 import { answers, useDecisionActions } from "../issues/actions";
+import { EditControls } from "../issues/editing";
 import { fullDate, timeAgo } from "../lib/format";
 import { people, personOf } from "../lib/people";
 import { unsentValue } from "../lib/unsent";
@@ -83,97 +84,101 @@ export function DecisionCard({
       aria-label="Question waiting for an answer"
       className="border-border bg-surface flex flex-col gap-3 rounded-lg border p-4"
     >
-      {children}
-      <div className="text-muted-foreground flex items-center gap-2 text-xs">
-        <PersonAvatar person={personOf(askedBy)} size="sm" mood="asking" />
-        <span className="min-w-0">
-          <span className="text-foreground font-medium">{askedBy?.displayName ?? "Someone"}</span>{" "}
-          asks{decision.forId === me._id ? " you" : ` ${isFor?.displayName ?? "someone"}`}
-        </span>
-        <time
-          dateTime={new Date(decision._creationTime).toISOString()}
-          title={fullDate(decision._creationTime)}
-        >
-          {timeAgo(decision._creationTime)}
-        </time>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon-xs"
-                className="ml-auto"
-                aria-label="Question actions"
-              />
-            }
+      <EditControls>
+        {children}
+        <div className="text-muted-foreground flex items-center gap-2 text-xs">
+          <PersonAvatar person={personOf(askedBy)} size="sm" mood="asking" />
+          <span className="min-w-0">
+            <span className="text-foreground font-medium">{askedBy?.displayName ?? "Someone"}</span>{" "}
+            asks{decision.forId === me._id ? " you" : ` ${isFor?.displayName ?? "someone"}`}
+          </span>
+          <time
+            dateTime={new Date(decision._creationTime).toISOString()}
+            title={fullDate(decision._creationTime)}
           >
-            <MoreHorizontalIcon />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="min-w-44">
-            <DropdownMenuItem onClick={() => void withdraw(decision._id)}>
-              <XIcon />
-              Drop the question
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <MarkdownEditor value={decision.question} editable={false} contentClassName="text-sm" />
-      {decision.options.length > 0 && (
-        <div role="radiogroup" aria-label="Answers" className="flex flex-col gap-1.5">
-          {decision.options.map((option, index) => (
-            <button
-              key={index}
-              type="button"
-              role="radio"
-              aria-checked={picked === index}
-              // Picking the same one again clears it, so a written answer can stand alone.
-              onClick={() => setPicked(picked === index ? null : index)}
-              className={cn(
-                "border-border hover:bg-accent aria-checked:border-brand aria-checked:bg-selected min-h-control flex items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-colors duration-(--duration-instant)",
-                focusRing,
-              )}
+            {timeAgo(decision._creationTime)}
+          </time>
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-xs"
+                  className="ml-auto"
+                  aria-label="Question actions"
+                />
+              }
             >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="text-foreground">{option.label}</span>
-                {option.detail && (
-                  <span className="text-text-secondary text-xs text-pretty">{option.detail}</span>
-                )}
-              </span>
-              {decision.recommended === index && <Badge variant="outline">Suggested</Badge>}
-              <CheckIcon
-                className={cn("text-link size-4 shrink-0", picked !== index && "invisible")}
-                aria-hidden
-              />
-            </button>
-          ))}
+              <MoreHorizontalIcon />
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="min-w-44">
+              <DropdownMenuItem onClick={() => void withdraw(decision._id)}>
+                <XIcon />
+                Drop the question
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
-      )}
-      <div className="flex items-end gap-2 max-sm:flex-col max-sm:items-stretch">
-        <label htmlFor={legend} className="sr-only">
-          Your answer
-        </label>
-        <Textarea
-          id={legend}
-          value={text}
-          rows={1}
-          onChange={(event) => setText(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);
-          }}
-          placeholder={
-            decision.options.length > 0 ? "Add a note, or answer in your own words" : "Your answer"
-          }
-          className="min-h-control flex-1 resize-none py-1.5"
-        />
-        <Button
-          type="submit"
-          variant="secondary"
-          disabled={pending || (picked === null && !text.trim())}
-        >
-          {pending ? "Saving…" : "Answer"}
-        </Button>
-      </div>
+        <MarkdownEditor value={decision.question} editable={false} contentClassName="text-sm" />
+        {decision.options.length > 0 && (
+          <div role="radiogroup" aria-label="Answers" className="flex flex-col gap-1.5">
+            {decision.options.map((option, index) => (
+              <button
+                key={index}
+                type="button"
+                role="radio"
+                aria-checked={picked === index}
+                // Picking the same one again clears it, so a written answer can stand alone.
+                onClick={() => setPicked(picked === index ? null : index)}
+                className={cn(
+                  "border-border hover:bg-accent aria-checked:border-brand aria-checked:bg-selected min-h-control flex items-center gap-2.5 rounded-md border px-3 py-2 text-left text-sm transition-colors duration-(--duration-instant)",
+                  focusRing,
+                )}
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="text-foreground">{option.label}</span>
+                  {option.detail && (
+                    <span className="text-text-secondary text-xs text-pretty">{option.detail}</span>
+                  )}
+                </span>
+                {decision.recommended === index && <Badge variant="outline">Suggested</Badge>}
+                <CheckIcon
+                  className={cn("text-link size-4 shrink-0", picked !== index && "invisible")}
+                  aria-hidden
+                />
+              </button>
+            ))}
+          </div>
+        )}
+        <div className="flex items-end gap-2 max-sm:flex-col max-sm:items-stretch">
+          <label htmlFor={legend} className="sr-only">
+            Your answer
+          </label>
+          <Textarea
+            id={legend}
+            value={text}
+            rows={1}
+            onChange={(event) => setText(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" && (event.metaKey || event.ctrlKey)) void submit(event);
+            }}
+            placeholder={
+              decision.options.length > 0
+                ? "Add a note, or answer in your own words"
+                : "Your answer"
+            }
+            className="min-h-control flex-1 resize-none py-1.5"
+          />
+          <Button
+            type="submit"
+            variant="secondary"
+            disabled={pending || (picked === null && !text.trim())}
+          >
+            {pending ? "Saving…" : "Answer"}
+          </Button>
+        </div>
+      </EditControls>
     </form>
   );
 }

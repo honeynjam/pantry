@@ -1,10 +1,10 @@
 "use client";
 
 import { ConvexReactClient } from "convex/react";
-import { createContext, useCallback, useContext, type ReactNode } from "react";
+import { createContext, useContext, type ReactNode } from "react";
 import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 import { ConvexBetterAuth } from "./convex-auth";
-import { createLastVisit, deviceStorage, type LastVisit } from "./last-visit";
+import { createLastVisit, deviceStorage, onDeviceStorage, type LastVisit } from "./last-visit";
 import { createHeldQueries, type HeldQueries } from "./lib/held-queries";
 import { forgetUnsent } from "./lib/unsent";
 
@@ -34,15 +34,12 @@ export function useHeldQueries(): HeldQueries {
   return held;
 }
 
-/** Signs out, dropping what this device keeps first: it goes even if the request fails or the tab closes. */
+/**
+ * Signs out on this device: every open tab empties at once and goes to the sign-in page. The server hears of it
+ * from convex-auth.tsx, which goes on asking if that fails.
+ */
 export function useSignOut(): () => void {
-  const authClient = useAuthClient();
-  const visit = useLastVisit();
-  return useCallback(() => {
-    visit.end();
-    forgetUnsent();
-    void authClient.signOut();
-  }, [authClient, visit]);
+  return useLastVisit().signOut;
 }
 
 /**
@@ -61,10 +58,19 @@ function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDom
   let entry = clients.get(key);
   if (!entry) {
     const convex = new ConvexReactClient(convexUrl);
+    const lastVisit = createLastVisit({
+      server: convexUrl,
+      store: deviceStorage(),
+      elsewhere: onDeviceStorage,
+    });
+    // Whichever tab somebody signs out in, what they typed here and didn't send goes too.
+    lastVisit.subscribe(() => {
+      if (lastVisit.signedOut()) forgetUnsent();
+    });
     entry = {
       convex,
       auth: createPantryAuthClient(authBaseUrl, { crossDomain }),
-      lastVisit: createLastVisit({ server: convexUrl, store: deviceStorage() }),
+      lastVisit,
       held: createHeldQueries(convex),
     };
     clients.set(key, entry);

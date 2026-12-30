@@ -57,6 +57,7 @@ import {
   type ColumnChoices,
 } from "../issues/board-columns";
 import { issueDrag } from "../issues/drag-state";
+import { useCanEdit } from "../issues/editing";
 import { IssueContextMenu } from "../issues/issue-menu";
 import { statusColor, type Lookups, type ListIssue } from "../issues/lookups";
 import { plural } from "../issues/quick-edit";
@@ -238,10 +239,14 @@ function Board({ issues, all, lookups, space, newIssue, groupBy }: BoardProps) {
   const selection = useIssueSelection({ ordered, lookups, actions, container });
   const { cursor, selected, setCursor, toggle } = selection.value;
 
+  const mouse = useSensor(MouseSensor, MOUSE_SENSOR);
+  const touch = useSensor(TouchSensor, TOUCH_SENSOR);
+  const keyboard = useSensor(KeyboardSensor, KEYBOARD_SENSOR);
+  const canEdit = useCanEdit();
   const sensors = useSensors(
-    useSensor(MouseSensor, MOUSE_SENSOR),
-    useSensor(TouchSensor, TOUCH_SENSOR),
-    useSensor(KeyboardSensor, KEYBOARD_SENSOR),
+    canEdit ? mouse : null,
+    canEdit ? touch : null,
+    canEdit ? keyboard : null,
   );
 
   const issueById = (id: unknown) => issues.find((issue) => issue._id === id);

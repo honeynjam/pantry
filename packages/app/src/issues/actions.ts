@@ -4,11 +4,13 @@ import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
 import { useMutation } from "convex/react";
 import type { FunctionArgs } from "convex/server";
-import { useMemo } from "react";
+import { useCallback, useMemo } from "react";
 import { toast } from "sonner";
 import { ignoreSecondClick } from "../lib/second-click";
 import { createUnsent } from "../lib/unsent";
+import { useLastVisit } from "../providers";
 import { describeError, WENT_WRONG } from "../screens/form-error";
+import { dropIssues } from "../use-kept-query";
 import {
   optimisticApprove,
   optimisticCloseDecision,
@@ -62,6 +64,29 @@ export function useIssueActions() {
       },
     }),
     [update, move],
+  );
+}
+
+/**
+ * Deletes an issue, with its sub-issues. Throws what the server says when it refuses. Nothing stays on this device
+ * either: not of the issue, and not of those of its sub-issues that are among `known`.
+ */
+export function useDeleteIssue() {
+  const remove = useMutation(api.issues.remove);
+  const visit = useLastVisit();
+  return useCallback(
+    async (
+      issue: Pick<Doc<"issues">, "_id" | "key">,
+      known: ReadonlyArray<Pick<Doc<"issues">, "key" | "parentId">>,
+    ) => {
+      await remove({ issueId: issue._id });
+      const subIssues = known.filter((row) => row.parentId === issue._id);
+      dropIssues(
+        visit,
+        [issue, ...subIssues].map((row) => row.key),
+      );
+    },
+    [remove, visit],
   );
 }
 

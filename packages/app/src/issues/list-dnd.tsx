@@ -35,6 +35,7 @@ import {
 import { toast } from "sonner";
 import type { IssueActions } from "./actions";
 import { issueDrag } from "./drag-state";
+import { useCanEdit } from "./editing";
 import { statusColor, type ListIssue, type Lookups } from "./lookups";
 import { plural } from "./quick-edit";
 import {
@@ -144,10 +145,10 @@ export function ListDragAndDrop({
   children: ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
-  const sensors = useSensors(
-    useSensor(MouseSensor, MOUSE_SENSOR),
-    useSensor(KeyboardSensor, KEYBOARD_SENSOR),
-  );
+  const mouse = useSensor(MouseSensor, MOUSE_SENSOR);
+  const keyboard = useSensor(KeyboardSensor, KEYBOARD_SENSOR);
+  const canEdit = useCanEdit();
+  const sensors = useSensors(canEdit ? mouse : null, canEdit ? keyboard : null);
   const [activeId, setActiveId] = useState<Id<"issues"> | null>(null);
   const [count, setCount] = useState(1);
   const [target, setTarget] = useState<Target | null>(null);

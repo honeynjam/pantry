@@ -3,6 +3,7 @@
 import { CircleUserRoundIcon } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "../components/empty-state";
+import { Editing } from "../issues/editing";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import { applyFilters, EMPTY_FILTERS, hasFilters } from "../issues/filters";
 import { useLookups } from "../issues/lookups";
@@ -10,7 +11,7 @@ import { useStable } from "../lib/stable";
 import type { NewIssueDefaults } from "../issues/new-issue";
 import { useAppCommands } from "../shell/app-commands";
 import { PageTitle, type WorkspaceData } from "../shell/app-shell";
-import { useKeptQuery } from "../use-kept-query";
+import { useKeptMine } from "../use-kept-query";
 import { useDocumentTitle } from "../lib/document-title";
 import type { Screen } from "./screen";
 import { IssueList, IssueToolbar, issueCount, NoMatches } from "./space";
@@ -25,7 +26,8 @@ export const screen: Screen<"my-issues"> = {
 };
 
 function MyIssues({ data }: { data: WorkspaceData }) {
-  const issues = useStable(useKeptQuery("mine"));
+  const { data: mine, live } = useKeptMine();
+  const issues = useStable(mine);
   const lookups = useLookups(data);
   const commands = useAppCommands();
   const { filters, setFilters, setTitle } = useIssueFilters();
@@ -66,7 +68,9 @@ function MyIssues({ data }: { data: WorkspaceData }) {
       ) : visible.length === 0 && hasFilters(filters) ? (
         <NoMatches onClear={() => setFilters(() => EMPTY_FILTERS)} />
       ) : (
-        <IssueList issues={visible} lookups={lookups} newIssue={newIssue} order="updated" />
+        <Editing allowed={live}>
+          <IssueList issues={visible} lookups={lookups} newIssue={newIssue} order="updated" />
+        </Editing>
       )}
     </div>
   );

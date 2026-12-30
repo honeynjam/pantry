@@ -35,7 +35,11 @@ function refresh() {
 vi.mock("convex/react", async () => {
   const { useSyncExternalStore } = await import("react");
   return {
-    useConvex: () => ({}),
+    // Something is always on its way, so nothing here gets kept on the device.
+    useConvex: () => ({
+      connectionState: () => ({ inflightMutations: 1 }),
+      subscribeToConnectionState: () => () => {},
+    }),
     useQuery: (query: unknown, args: unknown) =>
       useSyncExternalStore(
         (listener) => {
@@ -78,7 +82,7 @@ const data = {
   workspace: { chefs: true },
 } as unknown as WorkspaceData;
 vi.mock("../shell/app-commands", () => ({ useAppCommands: () => ({ data }) }));
-vi.mock("../providers", () => ({ useLastVisit: () => ({ keep: () => {}, read: () => {} }) }));
+vi.mock("../providers", () => ({ useLastVisit: () => ({ read: () => {}, drop: () => {} }) }));
 vi.mock("../components/markdown-editor", () => ({
   MarkdownEditor: ({ value }: { value: string }) => value,
 }));

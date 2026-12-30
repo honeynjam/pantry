@@ -3,6 +3,7 @@
 import { brand } from "@pantry/backend/brand";
 import { Component, useEffect, useRef, type ReactNode } from "react";
 import { toast } from "sonner";
+import type { LastVisit } from "../last-visit";
 import { STALL_AFTER_MS } from "./loading";
 
 /**
@@ -31,6 +32,34 @@ export class LastVisitBoundary extends Component<
   }
 }
 
+/**
+ * Around one screen, which may open from a copy of its own (`copy`). If it breaks, that copy goes and the screen
+ * starts again without it, so it loads as usual. Breaking once more means it wasn't the copy: that error passes on.
+ */
+export class KeptCopyBoundary extends Component<
+  { copy: string | null; visit: LastVisit; children: ReactNode },
+  { error: unknown; failed: boolean; retried: boolean }
+> {
+  override state = { error: undefined as unknown, failed: false, retried: false };
+
+  static getDerivedStateFromError(error: unknown) {
+    return { error, failed: true };
+  }
+
+  override componentDidCatch() {
+    const { copy, visit } = this.props;
+    if (copy === null || this.state.retried) return;
+    visit.drop(copy);
+    this.setState({ failed: false, retried: true });
+  }
+
+  override render() {
+    if (!this.state.failed) return this.props.children;
+    if (this.props.copy === null || this.state.retried) throw this.state.error;
+    return null;
+  }
+}
+
 /** On screen while the page shows the last visit: says so if the server still hasn't answered after a while. */
 export function StillConnecting({ diagnostics }: { diagnostics: () => unknown }) {
   const diagnosticsRef = useRef(diagnostics);
@@ -41,7 +70,8 @@ export function StillConnecting({ diagnostics }: { diagnostics: () => unknown })
     let id: string | number | undefined;
     const timer = setTimeout(() => {
       id = toast("Still connecting", {
-        description: "This is how things were on your last visit.",
+        description:
+          "This is how things were on your last visit. You can change issues again once it's connected.",
         duration: Infinity,
         action: { label: "Reload", onClick: () => window.location.reload() },
       });

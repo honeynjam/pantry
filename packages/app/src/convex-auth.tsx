@@ -8,6 +8,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from "react";
 import type { PantryAuthClient } from "./auth-client";
@@ -30,7 +31,8 @@ import type { LastVisit } from "./last-visit";
  */
 function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: LastVisit) {
   const { data, isPending, error, refetch } = authClient.useSession();
-  const sessionId = presumedSession({ data, isPending, error }, lastVisit.session());
+  const signedOut = useSyncExternalStore(lastVisit.subscribe, lastVisit.signedOut);
+  const sessionId = presumedSession({ data, isPending, error }, lastVisit.session(), signedOut);
   useEffect(() => {
     if (data) {
       lastVisit.confirm({
@@ -42,6 +44,29 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: La
       lastVisit.end();
     }
   }, [data, isPending, error, lastVisit]);
+
+  // Signed out here or in another tab, while the server still has the session: tell it, until it has heard. Only
+  // this asks for it, so it also happens after a reload, and when the tab it was clicked in is gone.
+  const unfinished = data !== null && data.session.id === signedOut;
+  useEffect(() => {
+    if (!unfinished) return;
+    let failures = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let stopped = false;
+    const attempt = async () => {
+      const failed = await authClient.signOut().then(
+        (answer) => answer.error !== null,
+        () => true,
+      );
+      if (failed && !stopped)
+        timer = setTimeout(() => void attempt(), recoveryDelayMs((failures += 1)));
+    };
+    void attempt();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+    };
+  }, [unfinished, authClient]);
 
   // Aborts when the session changes. A layout effect, so it's in place before Convex asks for a token
   // (in an effect of a child).

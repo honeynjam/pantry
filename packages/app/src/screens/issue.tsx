@@ -17,7 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from "@pantry/ui/components/p
 import { useSidebar } from "@pantry/ui/components/sidebar";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { cn } from "@pantry/ui/lib/utils";
-import { useMutation, useQuery } from "convex/react";
+import { useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
   ChevronRightIcon,
@@ -41,7 +41,8 @@ import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { EmptyState } from "../components/empty-state";
-import { useIssueActions, type IssueActions } from "../issues/actions";
+import { useDeleteIssue, useIssueActions, type IssueActions } from "../issues/actions";
+import { EditControls, Editing, useCanEdit } from "../issues/editing";
 import { useListedIssue } from "../issues/listed-issue";
 import { statusColor, useLookups, type ListIssue, type Lookups } from "../issues/lookups";
 import {
@@ -53,6 +54,7 @@ import {
   StatusPicker,
 } from "../issues/pickers";
 import { IssueContextMenu } from "../issues/issue-menu";
+import { plural } from "../issues/quick-edit";
 import { useIssueQuickEdit } from "../issues/selection";
 import { SubIssueProgress } from "../issues/sub-issue-progress";
 import { CommentComposer, Timeline } from "../issues/timeline";
@@ -69,6 +71,7 @@ import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import { usePaletteActions } from "../palette/palette-actions";
 import { describeError } from "./form-error";
 import { useDocumentTitle } from "../lib/document-title";
+import { useKeptIssue } from "../use-kept-query";
 import type { Screen, ScreenProps } from "./screen";
 
 type IssueData = NonNullable<FunctionReturnType<typeof api.issues.get>>;
@@ -79,14 +82,31 @@ export const screen: Screen<"issue"> = {
   Body: ({ data, at }) => <IssueScreen key={at.issueKey} data={data} issueKey={at.issueKey} />,
 };
 
+/**
+ * What's known of an issue so far: the live answer, else what a live list has of it, else what this device kept: the
+ * whole issue, or its row in a list.
+ */
+function useKnownIssue(data: WorkspaceData, issueKey: string) {
+  const { data: result, live } = useKeptIssue(issueKey);
+  const row = useListedIssue(data, issueKey, { skip: live });
+  const listed = row?.live || !result ? row : null;
+  return {
+    /** Null: there's no such issue. */
+    result,
+    live,
+    /** A list's row is live too: its title and properties can be changed before the rest is there. */
+    current: live || listed?.live === true,
+    issue: listed?.issue ?? result?.issue,
+    parent: listed?.parent ?? result?.parent ?? null,
+  };
+}
+
 function IssueTitle({ data, at: { issueKey } }: ScreenProps<"issue">) {
   const { Link } = useNavigation();
   const spaceKey = issueKey.split("-")[0]?.toUpperCase() ?? "";
   const space = data.spaces.find((row) => row.key === spaceKey);
   // The same subscription as the page's, so it costs nothing extra.
-  const result = useQuery(api.issues.get, { key: issueKey });
-  const listed = useListedIssue(data, issueKey, { skip: result !== undefined });
-  const issue = result?.issue ?? listed?.issue;
+  const { issue } = useKnownIssue(data, issueKey);
   const project = data.projects.find((row) => row._id === issue?.projectId);
   useDocumentTitle(issueKey.toUpperCase() + (issue ? ` ${issue.title}` : ""));
   return (
@@ -130,11 +150,9 @@ function IssueTitle({ data, at: { issueKey } }: ScreenProps<"issue">) {
 }
 
 function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string }) {
-  const result = useQuery(api.issues.get, { key: issueKey });
+  const { result, live, current, issue, parent } = useKnownIssue(data, issueKey);
   // The editor loads alongside the issue (it usually wins: the query waits for auth and the socket).
   const editorReady = useMarkdownEditorReady();
-  const listed = useListedIssue(data, issueKey, { skip: result !== undefined });
-  const issue = result?.issue ?? listed?.issue;
   const lookups = useLookups(data);
   const { navigate } = useNavigation();
   // Registered before the issue loads, so Esc works at once.
@@ -155,32 +173,38 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
   }
   if (!issue) return null;
   return (
-    <IssueDetail
-      key={issue._id}
-      issue={issue}
-      space={result?.space ?? data.spaces.find((row) => row._id === issue.spaceId) ?? null}
-      parent={result?.parent ?? listed?.parent ?? null}
-      result={editorReady ? result : undefined}
-      lookups={lookups}
-    />
+    <Editing allowed={current}>
+      <IssueDetail
+        key={issue._id}
+        issue={issue}
+        space={result?.space ?? data.spaces.find((row) => row._id === issue.spaceId) ?? null}
+        parent={parent}
+        result={editorReady ? result : undefined}
+        live={live}
+        lookups={lookups}
+      />
+    </Editing>
   );
 }
 
 /**
  * Until `result` is there it shows what a list knows of the issue: its title and properties, which can be edited
- * already. The rest comes in below and after them, so nothing on screen moves.
+ * already. The rest comes in below and after them, so nothing on screen moves. While `result` is the copy this device
+ * kept, everything that isn't from a list only reads.
  */
 function IssueDetail({
   issue,
   space,
   parent,
   result,
+  live,
   lookups,
 }: {
   issue: ListIssue;
   space: Doc<"spaces"> | null;
   parent: Pick<ListIssue, "key" | "title" | "statusId"> | null;
   result: IssueData | undefined;
+  live: boolean;
   lookups: Lookups;
 }) {
   const actions = useIssueActions();
@@ -237,6 +261,7 @@ function IssueDetail({
       issue={issue}
       space={space}
       result={result}
+      live={live}
       lookups={lookups}
       actions={actions}
       inline={narrow}
@@ -247,7 +272,7 @@ function IssueDetail({
     <div className="flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
         <article
-          aria-busy={!result}
+          aria-busy={!result || !live}
           className="px-page mx-auto flex w-full max-w-216 flex-col gap-8 pt-4 pb-16"
         >
           <div className="flex flex-col gap-2">
@@ -256,17 +281,18 @@ function IssueDetail({
             {!parent && !result && issue.parentId && <div className="h-4" />}
             <TitleField issue={issue} actions={actions} />
             {result && (
-              <>
+              <Editing allowed={live}>
                 <IssueChefStatus result={result} lookups={lookups} actions={actions} />
                 <MarkdownEditor
                   value={result.issue.description}
+                  locked={!live}
                   placeholder="Add a description…"
                   aria-label="Description"
                   className="hover:bg-accent -mx-3 rounded-md transition-colors duration-(--duration-instant) focus-within:bg-transparent"
                   contentClassName="min-h-12 px-3 py-2"
                   onSave={(description) => void actions.update(issue._id, { description })}
                 />
-              </>
+              </Editing>
             )}
           </div>
           {/* Under the description here: any sooner and it would push them down, from under a finger. */}
@@ -287,7 +313,9 @@ function IssueDetail({
                 )}
               </div>
               {result.subIssues.length > 0 && (
-                <SubIssueList subIssues={result.subIssues} lookups={lookups} actions={actions} />
+                <Editing allowed={live}>
+                  <SubIssueList subIssues={result.subIssues} lookups={lookups} actions={actions} />
+                </Editing>
               )}
             </section>
           )}
@@ -297,13 +325,15 @@ function IssueDetail({
               <h2 id="activity" className="text-foreground mb-1.5 text-sm tracking-normal">
                 Activity
               </h2>
-              <Timeline
-                activity={result.activity}
-                comments={result.comments}
-                runs={result.runs}
-                lookups={lookups}
-              />
-              <CommentComposer issueId={issue._id} />
+              <Editing allowed={live}>
+                <Timeline
+                  activity={result.activity}
+                  comments={result.comments}
+                  runs={result.runs}
+                  lookups={lookups}
+                />
+                <CommentComposer issueId={issue._id} />
+              </Editing>
             </section>
           )}
         </article>
@@ -339,16 +369,16 @@ function ParentLink({
 
 /** The title edits in place: Enter or blur saves, Esc puts it back. No line breaks. */
 function TitleField({ issue, actions }: { issue: ListIssue; actions: IssueActions }) {
-  const [draft, setDraft] = useState(issue.title);
-  const [focused, setFocused] = useState(false);
+  // Null until something is typed: till then it follows the issue, also with the cursor in it.
+  const [draft, setDraft] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
-  const shown = focused ? draft : issue.title;
+  const shown = draft ?? issue.title;
 
-  useAutoHeight(ref, shown);
+  useAutoHeight(ref, shown, useSidebar().isSheet);
 
   function commit() {
-    setFocused(false);
-    const next = normalizeTitle(draft);
+    setDraft(null);
+    const next = normalizeTitle(draft ?? "");
     if (next && next !== issue.title) void actions.update(issue._id, { title: next });
   }
 
@@ -359,10 +389,8 @@ function TitleField({ issue, actions }: { issue: ListIssue; actions: IssueAction
       value={shown}
       aria-label="Title"
       maxLength={200}
-      onFocus={() => {
-        setDraft(issue.title);
-        setFocused(true);
-      }}
+      // Not disabled: it can be selected and copied from, and keeps the cursor when it's turned on.
+      readOnly={!useCanEdit()}
       onChange={(event) => setDraft(event.target.value.replace(/\n/g, " "))}
       onBlur={commit}
       onKeyDown={(event) => {
@@ -371,8 +399,7 @@ function TitleField({ issue, actions }: { issue: ListIssue; actions: IssueAction
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
           event.preventDefault();
-          setDraft(issue.title);
-          setFocused(false);
+          setDraft(null);
           requestAnimationFrame(() => ref.current?.blur());
         }
       }}
@@ -403,11 +430,13 @@ function SubIssueList({
             data-issue-id={sub._id}
             className="h-row hover:bg-accent data-menu-open:bg-accent relative flex items-center gap-2 px-2.5 text-sm transition-colors duration-(--duration-instant)"
           >
-            <StatusPicker
-              statuses={lookups.data.statuses}
-              value={sub.statusId}
-              onChange={(statusId) => void actions.move(sub._id, statusId)}
-            />
+            <EditControls>
+              <StatusPicker
+                statuses={lookups.data.statuses}
+                value={sub.statusId}
+                onChange={(statusId) => void actions.move(sub._id, statusId)}
+              />
+            </EditControls>
             <IssueKey value={sub.key} column />
             <Link
               href={routes.issue(sub.key)}
@@ -415,14 +444,16 @@ function SubIssueList({
             >
               {sub.title}
             </Link>
-            <AssigneePicker
-              members={lookups.data.members}
-              options={lookups.assignees(sub.spaceId)}
-              me={lookups.data.me}
-              mood={moodOf(sub)}
-              value={sub.assigneeId}
-              onChange={(assigneeId) => void actions.update(sub._id, { assigneeId })}
-            />
+            <EditControls>
+              <AssigneePicker
+                members={lookups.data.members}
+                options={lookups.assignees(sub.spaceId)}
+                me={lookups.data.me}
+                mood={moodOf(sub)}
+                value={sub.assigneeId}
+                onChange={(assigneeId) => void actions.update(sub._id, { assigneeId })}
+              />
+            </EditControls>
           </li>
         ))}
       </ul>
@@ -445,6 +476,7 @@ function PropertiesPanel({
   issue,
   space,
   result,
+  live,
   lookups,
   actions,
   inline,
@@ -452,6 +484,7 @@ function PropertiesPanel({
   issue: ListIssue;
   space: Doc<"spaces"> | null;
   result: IssueData | undefined;
+  live: boolean;
   lookups: Lookups;
   actions: IssueActions;
   /** In the page under the description (narrow screens) instead of beside it. */
@@ -470,58 +503,62 @@ function PropertiesPanel({
       <div className="min-h-control-sm flex items-center gap-1">
         <IssueKey value={issue.key} className="text-foreground" />
         {result && (
-          <IssueMenu issue={issue} subIssueCount={result.subIssues.length} lookups={lookups} />
+          <Editing allowed={live}>
+            <IssueMenu issue={issue} subIssues={result.subIssues} lookups={lookups} />
+          </Editing>
         )}
       </div>
       <div className="flex flex-col gap-0.5">
-        <PropertyRow label="Status">
-          <StatusPicker
-            statuses={data.statuses}
-            value={issue.statusId}
-            onChange={(statusId) => void actions.move(issue._id, statusId)}
-            variant="full"
-          />
-        </PropertyRow>
-        <PropertyRow label="Priority">
-          <PriorityPicker
-            value={issue.priority}
-            onChange={(priority) => void actions.update(issue._id, { priority })}
-            variant="full"
-          />
-        </PropertyRow>
-        <PropertyRow label="Assignee">
-          <AssigneePicker
-            members={data.members}
-            options={lookups.assignees(issue.spaceId)}
-            me={data.me}
-            mood={moodOf(issue)}
-            value={issue.assigneeId}
-            onChange={(assigneeId) => void actions.update(issue._id, { assigneeId })}
-            variant="full"
-          />
-        </PropertyRow>
-        <PropertyRow label="Labels">
-          <LabelsPicker
-            labels={data.labels}
-            value={issue.labelIds}
-            onChange={(labelIds) => void actions.update(issue._id, { labelIds })}
-          />
-        </PropertyRow>
-        <PropertyRow label="Due date">
-          <DueDatePicker
-            value={issue.dueDate}
-            onChange={(dueDate) => void actions.update(issue._id, { dueDate })}
-            variant="full"
-          />
-        </PropertyRow>
-        <PropertyRow label="Project">
-          <ProjectPicker
-            projects={lookups.projectsOf(issue.spaceId)}
-            value={issue.projectId}
-            onChange={(projectId) => void actions.update(issue._id, { projectId })}
-            lockedReason={issue.parentId ? "Sub-issues are in their parent's project" : undefined}
-          />
-        </PropertyRow>
+        <EditControls>
+          <PropertyRow label="Status">
+            <StatusPicker
+              statuses={data.statuses}
+              value={issue.statusId}
+              onChange={(statusId) => void actions.move(issue._id, statusId)}
+              variant="full"
+            />
+          </PropertyRow>
+          <PropertyRow label="Priority">
+            <PriorityPicker
+              value={issue.priority}
+              onChange={(priority) => void actions.update(issue._id, { priority })}
+              variant="full"
+            />
+          </PropertyRow>
+          <PropertyRow label="Assignee">
+            <AssigneePicker
+              members={data.members}
+              options={lookups.assignees(issue.spaceId)}
+              me={data.me}
+              mood={moodOf(issue)}
+              value={issue.assigneeId}
+              onChange={(assigneeId) => void actions.update(issue._id, { assigneeId })}
+              variant="full"
+            />
+          </PropertyRow>
+          <PropertyRow label="Labels">
+            <LabelsPicker
+              labels={data.labels}
+              value={issue.labelIds}
+              onChange={(labelIds) => void actions.update(issue._id, { labelIds })}
+            />
+          </PropertyRow>
+          <PropertyRow label="Due date">
+            <DueDatePicker
+              value={issue.dueDate}
+              onChange={(dueDate) => void actions.update(issue._id, { dueDate })}
+              variant="full"
+            />
+          </PropertyRow>
+          <PropertyRow label="Project">
+            <ProjectPicker
+              projects={lookups.projectsOf(issue.spaceId)}
+              value={issue.projectId}
+              onChange={(projectId) => void actions.update(issue._id, { projectId })}
+              lockedReason={issue.parentId ? "Sub-issues are in their parent's project" : undefined}
+            />
+          </PropertyRow>
+        </EditControls>
         <PropertyRow label="Space">
           <span className="text-foreground h-control flex min-w-0 items-center gap-2 px-2.5 text-sm">
             <FolderIcon className="text-muted-foreground size-3.5" aria-hidden />
@@ -530,12 +567,14 @@ function PropertiesPanel({
         </PropertyRow>
         {result && (
           <PropertyRow label="Parent">
-            <ParentPicker
-              issue={issue}
-              parent={result.parent}
-              subIssueCount={result.subIssues.length}
-              actions={actions}
-            />
+            <Editing allowed={live}>
+              <ParentPicker
+                issue={issue}
+                parent={result.parent}
+                subIssueCount={result.subIssues.length}
+                actions={actions}
+              />
+            </Editing>
           </PropertyRow>
         )}
       </div>
@@ -571,6 +610,7 @@ function ParentPicker({
   actions: IssueActions;
 }) {
   const { Link } = useNavigation();
+  const canEdit = useCanEdit();
   const [open, setOpen] = useState(false);
   const search = useRef<HTMLInputElement>(null);
   const [query, setQuery] = useState("");
@@ -605,6 +645,7 @@ function ParentPicker({
         }}
       >
         <PopoverTrigger
+          disabled={!canEdit}
           className={cn(
             "hover:bg-accent aria-expanded:bg-accent h-control flex min-w-0 flex-1 cursor-default items-center gap-2 rounded-sm px-2.5 text-left text-sm transition-colors duration-(--duration-instant)",
           )}
@@ -670,6 +711,7 @@ function ParentPicker({
             size="icon-xs"
             variant="ghost"
             aria-label="Remove parent"
+            disabled={!canEdit}
             onClick={() => void actions.update(issue._id, { parentId: null })}
           >
             <XIcon />
@@ -682,16 +724,17 @@ function ParentPicker({
 
 function IssueMenu({
   issue,
-  subIssueCount,
+  subIssues,
   lookups,
 }: {
   issue: ListIssue;
-  subIssueCount: number;
+  subIssues: ListIssue[];
   lookups: Lookups;
 }) {
+  const canEdit = useCanEdit();
   const [asking, setAsking] = useState(false);
   const closed = issue.statusCategory === "done" || issue.statusCategory === "canceled";
-  const remove = useMutation(api.issues.remove);
+  const remove = useDeleteIssue();
   const { navigate } = useNavigation();
   const [deleting, setDeleting] = useState(false);
   const spaceKey = issue.key.split("-")[0]!;
@@ -718,13 +761,13 @@ function IssueMenu({
             Copy link
           </DropdownMenuItem>
           {!closed && (
-            <DropdownMenuItem onClick={() => setAsking(true)}>
+            <DropdownMenuItem disabled={!canEdit} onClick={() => setAsking(true)}>
               <MessageCircleQuestionMarkIcon />
               Ask for a decision…
             </DropdownMenuItem>
           )}
           <DropdownMenuSeparator />
-          <DropdownMenuItem onClick={() => setDeleting(true)}>
+          <DropdownMenuItem disabled={!canEdit} onClick={() => setDeleting(true)}>
             <Trash2Icon />
             Delete issue…
           </DropdownMenuItem>
@@ -742,15 +785,15 @@ function IssueMenu({
         onOpenChange={setDeleting}
         title={`Delete ${issue.key}?`}
         description={
-          subIssueCount > 0
-            ? `Its ${subIssueCount} sub-issue${subIssueCount === 1 ? "" : "s"}, comments and activity are deleted too. There's no trash: this can't be undone.`
+          subIssues.length > 0
+            ? `Its ${plural(subIssues.length, "sub-issue")}, comments and activity are deleted too. There's no trash: this can't be undone.`
             : "Its comments and activity are deleted too. There's no trash: this can't be undone."
         }
         confirmLabel="Delete issue"
         destructive
         onConfirm={async () => {
           try {
-            await remove({ issueId: issue._id });
+            await remove(issue, subIssues);
             toast(`Deleted ${issue.key}`);
             navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)));
           } catch (err) {

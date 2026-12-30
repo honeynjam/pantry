@@ -20,9 +20,15 @@ are on top of it.
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns. Issue writes go
   through src/issues/actions.ts so every view gets the same behaviour. Creating one is in src/issues/create-issue.ts,
   because the shell has that on every page.
-- What the app opens with is kept on the device (src/last-visit.ts), and only through `useKeptQuery`
-  (src/use-kept-query.ts lists the queries). It belongs to one session: sign out only through `useSignOut`, and never
-  keep anything on a page that also serves signed-out visitors.
+- What the app opens with is kept on the device (src/last-visit.ts), and only through src/use-kept-query.ts, which lists
+  the queries and keeps only what the server has confirmed. When the result of one changes shape, a test fails: raise
+  `KEPT_SHAPE` and run `pnpm --filter @pantry/app kept-shape`. The copies belong to one session: sign out only through
+  `useSignOut`, which counts on this device even if the server never hears of it, and never keep anything on a page that
+  also serves signed-out visitors.
+- Nothing that came from a copy may be changed until it's live: a save would overwrite what's newer. Put `Editing`
+  around it and `EditControls` around the controls; what isn't a form control asks `useCanEdit` (src/issues/editing.tsx).
+- A page that opens from its copy is drawn in one go with the shell, which only then finds out it's on a phone. What
+  measures itself has to do it again when `useSidebar().isSheet` changes.
 - Queries that stay live without a screen go through `useHeldQueries` (src/lib/held-queries.ts), never Convex's
   `prewarmQuery`, which goes on after signing out. A held list is sent again on every change to it, so hold few and not
   for long. What a page waits for is fetched when its link looks like it's next: add it to `fetchAhead`

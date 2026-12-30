@@ -22,6 +22,7 @@ import { RunLinks } from "../chefs/issue-status";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { formatDay, fullDate, timeAgo } from "../lib/format";
 import { describeError } from "../screens/form-error";
+import { EditControls, useCanEdit } from "./editing";
 import type { Lookups } from "./lookups";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../components/markdown-editor";
 import { isOptimisticId, optimisticComment } from "./optimistic";
@@ -369,30 +370,32 @@ function CommentItem({ comment, lookups }: { comment: Comment; lookups: Lookups 
         )}
         {sending && <span className="text-muted-foreground">Sending…</span>}
         {mine && !editing && !sending && (
-          <DropdownMenu>
-            <DropdownMenuTrigger
-              render={
-                <Button
-                  variant="ghost"
-                  size="icon-xs"
-                  className="ml-auto"
-                  aria-label="Comment actions"
-                />
-              }
-            >
-              <MoreHorizontalIcon />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="min-w-36">
-              <DropdownMenuItem onClick={() => setEditing(true)}>
-                <PencilIcon />
-                Edit
-              </DropdownMenuItem>
-              <DropdownMenuItem onClick={() => setDeleting(true)}>
-                <Trash2Icon />
-                Delete
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <EditControls>
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    variant="ghost"
+                    size="icon-xs"
+                    className="ml-auto"
+                    aria-label="Comment actions"
+                  />
+                }
+              >
+                <MoreHorizontalIcon />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-36">
+                <DropdownMenuItem onClick={() => setEditing(true)}>
+                  <PencilIcon />
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={() => setDeleting(true)}>
+                  <Trash2Icon />
+                  Delete
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </EditControls>
         )}
       </div>
       {editing ? (
@@ -468,6 +471,7 @@ export function CommentComposer({ issueId }: { issueId: Doc<"issues">["_id"] }) 
       <MarkdownEditor
         ref={editor}
         value=""
+        locked={!useCanEdit()}
         placeholder="Leave a comment…"
         aria-label="New comment"
         onSubmit={(body) => void post(body)}
@@ -477,13 +481,15 @@ export function CommentComposer({ issueId }: { issueId: Doc<"issues">["_id"] }) 
         <span className="text-muted-foreground flex items-center gap-1 text-xs">
           <Keycap keys="mod+enter" />
         </span>
-        <Button
-          size="sm"
-          variant="secondary"
-          onClick={() => void post(editor.current?.getMarkdown() ?? "")}
-        >
-          Comment
-        </Button>
+        <EditControls>
+          <Button
+            size="sm"
+            variant="secondary"
+            onClick={() => void post(editor.current?.getMarkdown() ?? "")}
+          >
+            Comment
+          </Button>
+        </EditControls>
       </div>
     </div>
   );

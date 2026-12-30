@@ -1,0 +1,603 @@
+{
+  "number": 1,
+  "shapes": {
+    "chefs": [
+      {
+        "checkedInAt": "null | number",
+        "chefId": "Id<'members'>",
+        "connected": "boolean",
+        "failingSince": "null | number",
+        "looksAt": "null | number",
+        "runs": [
+          {
+            "_id": "Id<'runs'>",
+            "issue": {
+              "_id": "Id<'issues'>",
+              "key": "string",
+              "statusId": "Id<'statuses'>",
+              "title": "string"
+            },
+            "kind": "'review' | 'work'",
+            "state": "'answered' | 'finished' | 'givenBack' | 'released' | 'running' | 'waiting'",
+            "updatedAt": "number"
+          }
+        ],
+        "seenAt": "null | number"
+      }
+    ],
+    "issue": {
+      "oneOf": [
+        "null",
+        {
+          "activity": [
+            {
+              "_creationTime": "number",
+              "_id": "Id<'activity'>",
+              "actorId?": "Id<'members'>",
+              "from?": "string",
+              "issueId": "Id<'issues'>",
+              "to?": "string",
+              "type": "'assigned' | 'claimed' | 'commented' | 'created' | 'decision_answered' | 'decision_asked' | 'decision_withdrawn' | 'description_changed' | 'due_date_changed' | 'labels_changed' | 'parent_changed' | 'priority_changed' | 'project_changed' | 'released' | 'requeued' | 'reviewed' | 'status_changed' | 'title_changed'",
+              "via": "'app' | 'import' | 'mcp'",
+              "workspaceId": "Id<'workspaces'>"
+            }
+          ],
+          "comments": [
+            {
+              "_creationTime": "number",
+              "_id": "Id<'comments'>",
+              "authorId": "Id<'members'>",
+              "body": "string",
+              "editedAt?": "number",
+              "issueId": "Id<'issues'>",
+              "via": "'app' | 'import' | 'mcp'"
+            }
+          ],
+          "decisions": [
+            {
+              "_creationTime": "number",
+              "_id": "Id<'decisions'>",
+              "answer?": "string",
+              "askedById": "Id<'members'>",
+              "closedAt?": "number",
+              "closedById?": "Id<'members'>",
+              "forId": "Id<'members'>",
+              "issueId": "Id<'issues'>",
+              "optionIndex?": "number",
+              "options": [
+                {
+                  "detail?": "string",
+                  "label": "string"
+                }
+              ],
+              "question": "string",
+              "recommended?": "number",
+              "state": "'answered' | 'open' | 'withdrawn'",
+              "via": "'app' | 'mcp'",
+              "workspaceId": "Id<'workspaces'>"
+            }
+          ],
+          "hasReviewer": "boolean",
+          "issue": {
+            "_creationTime": "number",
+            "_id": "Id<'issues'>",
+            "assigneeId?": "Id<'members'>",
+            "completedAt?": "number",
+            "creatorId": "Id<'members'>",
+            "description": "string",
+            "dueDate?": "string",
+            "key": "string",
+            "labelIds": ["Id<'labels'>"],
+            "number": "number",
+            "openDecisions?": "number",
+            "parentId?": "Id<'issues'>",
+            "priority": "0 | 1 | 2 | 3 | 4",
+            "projectId?": "Id<'projects'>",
+            "review?": {
+              "oneOf": [
+                {
+                  "byId": "Id<'members'>",
+                  "merge?": "boolean",
+                  "round": "number",
+                  "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+                }
+              ]
+            },
+            "run?": {
+              "oneOf": [
+                {
+                  "chefId": "Id<'members'>",
+                  "id": "Id<'runs'>",
+                  "kind": "'review' | 'work'",
+                  "state": "'answered' | 'givenBack' | 'running' | 'waiting'"
+                }
+              ]
+            },
+            "sortOrder": "number",
+            "spaceId?": "Id<'spaces'>",
+            "statusCategory": "'backlog' | 'canceled' | 'done' | 'review' | 'started' | 'unstarted'",
+            "statusId": "Id<'statuses'>",
+            "title": "string",
+            "updatedAt": "number",
+            "workspaceId": "Id<'workspaces'>"
+          },
+          "merging": "'approved' | 'chef' | 'person'",
+          "parent": {
+            "oneOf": [
+              "null",
+              {
+                "_id": "Id<'issues'>",
+                "key": "string",
+                "statusId": "Id<'statuses'>",
+                "title": "string"
+              }
+            ]
+          },
+          "project": {
+            "oneOf": [
+              "null",
+              {
+                "_creationTime": "number",
+                "_id": "Id<'projects'>",
+                "archivedAt?": "number",
+                "color?": "string",
+                "name": "string",
+                "sortOrder": "number",
+                "spaceId": "Id<'spaces'>",
+                "workspaceId": "Id<'workspaces'>"
+              }
+            ]
+          },
+          "runs": [
+            {
+              "_creationTime": "number",
+              "_id": "Id<'runs'>",
+              "branch?": "string",
+              "chefId": "Id<'members'>",
+              "endedAt?": "number",
+              "issueId": "Id<'issues'>",
+              "kind": "'review' | 'work'",
+              "links?": {
+                "oneOf": [
+                  [
+                    {
+                      "label": "string",
+                      "url": "string"
+                    }
+                  ]
+                ]
+              },
+              "merged?": "boolean",
+              "merging?": "boolean",
+              "note?": "string",
+              "previewUrl?": "string",
+              "previousAssigneeId?": "Id<'members'>",
+              "previousStatusId?": "Id<'statuses'>",
+              "round?": "number",
+              "state": "'answered' | 'finished' | 'givenBack' | 'released' | 'running' | 'waiting'",
+              "summary?": "string",
+              "thread?": "string",
+              "updatedAt": "number",
+              "verdict?": "'approved' | 'changes'",
+              "workspaceId": "Id<'workspaces'>"
+            }
+          ],
+          "space": {
+            "oneOf": [
+              "null",
+              {
+                "_creationTime": "number",
+                "_id": "Id<'spaces'>",
+                "archivedAt?": "number",
+                "avatar?": {
+                  "oneOf": [
+                    {
+                      "color": "'blue' | 'green' | 'indigo' | 'lime' | 'orange' | 'pink' | 'red' | 'teal' | 'violet' | 'yellow'",
+                      "expression": "'curious' | 'dots' | 'grumpy' | 'happy' | 'sleepy' | 'surprised' | 'tall' | 'wink'",
+                      "shape": "'bottle' | 'cheese' | 'cookie' | 'egg' | 'honey' | 'jam' | 'loaf' | 'milk' | 'muffin' | 'sack' | 'toast'"
+                    }
+                  ]
+                },
+                "key": "string",
+                "kind?": "'client' | 'product'",
+                "name": "string",
+                "nextIssueNumber": "number",
+                "reviewRounds?": "number",
+                "workspaceId": "Id<'workspaces'>"
+              }
+            ]
+          },
+          "subIssues": [
+            {
+              "_id": "Id<'issues'>",
+              "assigneeId?": "Id<'members'>",
+              "completedAt?": "number",
+              "dueDate?": "string",
+              "key": "string",
+              "labelIds": ["Id<'labels'>"],
+              "openDecisions?": "number",
+              "parentId?": "Id<'issues'>",
+              "priority": "0 | 1 | 2 | 3 | 4",
+              "projectId?": "Id<'projects'>",
+              "review?": {
+                "oneOf": [
+                  {
+                    "byId": "Id<'members'>",
+                    "merge?": "boolean",
+                    "round": "number",
+                    "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+                  }
+                ]
+              },
+              "run?": {
+                "oneOf": [
+                  {
+                    "chefId": "Id<'members'>",
+                    "id": "Id<'runs'>",
+                    "kind": "'review' | 'work'",
+                    "state": "'answered' | 'givenBack' | 'running' | 'waiting'"
+                  }
+                ]
+              },
+              "sortOrder": "number",
+              "spaceId?": "Id<'spaces'>",
+              "statusCategory": "'backlog' | 'canceled' | 'done' | 'review' | 'started' | 'unstarted'",
+              "statusId": "Id<'statuses'>",
+              "title": "string",
+              "updatedAt": "number"
+            }
+          ],
+          "takers": [
+            {
+              "chefId": "Id<'members'>",
+              "moveTo?": "Id<'statuses'>",
+              "paused": "boolean",
+              "signs": {
+                "checkedInAt": "null | number",
+                "failingSince": "null | number",
+                "looksAt": "null | number",
+                "seenAt": "null | number"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    "list": [
+      {
+        "_id": "Id<'issues'>",
+        "assigneeId?": "Id<'members'>",
+        "completedAt?": "number",
+        "dueDate?": "string",
+        "key": "string",
+        "labelIds": ["Id<'labels'>"],
+        "openDecisions?": "number",
+        "parentId?": "Id<'issues'>",
+        "priority": "0 | 1 | 2 | 3 | 4",
+        "projectId?": "Id<'projects'>",
+        "review?": {
+          "oneOf": [
+            {
+              "byId": "Id<'members'>",
+              "merge?": "boolean",
+              "round": "number",
+              "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+            }
+          ]
+        },
+        "run?": {
+          "oneOf": [
+            {
+              "chefId": "Id<'members'>",
+              "id": "Id<'runs'>",
+              "kind": "'review' | 'work'",
+              "state": "'answered' | 'givenBack' | 'running' | 'waiting'"
+            }
+          ]
+        },
+        "sortOrder": "number",
+        "spaceId?": "Id<'spaces'>",
+        "statusCategory": "'backlog' | 'canceled' | 'done' | 'review' | 'started' | 'unstarted'",
+        "statusId": "Id<'statuses'>",
+        "title": "string",
+        "updatedAt": "number"
+      }
+    ],
+    "mine": [
+      {
+        "_id": "Id<'issues'>",
+        "assigneeId?": "Id<'members'>",
+        "completedAt?": "number",
+        "dueDate?": "string",
+        "key": "string",
+        "labelIds": ["Id<'labels'>"],
+        "openDecisions?": "number",
+        "parentId?": "Id<'issues'>",
+        "priority": "0 | 1 | 2 | 3 | 4",
+        "projectId?": "Id<'projects'>",
+        "review?": {
+          "oneOf": [
+            {
+              "byId": "Id<'members'>",
+              "merge?": "boolean",
+              "round": "number",
+              "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+            }
+          ]
+        },
+        "run?": {
+          "oneOf": [
+            {
+              "chefId": "Id<'members'>",
+              "id": "Id<'runs'>",
+              "kind": "'review' | 'work'",
+              "state": "'answered' | 'givenBack' | 'running' | 'waiting'"
+            }
+          ]
+        },
+        "sortOrder": "number",
+        "spaceId?": "Id<'spaces'>",
+        "statusCategory": "'backlog' | 'canceled' | 'done' | 'review' | 'started' | 'unstarted'",
+        "statusId": "Id<'statuses'>",
+        "title": "string",
+        "updatedAt": "number"
+      }
+    ],
+    "myChefs": {
+      "chefs": [
+        {
+          "checkedInAt": "null | number",
+          "chefId": "Id<'members'>",
+          "failingSince": "null | number",
+          "looksAt": "null | number",
+          "seenAt": "null | number"
+        }
+      ],
+      "runs": [
+        {
+          "_id": "Id<'runs'>",
+          "chefId": "Id<'members'>",
+          "issue": {
+            "_id": "Id<'issues'>",
+            "assigneeId": "Id<'members'> | undefined",
+            "key": "string",
+            "priority": "0 | 1 | 2 | 3 | 4",
+            "review": {
+              "oneOf": [
+                "undefined",
+                {
+                  "byId": "Id<'members'>",
+                  "merge?": "boolean",
+                  "round": "number",
+                  "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+                }
+              ]
+            },
+            "spaceId": "Id<'spaces'> | undefined",
+            "statusId": "Id<'statuses'>",
+            "title": "string",
+            "updatedAt": "number"
+          },
+          "kind": "'review' | 'work'",
+          "reason": "null | string",
+          "state": "'answered' | 'finished' | 'givenBack' | 'released' | 'running' | 'waiting'",
+          "updatedAt": "number"
+        }
+      ]
+    },
+    "waiting": "number",
+    "waitingItems": {
+      "decisions": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'decisions'>",
+          "answer?": "string",
+          "askedById": "Id<'members'>",
+          "closedAt?": "number",
+          "closedById?": "Id<'members'>",
+          "forId": "Id<'members'>",
+          "issue": {
+            "_id": "Id<'issues'>",
+            "assigneeId": "Id<'members'> | undefined",
+            "key": "string",
+            "priority": "0 | 1 | 2 | 3 | 4",
+            "review": {
+              "oneOf": [
+                "undefined",
+                {
+                  "byId": "Id<'members'>",
+                  "merge?": "boolean",
+                  "round": "number",
+                  "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+                }
+              ]
+            },
+            "spaceId": "Id<'spaces'> | undefined",
+            "statusId": "Id<'statuses'>",
+            "title": "string",
+            "updatedAt": "number"
+          },
+          "issueId": "Id<'issues'>",
+          "optionIndex?": "number",
+          "options": [
+            {
+              "detail?": "string",
+              "label": "string"
+            }
+          ],
+          "question": "string",
+          "recommended?": "number",
+          "state": "'answered' | 'open' | 'withdrawn'",
+          "via": "'app' | 'mcp'",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "reviews": [
+        {
+          "branch": "null | string",
+          "chefMerges": "boolean",
+          "issue": {
+            "_id": "Id<'issues'>",
+            "assigneeId": "Id<'members'> | undefined",
+            "key": "string",
+            "priority": "0 | 1 | 2 | 3 | 4",
+            "review": {
+              "oneOf": [
+                "undefined",
+                {
+                  "byId": "Id<'members'>",
+                  "merge?": "boolean",
+                  "round": "number",
+                  "state": "'accepted' | 'approved' | 'changes' | 'waiting'"
+                }
+              ]
+            },
+            "spaceId": "Id<'spaces'> | undefined",
+            "statusId": "Id<'statuses'>",
+            "title": "string",
+            "updatedAt": "number"
+          },
+          "links": [
+            {
+              "label": "string",
+              "url": "string"
+            }
+          ],
+          "notes": "null | string",
+          "previewUrl": "null | string",
+          "summary": "null | string",
+          "workerId": "Id<'members'> | null"
+        }
+      ]
+    },
+    "workspace": {
+      "chefSpaces": [
+        {
+          "chefId": "Id<'members'>",
+          "spaceId": "Id<'spaces'>"
+        }
+      ],
+      "labels": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'labels'>",
+          "color": "string",
+          "name": "string",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "me": {
+        "_creationTime": "number",
+        "_id": "Id<'members'>",
+        "avatarUrl?": "string",
+        "chef?": {
+          "oneOf": [
+            {
+              "avatar": {
+                "color": "'blue' | 'green' | 'indigo' | 'lime' | 'orange' | 'pink' | 'red' | 'teal' | 'violet' | 'yellow'",
+                "expression": "'curious' | 'dots' | 'grumpy' | 'happy' | 'sleepy' | 'surprised' | 'tall' | 'wink'",
+                "shape": "'bottle' | 'cheese' | 'cookie' | 'egg' | 'honey' | 'jam' | 'loaf' | 'milk' | 'muffin' | 'sack' | 'toast'"
+              },
+              "does": "'review' | 'work'",
+              "job": "string",
+              "limit": "number",
+              "ownerId": "Id<'members'>",
+              "pausedAt?": "number",
+              "retiredAt?": "number"
+            }
+          ]
+        },
+        "displayName": "string",
+        "onboardedAt?": "number",
+        "role": "'member' | 'owner'",
+        "userId": "string",
+        "workspaceId": "Id<'workspaces'>"
+      },
+      "members": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'members'>",
+          "avatarUrl?": "string",
+          "chef?": {
+            "oneOf": [
+              {
+                "avatar": {
+                  "color": "'blue' | 'green' | 'indigo' | 'lime' | 'orange' | 'pink' | 'red' | 'teal' | 'violet' | 'yellow'",
+                  "expression": "'curious' | 'dots' | 'grumpy' | 'happy' | 'sleepy' | 'surprised' | 'tall' | 'wink'",
+                  "shape": "'bottle' | 'cheese' | 'cookie' | 'egg' | 'honey' | 'jam' | 'loaf' | 'milk' | 'muffin' | 'sack' | 'toast'"
+                },
+                "does": "'review' | 'work'",
+                "job": "string",
+                "limit": "number",
+                "ownerId": "Id<'members'>",
+                "pausedAt?": "number",
+                "retiredAt?": "number"
+              }
+            ]
+          },
+          "displayName": "string",
+          "onboardedAt?": "number",
+          "role": "'member' | 'owner'",
+          "userId?": "string",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "projects": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'projects'>",
+          "archivedAt?": "number",
+          "color?": "string",
+          "name": "string",
+          "sortOrder": "number",
+          "spaceId": "Id<'spaces'>",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "spaces": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'spaces'>",
+          "archivedAt?": "number",
+          "avatar?": {
+            "oneOf": [
+              {
+                "color": "'blue' | 'green' | 'indigo' | 'lime' | 'orange' | 'pink' | 'red' | 'teal' | 'violet' | 'yellow'",
+                "expression": "'curious' | 'dots' | 'grumpy' | 'happy' | 'sleepy' | 'surprised' | 'tall' | 'wink'",
+                "shape": "'bottle' | 'cheese' | 'cookie' | 'egg' | 'honey' | 'jam' | 'loaf' | 'milk' | 'muffin' | 'sack' | 'toast'"
+              }
+            ]
+          },
+          "key": "string",
+          "kind?": "'client' | 'product'",
+          "name": "string",
+          "nextIssueNumber": "number",
+          "reviewRounds?": "number",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "statuses": [
+        {
+          "_creationTime": "number",
+          "_id": "Id<'statuses'>",
+          "category": "'backlog' | 'canceled' | 'done' | 'review' | 'started' | 'unstarted'",
+          "color": "string",
+          "name": "string",
+          "order": "number",
+          "workspaceId": "Id<'workspaces'>"
+        }
+      ],
+      "upgrading": "boolean",
+      "workspace": {
+        "_creationTime": "number",
+        "_id": "Id<'workspaces'>",
+        "chefs?": "boolean",
+        "createdBy": "string",
+        "iconUrl?": "string",
+        "mode?": "'both' | 'client' | 'product'",
+        "name": "string",
+        "slug": "string"
+      }
+    }
+  }
+}

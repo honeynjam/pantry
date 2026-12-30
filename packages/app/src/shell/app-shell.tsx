@@ -63,7 +63,8 @@ import { useFetchAhead } from "./fetch-ahead";
 import { projectColor } from "./space-color";
 import { SidebarContextMenu } from "./sidebar-menu";
 import { UserMenu } from "./user-menu";
-import { useKeptQuery } from "../use-kept-query";
+import { dropGoneSpaces, useKeptQuery, useKeptWorkspace } from "../use-kept-query";
+import { useLastVisit } from "../providers";
 import { whenIdle } from "../lib/when-idle";
 
 export type WorkspaceData = FunctionReturnType<typeof api.workspace.current>;
@@ -421,7 +422,13 @@ export function AppShell({
   children: (data: WorkspaceData) => ReactNode;
 }) {
   // Stable: a change to one space or member doesn't hand every screen new statuses, labels, members.
-  const data = useStable(useKeptQuery("workspace", { keepIf: isOnboarded }));
+  const { data: workspace, live } = useKeptWorkspace(isOnboarded);
+  const data = useStable(workspace);
+  const visit = useLastVisit();
+  const spaces = live ? data?.spaces : undefined;
+  useEffect(() => {
+    if (spaces) dropGoneSpaces(visit, spaces);
+  }, [visit, spaces]);
   useFetchAhead(data);
   const [open, setOpen] = useState(() => readOpen(SIDEBAR_KEY));
   const { navigate } = useNavigation();
