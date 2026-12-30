@@ -49,7 +49,6 @@ import {
 } from "lucide-react";
 import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
-import { EntryGate } from "../entry";
 import { useIssueActions } from "../issues/actions";
 import {
   hiddenColumns,
@@ -65,10 +64,9 @@ import { planColumnDrop, planProjectChange, type PlannedMove } from "../issues/r
 import { useIssueSelection } from "../issues/selection";
 import { SubIssueProgress } from "../issues/sub-issue-progress";
 import { formatDay, today } from "../lib/format";
-import { routes, useNavigation } from "../navigation";
-import { AppShell } from "../shell/app-shell";
+import { routes, useStableNavigation } from "../navigation";
 import { projectColor } from "../shell/space-color";
-import { NotMemberScreen } from "./not-member";
+import type { Screen } from "./screen";
 import { SpaceIssues, useIssueFamily, type BoardProps } from "./space";
 import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 import { IssueFlag } from "../chefs/issue-flags";
@@ -76,36 +74,23 @@ import { moodOf } from "../chefs/status";
 import { personOf } from "../lib/people";
 
 /** A space's board (spec §4): a column per status, drag to move; optional project swimlanes. */
-export function BoardPage({ spaceKey }: { spaceKey: string }) {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell
-            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
-            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="board" />}
-          >
-            {(data) => {
-              const space = data.spaces.find((row) => row.key === spaceKey);
-              if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
-              return (
-                <SpaceIssues
-                  key={space._id}
-                  data={data}
-                  space={space}
-                  view="board"
-                  renderBoard={(props) => <Board {...props} />}
-                />
-              );
-            }}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"board"> = {
+  Title: SpaceTitle,
+  Actions: SpaceActions,
+  Body: ({ data, at: { spaceKey } }) => {
+    const space = data.spaces.find((row) => row.key === spaceKey);
+    if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
+    return (
+      <SpaceIssues
+        key={space._id}
+        data={data}
+        space={space}
+        view="board"
+        renderBoard={(props) => <Board {...props} />}
+      />
+    );
+  },
+};
 
 /**
  * A swimlane: one per project of the space plus "none" when grouped by project, else one "all".
@@ -878,7 +863,7 @@ const Card = memo(function Card({
   onCursor: (id: Id<"issues">) => void;
   onToggle: (id: Id<"issues">) => void;
 }) {
-  const { Link, navigate } = useNavigation();
+  const { Link, navigate } = useStableNavigation();
   const reduceMotion = usePrefersReducedMotion();
   const draggable = useDraggable({ id: issue._id, data: { lane, statusId: issue.statusId } });
   const { onKeyDown, ...listeners } = draggable.listeners ?? {};

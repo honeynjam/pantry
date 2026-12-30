@@ -33,3 +33,53 @@ export const routes = {
   /** The MCP OAuth consent screen; /api/oauth/authorize sends people here. */
   oauthConsent: "/oauth/consent",
 } as const;
+
+/** The app's screens: what's inside the sidebar and header, and what each one reads from its address. */
+type ScreenKeys = {
+  home: object;
+  "my-issues": object;
+  "needs-you": object;
+  chef: { chefId: string };
+  issue: { issueKey: string };
+  list: { spaceKey: string };
+  board: { spaceKey: string };
+  "space-settings": { spaceKey: string };
+  settings: { section: string };
+};
+export type ScreenName = keyof ScreenKeys;
+export type ScreenAddress<Name extends ScreenName = ScreenName> = {
+  [N in Name]: { screen: N } & ScreenKeys[N];
+}[Name];
+
+/**
+ * The screen an address shows, or null for pages that stand on their own (sign-in, setup, onboarding, the consent
+ * screen) and for addresses that don't exist. Moves between two screens stay inside the app; every other move is the
+ * host's.
+ */
+export function screenAt(address: string): ScreenAddress | null {
+  const [, area = "", id, view, ...more] = address.replace(/[?#].*$/, "").split("/");
+  if (more.length > 0) return null;
+  if (id === undefined) {
+    if (area === "") return { screen: "home" };
+    if (area === "my-issues" || area === "needs-you") return { screen: area };
+    return null;
+  }
+  let key: string;
+  try {
+    key = decodeURIComponent(id);
+  } catch {
+    return null;
+  }
+  if (key === "") return null;
+  if (area === "spaces") {
+    if (view === undefined) return { screen: "list", spaceKey: key };
+    if (view === "board") return { screen: "board", spaceKey: key };
+    if (view === "settings") return { screen: "space-settings", spaceKey: key };
+    return null;
+  }
+  if (view !== undefined) return null;
+  if (area === "issues") return { screen: "issue", issueKey: key };
+  if (area === "chefs") return { screen: "chef", chefId: key };
+  if (area === "settings") return { screen: "settings", section: key };
+  return null;
+}

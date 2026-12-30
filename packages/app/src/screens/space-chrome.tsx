@@ -13,25 +13,35 @@ import type { ComponentType } from "react";
 import { EmptyState } from "../components/empty-state";
 import { SpaceIcon } from "../components/space-icon";
 import { routes, useNavigation } from "../navigation";
-import { PageTitle, type WorkspaceData } from "../shell/app-shell";
+import { PageTitle } from "../shell/app-shell";
+import { useDocumentTitle } from "../lib/document-title";
 import { people, personOf } from "../lib/people";
+import type { ScreenProps } from "./screen";
 
-export type SpaceView = "list" | "board" | "settings";
+/** The three screens of a space. They share a header, which stays put when switching between them. */
+type SpaceScreen = "list" | "board" | "space-settings";
 
 const VIEWS: {
-  id: SpaceView;
+  id: SpaceScreen;
   label: string;
   href: (key: string) => string;
   icon: ComponentType<{ "aria-hidden"?: boolean }>;
 }[] = [
   { id: "list", label: "List", href: routes.space, icon: ListIcon },
   { id: "board", label: "Board", href: routes.board, icon: KanbanIcon },
-  { id: "settings", label: "Settings", href: routes.spaceSettings, icon: SettingsIcon },
+  { id: "space-settings", label: "Settings", href: routes.spaceSettings, icon: SettingsIcon },
 ];
 
+const TAB_SUFFIX: Record<SpaceScreen, string> = {
+  list: "",
+  board: " board",
+  "space-settings": " settings",
+};
+
 /** Header for space pages: avatar, name and key. */
-export function SpaceTitle({ data, spaceKey }: { data: WorkspaceData; spaceKey: string }) {
+export function SpaceTitle({ data, at: { screen, spaceKey } }: ScreenProps<SpaceScreen>) {
   const space = data.spaces.find((row) => row.key === spaceKey);
+  useDocumentTitle((space?.name ?? spaceKey) + TAB_SUFFIX[screen]);
   return (
     <>
       <PageTitle icon={<SpaceIcon space={space ?? { key: spaceKey }} size="sm" />}>
@@ -43,19 +53,11 @@ export function SpaceTitle({ data, spaceKey }: { data: WorkspaceData; spaceKey: 
 }
 
 /** Right side of the header on space pages: who's here, and the List / Board / Settings switch. */
-export function SpaceActions({
-  data,
-  spaceKey,
-  view,
-}: {
-  data: WorkspaceData;
-  spaceKey: string;
-  view: SpaceView;
-}) {
+export function SpaceActions({ data, at: { screen, spaceKey } }: ScreenProps<SpaceScreen>) {
   const { Link, search } = useNavigation();
   if (!data.spaces.some((row) => row.key === spaceKey)) return null;
   // List and board share the filters, so switching keeps them.
-  const carry = (id: SpaceView) => (id === "settings" ? "" : search);
+  const carry = (id: SpaceScreen) => (id === "space-settings" ? "" : search);
   return (
     <>
       <AvatarStack people={people(data.members).map(personOf)} max={4} className="max-md:hidden" />
@@ -64,7 +66,7 @@ export function SpaceActions({
           <Link
             key={id}
             href={href(spaceKey) + carry(id)}
-            aria-current={id === view ? "page" : undefined}
+            aria-current={id === screen ? "page" : undefined}
             aria-label={label}
             title={label}
             className={cn(segmentedItem, segmentedCurrent)}

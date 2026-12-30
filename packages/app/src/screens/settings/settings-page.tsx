@@ -14,10 +14,10 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
-import { EntryGate } from "../../entry";
-import { routes, useNavigation, type SettingsSection } from "../../navigation";
-import { AppShell, PageTitle, type WorkspaceData } from "../../shell/app-shell";
-import { NotMemberScreen } from "../not-member";
+import { useDocumentTitle } from "../../lib/document-title";
+import { routes, useNavigation, type ScreenAddress, type SettingsSection } from "../../navigation";
+import { PageTitle, type WorkspaceData } from "../../shell/app-shell";
+import type { Screen } from "../screen";
 import { usesChefs } from "../../lib/people";
 import { modeOf, vocabulary } from "../../lib/vocabulary";
 import { ChefsSettings } from "./chefs";
@@ -106,35 +106,37 @@ const GROUPS = ["Workspace", "Account"] as const;
  * Workspace settings (members and invites, chefs, spaces, labels, statuses, import and export) and my API
  * tokens (spec §4, §6).
  */
-export function SettingsPage({ section }: { section: string }) {
-  const current = SECTIONS.find((item) => item.id === section);
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell title={() => <PageTitle>Settings</PageTitle>}>
-            {(data) => (
-              <div className="flex min-h-0 flex-1 flex-col md:flex-row">
-                <SettingsNav active={current?.id} data={data} />
-                <div className="px-page flex min-w-0 flex-1 overflow-y-auto pt-2 pb-16 md:pl-10">
-                  {current ? (
-                    current.render(data)
-                  ) : (
-                    <p className="text-muted-foreground text-sm">
-                      There&apos;s no settings page called “{section}”.
-                    </p>
-                  )}
-                </div>
-              </div>
-            )}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"settings"> = {
+  Title: function SettingsTitle({ data, at }) {
+    const section = sectionOf(at);
+    useDocumentTitle(section ? `${labelOf(section, data)} settings` : "Settings");
+    return <PageTitle>Settings</PageTitle>;
+  },
+  Body: ({ data, at }) => {
+    const current = sectionOf(at);
+    return (
+      <div className="flex min-h-0 flex-1 flex-col md:flex-row">
+        <SettingsNav active={current?.id} data={data} />
+        {/* A section starts at its top, not where the last one was. */}
+        <div
+          key={at.section}
+          className="px-page flex min-w-0 flex-1 overflow-y-auto pt-2 pb-16 md:pl-10"
+        >
+          {current ? (
+            current.render(data)
+          ) : (
+            <p className="text-muted-foreground text-sm">
+              There&apos;s no settings page called “{at.section}”.
+            </p>
+          )}
+        </div>
+      </div>
+    );
+  },
+};
+
+const sectionOf = (at: ScreenAddress<"settings">) =>
+  SECTIONS.find((item) => item.id === at.section);
 
 const labelOf = (item: SectionDef, data: WorkspaceData) =>
   typeof item.label === "string" ? item.label : item.label(data);

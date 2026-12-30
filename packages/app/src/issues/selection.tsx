@@ -20,7 +20,7 @@ import {
   type RefObject,
 } from "react";
 import { toast } from "sonner";
-import { routes, useNavigation } from "../navigation";
+import { routes, useStableNavigation } from "../navigation";
 import { usePaletteActions, type PaletteAction } from "../palette/palette-actions";
 import { useShortcut, useShortcutMap, useShortcutScope } from "../use-shortcuts";
 import type { IssueActions } from "./actions";
@@ -85,7 +85,7 @@ export function useIssueSelection({
   actions: IssueActions;
   container: RefObject<HTMLElement | null>;
 }) {
-  const { navigate } = useNavigation();
+  const { navigate } = useStableNavigation();
   const [cursorState, setCursorState] = useState<Id<"issues"> | null>(null);
   const [selectedState, setSelected] = useState<ReadonlySet<Id<"issues">>>(new Set());
   // After a picker closes, focus returns to the cursor's row even if it moved (status changes do).

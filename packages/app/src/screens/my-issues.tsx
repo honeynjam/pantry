@@ -3,34 +3,26 @@
 import { CircleUserRoundIcon } from "lucide-react";
 import { useMemo } from "react";
 import { EmptyState } from "../components/empty-state";
-import { EntryGate } from "../entry";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import { applyFilters, EMPTY_FILTERS, hasFilters } from "../issues/filters";
 import { useLookups } from "../issues/lookups";
 import { useStable } from "../lib/stable";
 import type { NewIssueDefaults } from "../issues/new-issue-dialog";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell, PageTitle, type WorkspaceData } from "../shell/app-shell";
+import { PageTitle, type WorkspaceData } from "../shell/app-shell";
 import { useKeptQuery } from "../use-kept-query";
-import { NotMemberScreen } from "./not-member";
+import { useDocumentTitle } from "../lib/document-title";
+import type { Screen } from "./screen";
 import { IssueList, IssueToolbar, issueCount, NoMatches } from "./space";
 
 /** My issues (spec §4): open issues assigned to me (Todo, In Progress, In Review) across projects. */
-export function MyIssuesPage() {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell title={() => <PageTitle>My issues</PageTitle>}>
-            {(data) => <MyIssues data={data} />}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"my-issues"> = {
+  Title: function MyIssuesTitle() {
+    useDocumentTitle("My issues");
+    return <PageTitle>My issues</PageTitle>;
+  },
+  Body: MyIssues,
+};
 
 function MyIssues({ data }: { data: WorkspaceData }) {
   const issues = useStable(useKeptQuery("mine"));

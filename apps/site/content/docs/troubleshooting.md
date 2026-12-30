@@ -1,5 +1,5 @@
 Start with the health check: `GET https://<your-app>/api/instance` returns `{ name, convexUrl, convexSiteUrl,
-serverVersion, minAppVersion, needsSecret }`.
+serverVersion, minAppVersion, needsSecret, build }`.
 
 | Symptom | Fix |
 | --- | --- |

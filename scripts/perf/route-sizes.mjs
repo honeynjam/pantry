@@ -42,7 +42,8 @@ export function routeSizes(dist, size = sizer(dist)) {
       if (key === pageKey || key.endsWith("/layout")) for (const chunk of chunks) files.add(chunk);
     }
     const row = {
-      route: page.replace(/\/page$/, "").replace("/(app)", "") || "/",
+      // Folders in parentheses only share a layout: they're not in the address.
+      route: page.replace(/\/page$/, "").replace(/\/\([^)]+\)/g, "") || "/",
       raw: 0,
       gzip: 0,
     };

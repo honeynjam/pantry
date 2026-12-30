@@ -1,14 +1,24 @@
 "use client";
 
-import { NavigationProvider, PantryProviders, type LinkProps, type Navigation } from "@pantry/app";
+import {
+  AppLink,
+  NavigationProvider,
+  onPartMissing,
+  PantryProviders,
+  screenAt,
+  type LinkProps,
+  type Navigation,
+} from "@pantry/app";
 import NextLink from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, type ReactNode } from "react";
+import { useCallback, useEffect, useMemo, type ReactNode } from "react";
 import { getConvexUrl } from "@/lib/convex-env";
 import { MissingConvexUrl } from "./missing-convex-url";
+import { followVersions, goTo } from "./navigate";
 
+/** The app's own screens need nothing from the server, so there's nothing for Next to fetch ahead. */
 function Link({ href, ...props }: LinkProps) {
-  return <NextLink href={href} {...props} />;
+  return screenAt(href) ? <AppLink href={href} {...props} /> : <NextLink href={href} {...props} />;
 }
 
 const currentSearch = () => window.location.search;
@@ -19,23 +29,15 @@ export default function ClientApp({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   // Filters are comma lists; keep them readable in links built from this.
   const params = useSearchParams().toString().replace(/%2C/gi, ",");
-  const navigation = useMemo<Navigation>(
-    () => ({
-      pathname,
-      search: params ? `?${params}` : "",
-      currentSearch,
-      navigate: (to, options) => {
-        if (!options?.replace) return router.push(to);
-        // Filters and grouping stay on the page, and it already has the issues: only the address changes. The router
-        // would ask the server for the page first, and nothing on screen moves until that's back.
-        if (to.split("?")[0] === window.location.pathname)
-          window.history.replaceState(null, "", to);
-        else router.replace(to, { scroll: false });
-      },
-      Link,
-    }),
-    [pathname, params, router],
+  const navigate = useCallback<Navigation["navigate"]>(
+    (to, options) => goTo(router, to, options?.replace),
+    [router],
   );
+  const navigation = useMemo<Navigation>(
+    () => ({ pathname, search: params ? `?${params}` : "", currentSearch, navigate, Link }),
+    [pathname, params, navigate],
+  );
+  useEffect(() => followVersions(onPartMissing), []);
 
   const convexUrl = getConvexUrl();
   if (!convexUrl) return <MissingConvexUrl />;

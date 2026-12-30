@@ -17,6 +17,8 @@ close its PR; it won't reopen.
 
 ## Good to know
 
+- **Open tabs move along by themselves.** A tab that was open during an update notices when you come back to it, or
+  within a few minutes of using it, and the next page you go to is the new version. Nothing reloads while you type.
 - **The first update replaces files.** Your copy and Pantry don't share git history yet, so the first PR takes the
   release's files as they are. If you edited files yourself, those edits show up as removed; put them back on the
   PR branch before merging. After that, updates are normal merges that keep your changes.

@@ -3,8 +3,10 @@
 import {
   createContext,
   useContext,
+  useMemo,
   type AnchorHTMLAttributes,
   type ComponentType,
+  type MouseEvent,
   type ReactNode,
 } from "react";
 
@@ -31,6 +33,8 @@ export type Navigation = {
 };
 
 const NavigationContext = createContext<Navigation | null>(null);
+type StableNavigation = Pick<Navigation, "navigate" | "Link">;
+const StableNavigationContext = createContext<StableNavigation | null>(null);
 
 export function NavigationProvider({
   value,
@@ -39,7 +43,13 @@ export function NavigationProvider({
   value: Navigation;
   children: ReactNode;
 }) {
-  return <NavigationContext value={value}>{children}</NavigationContext>;
+  const { navigate, Link } = value;
+  const stable = useMemo(() => ({ navigate, Link }), [navigate, Link]);
+  return (
+    <StableNavigationContext value={stable}>
+      <NavigationContext value={value}>{children}</NavigationContext>
+    </StableNavigationContext>
+  );
 }
 
 export function useNavigation(): Navigation {
@@ -48,4 +58,43 @@ export function useNavigation(): Navigation {
   return value;
 }
 
-export { routes, SETTINGS_SECTIONS, type SettingsSection } from "./routes";
+/**
+ * The part that never changes, for whatever links or moves but doesn't read the address. Rows and cards need this one:
+ * with `useNavigation` a filter or a move draws all of them again.
+ */
+export function useStableNavigation(): StableNavigation {
+  const value = useContext(StableNavigationContext);
+  if (!value) throw new Error("useStableNavigation must be used inside <NavigationProvider>");
+  return value;
+}
+
+/** A plain left click. Any other (a new tab or window, a download) is the browser's. */
+const isPlainClick = (event: MouseEvent<HTMLAnchorElement>) =>
+  event.button === 0 && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey;
+
+/** A link that moves inside the app, for hosts to use as their `Link`. */
+export function AppLink({ href, onClick, ...props }: LinkProps) {
+  const { navigate } = useStableNavigation();
+  return (
+    <a
+      {...props}
+      href={href}
+      onClick={(event) => {
+        onClick?.(event);
+        if (event.defaultPrevented || !isPlainClick(event)) return;
+        if (props.target && props.target !== "_self") return;
+        event.preventDefault();
+        navigate(href);
+      }}
+    />
+  );
+}
+
+export {
+  routes,
+  screenAt,
+  SETTINGS_SECTIONS,
+  type ScreenAddress,
+  type ScreenName,
+  type SettingsSection,
+} from "./routes";

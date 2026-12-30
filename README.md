@@ -96,7 +96,7 @@ that were in a project when it was archived stay without one.
 | You hit a Convex free-plan limit                                                                                                                                 | Convex dashboard → Usage. A runaway agent loop is the usual cause; revoke its token.                                                     |
 
 `GET https://<your-app>/api/instance` returns `{ name, convexUrl, convexSiteUrl, serverVersion, minAppVersion,
-needsSecret }`; it's the quickest health check.
+needsSecret, build }`; it's the quickest health check.
 
 ### Updating your instance
 

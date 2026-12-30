@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
@@ -28,6 +29,10 @@ const convexSiteUrl =
   local.VITE_CONVEX_SITE_URL ??
   convexUrl?.replace(/\.convex\.cloud\/?$/, ".convex.site");
 
+// Another one for every build, so an open tab can tell that the server has a newer one (lib/new-version.ts). In the
+// environment, because a build reads this file in several processes.
+process.env.PANTRY_BUILD_ID ??= randomUUID();
+
 const nextConfig: NextConfig = {
   // Lets a second dev server run from the same folder (Next allows one per build dir), e.g. for tests.
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
@@ -51,6 +56,7 @@ const nextConfig: NextConfig = {
     Object.entries({
       NEXT_PUBLIC_CONVEX_URL: convexUrl,
       NEXT_PUBLIC_CONVEX_SITE_URL: convexSiteUrl,
+      PANTRY_BUILD_ID: process.env.PANTRY_BUILD_ID,
     }).filter(
       (entry): entry is [string, string] => typeof entry[1] === "string" && entry[1].length > 0,
     ),

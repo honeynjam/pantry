@@ -11,7 +11,7 @@ import { CornerDownRightIcon } from "lucide-react";
 import { memo, useState } from "react";
 import { IssueFlag } from "../chefs/issue-flags";
 import { moodOf } from "../chefs/status";
-import { routes, useNavigation } from "../navigation";
+import { routes, useStableNavigation } from "../navigation";
 import type { IssueActions } from "./actions";
 import { useRowDrag } from "./list-dnd";
 import type { Lookups, ListIssue } from "./lookups";
@@ -50,7 +50,7 @@ export const IssueRow = memo(function IssueRow({
   onCursor?: (id: Id<"issues">) => void;
   onToggle?: (id: Id<"issues">) => void;
 }) {
-  const { Link } = useNavigation();
+  const { Link } = useStableNavigation();
   const { data } = lookups;
   // Reduced motion: no shared layoutId, so the highlight appears on the new row without travel.
   const reduceMotion = usePrefersReducedMotion();

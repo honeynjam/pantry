@@ -45,7 +45,7 @@ import {
 } from "lucide-react";
 import type { Doc } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { useNeedsYouCount, usePrewarmNeedsYou } from "../chefs/needs-you";
 import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
@@ -99,8 +99,9 @@ function SpaceNavItem({ space, projects }: { space: Doc<"spaces">; projects: Pro
   const onView = pathname === list || pathname === board;
   const filtered = onView ? parseFilters(search).project : [];
   const activeProject = filtered.length === 1 ? filtered[0] : undefined;
-  const [toggled, setToggled] = useState<boolean | null>(null);
-  const open = projects.length > 0 && (toggled ?? onSpace);
+  // What someone folds by hand counts until they enter or leave the space.
+  const [toggled, setToggled] = useState<{ open: boolean; onSpace: boolean } | null>(null);
+  const open = projects.length > 0 && (toggled?.onSpace === onSpace ? toggled.open : onSpace);
 
   return (
     <SidebarItem
@@ -118,7 +119,7 @@ function SpaceNavItem({ space, projects }: { space: Doc<"spaces">; projects: Pro
           <SidebarItemToggle
             expanded={open}
             aria-label={open ? `Hide ${space.name}'s projects` : `Show ${space.name}'s projects`}
-            onClick={() => setToggled(!open)}
+            onClick={() => setToggled({ open: !open, onSpace })}
           />
         ) : undefined
       }
@@ -383,14 +384,39 @@ export function PageTitle({ children, icon }: { children: ReactNode; icon?: Reac
 const isOnboarded = (data: WorkspaceData) => data.me.onboardedAt !== undefined;
 
 /**
+ * After a move the keyboard goes on from the new page, not from the link in the sidebar or from a row that's gone.
+ * Focus that's still in the page (the List and Board switch) stays there.
+ */
+function useFocusOnMove(id: string): RefObject<HTMLElement | null> {
+  const main = useRef<HTMLElement>(null);
+  const last = useRef(id);
+  useEffect(() => {
+    if (last.current === id) return;
+    last.current = id;
+    const page = main.current;
+    if (!page || page.contains(document.activeElement)) return;
+    // Focusable only for now: otherwise a click between two things would focus the whole page.
+    page.setAttribute("tabindex", "-1");
+    page.focus({ preventScroll: true });
+    const done = () => page.removeAttribute("tabindex");
+    page.addEventListener("blur", done, { once: true });
+    page.addEventListener("pointerdown", done, { once: true });
+  }, [id]);
+  return main;
+}
+
+/**
  * Sidebar and page frame: a quiet header (the page's title, what belongs to it, actions on the right) over the
  * page. The folded state is saved per device.
  */
 export function AppShell({
+  id,
   title,
   actions,
   children,
 }: {
+  /** Which screen it is. It starts at its top, and a new one gets the keyboard focus. */
+  id: string;
   title: (data: WorkspaceData) => ReactNode;
   /** Right side of the header: view switch, people, page actions. */
   actions?: (data: WorkspaceData) => ReactNode;
@@ -408,6 +434,7 @@ export function AppShell({
   useEffect(() => {
     if (needsOnboarding) navigate(routes.welcome, { replace: true });
   }, [needsOnboarding, navigate]);
+  const main = useFocusOnMove(id);
   if (data === undefined || needsOnboarding)
     return <LoadingScreen diagnostics={() => ({ waitingFor: "workspace.current" })} />;
   return (
@@ -423,13 +450,13 @@ export function AppShell({
     >
       <AppCommandsProvider data={data}>
         <AppSidebar data={data} />
-        <SidebarInset>
+        <SidebarInset ref={main} className="outline-none">
           <header className="px-page flex min-h-16 shrink-0 flex-wrap items-center gap-x-3 gap-y-1 pt-3 pb-1.5">
             <SidebarTrigger />
             <div className="flex min-w-0 flex-1 items-center gap-2.5">{title(data)}</div>
             {actions && <div className="flex shrink-0 items-center gap-3">{actions(data)}</div>}
           </header>
-          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <div key={id} className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             {data.upgrading ? <Upgrading /> : children(data)}
           </div>
         </SidebarInset>

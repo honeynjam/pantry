@@ -12,7 +12,6 @@ import { useQuery } from "convex/react";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { HistoryIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
-import { EntryGate } from "../entry";
 import { useIssueActions } from "../issues/actions";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import {
@@ -42,33 +41,20 @@ import { useStable } from "../lib/stable";
 import { useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
-import { AppShell, type WorkspaceData } from "../shell/app-shell";
-import { NotMemberScreen } from "./not-member";
+import type { WorkspaceData } from "../shell/app-shell";
+import type { Screen } from "./screen";
 import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 
 /** A space's issues as a list grouped by status or project (spec §4), live over Convex. */
-export function SpacePage({ spaceKey }: { spaceKey: string }) {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell
-            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
-            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="list" />}
-          >
-            {(data) => {
-              const space = data.spaces.find((row) => row.key === spaceKey);
-              if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
-              return <SpaceIssues key={space._id} data={data} space={space} view="list" />;
-            }}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"list"> = {
+  Title: SpaceTitle,
+  Actions: SpaceActions,
+  Body: ({ data, at: { spaceKey } }) => {
+    const space = data.spaces.find((row) => row.key === spaceKey);
+    if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
+    return <SpaceIssues key={space._id} data={data} space={space} view="list" />;
+  },
+};
 
 export type SpaceIssuesView = "list" | "board";
 

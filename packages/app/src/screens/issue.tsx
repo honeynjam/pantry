@@ -41,7 +41,6 @@ import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { EmptyState } from "../components/empty-state";
-import { EntryGate } from "../entry";
 import { useIssueActions, type IssueActions } from "../issues/actions";
 import { statusColor, useLookups, type ListIssue, type Lookups } from "../issues/lookups";
 import {
@@ -60,7 +59,7 @@ import { fullDate, timeAgo } from "../lib/format";
 import { personOf } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import type { WorkspaceData } from "../shell/app-shell";
 import { backFromIssue, projectFromIssue } from "../shell/locations";
 import { projectColor } from "../shell/space-color";
 import { useAutoHeight } from "../lib/auto-height";
@@ -68,34 +67,25 @@ import { copyText } from "../lib/clipboard";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import { usePaletteActions } from "../palette/palette-actions";
 import { describeError } from "./form-error";
-import { NotMemberScreen } from "./not-member";
+import { useDocumentTitle } from "../lib/document-title";
+import type { Screen, ScreenProps } from "./screen";
 
 type IssueData = NonNullable<FunctionReturnType<typeof api.issues.get>>;
 
 /** Issue detail (spec §4): description, sub-issues, comments, activity, properties sidebar. */
-export function IssuePage({ issueKey }: { issueKey: string }) {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell title={(data) => <IssueTitle data={data} issueKey={issueKey} />}>
-            {(data) => <IssueScreen data={data} issueKey={issueKey} />}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"issue"> = {
+  Title: IssueTitle,
+  Body: ({ data, at }) => <IssueScreen key={at.issueKey} data={data} issueKey={at.issueKey} />,
+};
 
-function IssueTitle({ data, issueKey }: { data: WorkspaceData; issueKey: string }) {
+function IssueTitle({ data, at: { issueKey } }: ScreenProps<"issue">) {
   const { Link } = useNavigation();
   const spaceKey = issueKey.split("-")[0]?.toUpperCase() ?? "";
   const space = data.spaces.find((row) => row.key === spaceKey);
   // The same subscription as the page's, so it costs nothing extra.
   const issue = useQuery(api.issues.get, { key: issueKey })?.issue;
   const project = data.projects.find((row) => row._id === issue?.projectId);
+  useDocumentTitle(issueKey.toUpperCase() + (issue ? ` ${issue.title}` : ""));
   return (
     <>
       {space && (

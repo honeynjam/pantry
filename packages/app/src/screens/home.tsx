@@ -9,7 +9,6 @@ import { cn } from "@pantry/ui/lib/utils";
 import { ChevronRightIcon, PlusIcon } from "lucide-react";
 import { useMemo, type ReactNode } from "react";
 import { SpaceIcon } from "../components/space-icon";
-import { EntryGate } from "../entry";
 import { statusColor, type ListIssue } from "../issues/lookups";
 import { byUrgency } from "../issues/urgency";
 import { addDays, formatDay, today } from "../lib/format";
@@ -17,28 +16,24 @@ import { useStable } from "../lib/stable";
 import { groupSpaces, KIND_LABEL, modeOf } from "../lib/vocabulary";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import type { WorkspaceData } from "../shell/app-shell";
 import { useKeptQuery } from "../use-kept-query";
-import { NotMemberScreen } from "./not-member";
+import { useDocumentTitle } from "../lib/document-title";
+import type { Screen } from "./screen";
 import { people, personOf } from "../lib/people";
 
 /** How many of my issues Home lists before "All my issues". */
 const SHOWN = 8;
 
 /** Home: what's on my plate across the workspace, and the way into each space. */
-export function HomePage() {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell title={() => null}>{(data) => <WorkspaceHome data={data} />}</AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"home"> = {
+  // The page itself has the workspace's name at the top.
+  Title: function HomeTitle() {
+    useDocumentTitle(null);
+    return null;
+  },
+  Body: WorkspaceHome,
+};
 
 function WorkspaceHome({ data }: { data: WorkspaceData }) {
   const mine = useStable(useKeptQuery("mine"));

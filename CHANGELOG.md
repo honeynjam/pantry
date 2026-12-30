@@ -20,6 +20,11 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   along, a chef that waits for work doesn't make every tab load them again, and a change to one issue sends a
   quarter less of its list.
 - **Pages load less code.** The importer only loads when you go to Settings → Import and export.
+- **Moving around is much quicker.** Opening an issue, going back, and switching between list, board, spaces and
+  settings no longer wait for the web server, and the sidebar isn't loaded again each time. How much you notice depends
+  on how far away your server is.
+- **Browser tabs say what's in them,** like "PAN-42 Fix the login", so you can tell them apart. Screen readers say it
+  on every move, and the keyboard goes on from the new page.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
   project" no longer wait for the server.
 - **The deploy docs say how to pick your regions.** Choose where Convex keeps your data before the first deploy, because

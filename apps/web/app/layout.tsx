@@ -20,7 +20,8 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    // The build is in the page, not in a script: a script would get a new name with every build, and be downloaded again.
+    <html lang="en" data-build={process.env.PANTRY_BUILD_ID} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript(THEME_STORAGE_KEY) }} />
       </head>

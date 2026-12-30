@@ -35,16 +35,14 @@ import { MarkdownEditor } from "../components/markdown-editor";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { InlineInput } from "../components/inline-input";
 import { SpaceIcon, spaceColor, spaceLook } from "../components/space-icon";
-import { EntryGate } from "../entry";
 import { fullDate, timeAgo } from "../lib/format";
 import { activeChefs, personOf, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell } from "../shell/app-shell";
 import { projectColor } from "../shell/space-color";
 import { KIND_LABEL, kindOf, modeOf, vocabulary, type Mode } from "../lib/vocabulary";
 import { describeError } from "./form-error";
-import { NotMemberScreen } from "./not-member";
+import type { Screen } from "./screen";
 import { SpaceActions, SpaceNotFound, SpaceTitle } from "./space-chrome";
 import {
   SettingsEmpty,
@@ -55,42 +53,28 @@ import {
 } from "./settings/parts";
 
 /** Space settings (spec §4): name, colour, key, kind, projects, context doc, chefs, archive. */
-export function SpaceSettingsPage({ spaceKey }: { spaceKey: string }) {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell
-            title={(data) => <SpaceTitle data={data} spaceKey={spaceKey} />}
-            actions={(data) => <SpaceActions data={data} spaceKey={spaceKey} view="settings" />}
-          >
-            {(data) => {
-              const space = data.spaces.find((row) => row.key === spaceKey);
-              if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
-              return (
-                <div className="px-page flex flex-1 justify-center overflow-y-auto pt-4 pb-16">
-                  <SpaceSettings
-                    space={space}
-                    projects={data.projects.filter((row) => row.spaceId === space._id)}
-                    chefs={activeChefs(data.members).filter((chef) =>
-                      data.chefSpaces.some(
-                        (row) => row.chefId === chef._id && row.spaceId === space._id,
-                      ),
-                    )}
-                    hasChefs={usesChefs(data) && activeChefs(data.members).length > 0}
-                    mode={modeOf(data.workspace)}
-                  />
-                </div>
-              );
-            }}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"space-settings"> = {
+  Title: SpaceTitle,
+  Actions: SpaceActions,
+  Body: ({ data, at: { spaceKey } }) => {
+    const space = data.spaces.find((row) => row.key === spaceKey);
+    if (!space) return <SpaceNotFound spaceKey={spaceKey} />;
+    return (
+      <div className="px-page flex flex-1 justify-center overflow-y-auto pt-4 pb-16">
+        <SpaceSettings
+          key={space._id}
+          space={space}
+          projects={data.projects.filter((row) => row.spaceId === space._id)}
+          chefs={activeChefs(data.members).filter((chef) =>
+            data.chefSpaces.some((row) => row.chefId === chef._id && row.spaceId === space._id),
+          )}
+          hasChefs={usesChefs(data) && activeChefs(data.members).length > 0}
+          mode={modeOf(data.workspace)}
+        />
+      </div>
+    );
+  },
+};
 
 function SpaceSettings({
   space,

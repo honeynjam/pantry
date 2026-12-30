@@ -32,15 +32,15 @@ import { EmptyState } from "../components/empty-state";
 import { InlineInput } from "../components/inline-input";
 import { MarkdownEditor } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
-import { EntryGate } from "../entry";
 import { LabelsPicker, StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
 import { people, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
 import { useAppCommands } from "../shell/app-commands";
-import { AppShell, type WorkspaceData } from "../shell/app-shell";
+import type { WorkspaceData } from "../shell/app-shell";
 import { describeError } from "./form-error";
-import { NotMemberScreen } from "./not-member";
+import { useDocumentTitle } from "../lib/document-title";
+import type { Screen, ScreenProps } from "./screen";
 import { ChefsOff } from "./settings/chefs";
 import {
   SettingsEmpty,
@@ -53,31 +53,16 @@ import {
 type ChefData = NonNullable<FunctionReturnType<typeof api.chefs.get>>;
 
 /** A chef's page: what it's doing, its agent, where it works and what it did. */
-export function ChefPage({ chefId }: { chefId: string }) {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell
-            title={(data) => (
-              <ChefTitle
-                name={data.members.find((member) => member._id === chefId)?.displayName ?? "Chef"}
-              />
-            )}
-          >
-            {(data) => <ChefScreen key={chefId} data={data} chefId={chefId} />}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"chef"> = {
+  Title: ChefTitle,
+  Body: ({ data, at }) => <ChefScreen key={at.chefId} data={data} chefId={at.chefId} />,
+};
 
 /** "Chefs › Toast", like an issue's header: the page itself introduces the chef. */
-function ChefTitle({ name }: { name: string }) {
+function ChefTitle({ data, at }: ScreenProps<"chef">) {
   const { Link } = useNavigation();
+  const name = data.members.find((member) => member._id === at.chefId)?.displayName ?? "Chef";
+  useDocumentTitle(name);
   return (
     <>
       <Link

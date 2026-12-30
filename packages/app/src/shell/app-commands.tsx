@@ -114,6 +114,17 @@ export function AppCommandsProvider({
   const [creatingSpace, setCreatingSpace] = useState<{ kind?: Kind } | null>(null);
   const [creatingChef, setCreatingChef] = useState<{ space?: Doc<"spaces"> } | null>(null);
 
+  // Going somewhere else, also with the browser's back button, closes what was open over the last page.
+  const [openedAt, setOpenedAt] = useState(pathname);
+  if (openedAt !== pathname) {
+    setOpenedAt(pathname);
+    setPaletteOpen(false);
+    setHelpOpen(false);
+    setCreating(null);
+    setCreatingSpace(null);
+    setCreatingChef(null);
+  }
+
   const keyOnScreen = spaceKeyFromPath(pathname);
   useEffect(() => rememberSpace(keyOnScreen), [keyOnScreen]);
   useEffect(() => rememberList(pathname, search), [pathname, search]);

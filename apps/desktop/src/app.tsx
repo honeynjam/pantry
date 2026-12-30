@@ -1,8 +1,7 @@
 import {
-  HomePage,
+  AppScreens,
   NavigationProvider,
   PantryProviders,
-  SpacePage,
   routes,
   SetupPage,
   SignInPage,
@@ -43,7 +42,6 @@ export function App() {
 function Routes() {
   const navigation = useMemoryNavigation(routes.home);
   const { pathname } = navigation;
-  const spaceKey = pathname.match(/^\/spaces\/([^/]+)$/)?.[1];
   return (
     <NavigationProvider value={navigation}>
       {pathname === routes.signIn ? (
@@ -54,10 +52,8 @@ function Routes() {
         <SetupPage />
       ) : pathname === routes.welcome ? (
         <WelcomePage />
-      ) : spaceKey ? (
-        <SpacePage spaceKey={decodeURIComponent(spaceKey)} />
       ) : (
-        <HomePage />
+        <AppScreens />
       )}
     </NavigationProvider>
   );

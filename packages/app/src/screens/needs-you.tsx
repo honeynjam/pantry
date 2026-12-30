@@ -15,33 +15,25 @@ import { useNeedsYou } from "../chefs/needs-you";
 import { ReviewActions } from "../chefs/review-actions";
 import { useNow } from "../chefs/use-now";
 import { SpaceIcon } from "../components/space-icon";
-import { EntryGate } from "../entry";
 import { useIssueActions } from "../issues/actions";
 import { useLookups, type Lookups } from "../issues/lookups";
 import { StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
 import { personOf, usesChefs } from "../lib/people";
 import { routes, useNavigation } from "../navigation";
-import { AppShell, PageTitle, type WorkspaceData } from "../shell/app-shell";
+import { PageTitle, type WorkspaceData } from "../shell/app-shell";
 import { describeError } from "./form-error";
-import { NotMemberScreen } from "./not-member";
+import { useDocumentTitle } from "../lib/document-title";
+import type { Screen } from "./screen";
 
 /** "Needs you": everything waiting on me across spaces, oldest first, each with what I can do about it. */
-export function NeedsYouPage() {
-  return (
-    <EntryGate allow={["ready", "not-member"]}>
-      {(state) =>
-        state.kind === "not-member" ? (
-          <NotMemberScreen />
-        ) : (
-          <AppShell title={() => <PageTitle>Needs you</PageTitle>}>
-            {(data) => <NeedsYou data={data} />}
-          </AppShell>
-        )
-      }
-    </EntryGate>
-  );
-}
+export const screen: Screen<"needs-you"> = {
+  Title: function NeedsYouTitle() {
+    useDocumentTitle("Needs you");
+    return <PageTitle>Needs you</PageTitle>;
+  },
+  Body: NeedsYou,
+};
 
 type Items = NonNullable<ReturnType<typeof useNeedsYou>>;
 

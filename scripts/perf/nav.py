@@ -142,8 +142,8 @@ def main():
             move("space to My issues", lambda: click("a[href='/my-issues']"), f"{at('/my-issues')} && {heading('My issues')} && {visible(ROWS)}")
             mine = visible("#home-mine") + " && " + visible("main a[href^='/issues/']")
             move("My issues to Home", lambda: click("a[href='/']"), f"{at('/')} && {mine}", visible(ROWS))
-            # An address means the list of members is really there.
-            settings = "location.pathname.startsWith('/settings/') && document.querySelector('main')?.innerText.includes('@')"
+            # A row means the list of members is really there.
+            settings = f"location.pathname.startsWith('/settings/') && {visible('main section li')}"
             move("Home to Settings", lambda: click("a[href^='/settings']"), f"{settings} && {heading('Settings')}")
             move("Settings to a space", sidebar("OPS"), list_of("OPS"))
         browser.close()
