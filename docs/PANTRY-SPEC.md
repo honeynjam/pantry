@@ -700,8 +700,11 @@ acceptance criteria) wins over the summaries elsewhere. Build only what the curr
 Open questions (spec §12): if Kris hasn't answered one, use its ★ default and keep going.
 
 ## Working rules
-- Never deploy or publish: no `vercel`, `npx convex deploy`, `npx convex env set` on a cloud deployment,
-  `git push`, `npm publish`, app signing or GitHub releases. Kris runs anything that needs real accounts.
+- When Kris asks for a merge to `main` or a release, that includes the push. Run `pnpm check` first, then push `main`,
+  and for a release its tag too (CONTRIBUTING.md → Releasing); the Release workflow makes the GitHub Release. Don't push
+  unasked. A force-push, or moving a tag that's already pushed, needs Kris's OK each time.
+- Never deploy or publish in any other way: no `vercel`, `npx convex deploy`, `npx convex env set` on a cloud
+  deployment, `npm publish` or app signing. Kris runs anything else that needs real accounts.
 
 ## Stack
 pnpm + Turborepo, Node 24. Next.js 16 App Router (apps/web), Convex (packages/backend/convex),

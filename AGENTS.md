@@ -12,8 +12,11 @@ packages/ui (design system and motion). apps/web/AGENTS.md is written by `next d
 
 ## Working rules
 
-- Never deploy or publish: no `vercel`, `npx convex deploy`, `npx convex env set` on a cloud deployment,
-  `git push`, `npm publish`, app signing or GitHub releases. Kris runs anything that needs real accounts.
+- When Kris asks for a merge to `main` or a release, that includes the push. Run `pnpm check` first, then push `main`,
+  and for a release its tag too (CONTRIBUTING.md → Releasing); the Release workflow makes the GitHub Release. Don't push
+  unasked. A force-push, or moving a tag that's already pushed, needs Kris's OK each time.
+- Never deploy or publish in any other way: no `vercel`, `npx convex deploy`, `npx convex env set` on a cloud
+  deployment, `npm publish` or app signing. Kris runs anything else that needs real accounts.
 
 ## Stack
 
@@ -40,7 +43,7 @@ Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
   assignee and claim work. It always runs outside Pantry: no model calls, no runners, no agent processes in the app.
 - Mac app (Kris, 29 Dec 2026): it can be built now. v1 is spec §8 and the M5 criteria: every screen, one server
   (stored as a list), Keychain sessions, quick add, notifications, a signed download that updates itself. Not yet:
-  several servers at once, translucent windows. Accounts, certificates, signing and releases are Kris's.
+  several servers at once, translucent windows. Accounts, certificates, signing and publishing the signed app are Kris's.
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
   a public REST API (`POST /api/chef/work`, which only tells a chef's loop to start its agent or how long to sleep, is the one exception;
   don't add to it), webhooks, saved views UI, cycles, AI helpers, appearance themes
