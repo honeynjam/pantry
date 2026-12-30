@@ -19,7 +19,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **Less data for every open tab.** The number next to Needs you no longer brings the summaries of everything in review
   along, a chef that waits for work doesn't make every tab load them again, and a change to one issue sends a
   quarter less of its list.
-- **Pages load less code.** The importer only loads when you go to Settings → Import and export.
+- **Pages load less code.** The importer only loads when you go to Settings → Import and export, and a dialog library
+  that Pantry never used is gone from every page.
 - **Moving around is much quicker.** Opening an issue, going back, and switching between list, board, spaces and
   settings no longer wait for the web server, and the sidebar isn't loaded again each time. How much you notice depends
   on how far away your server is.

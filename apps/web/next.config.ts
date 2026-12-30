@@ -40,6 +40,8 @@ const nextConfig: NextConfig = {
   distDir: process.env.NEXT_DIST_DIR ?? ".next",
   // For scripts/perf/page-contents.mjs, which says what's in a page.
   productionBrowserSourceMaps: process.env.SOURCE_MAPS === "1",
+  // Only the palette's package asks for it, and never uses it: 16 kB less on every page.
+  turbopack: { resolveAlias: { "@radix-ui/react-dialog": "./lib/no-radix-dialog.ts" } },
   transpilePackages: ["@pantry/ui", "@pantry/app", "@pantry/backend", "@pantry/mcp"],
   async rewrites() {
     return [
