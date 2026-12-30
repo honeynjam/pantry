@@ -42,6 +42,7 @@ import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-e
 import { SpaceIcon } from "../components/space-icon";
 import { EmptyState } from "../components/empty-state";
 import { useIssueActions, type IssueActions } from "../issues/actions";
+import { useListedIssue } from "../issues/listed-issue";
 import { statusColor, useLookups, type ListIssue, type Lookups } from "../issues/lookups";
 import {
   AssigneePicker,
@@ -74,7 +75,7 @@ type IssueData = NonNullable<FunctionReturnType<typeof api.issues.get>>;
 
 /** Issue detail (spec §4): description, sub-issues, comments, activity, properties sidebar. */
 export const screen: Screen<"issue"> = {
-  Title: IssueTitle,
+  Title: ({ data, at }) => <IssueTitle key={at.issueKey} data={data} at={at} />,
   Body: ({ data, at }) => <IssueScreen key={at.issueKey} data={data} issueKey={at.issueKey} />,
 };
 
@@ -83,7 +84,9 @@ function IssueTitle({ data, at: { issueKey } }: ScreenProps<"issue">) {
   const spaceKey = issueKey.split("-")[0]?.toUpperCase() ?? "";
   const space = data.spaces.find((row) => row.key === spaceKey);
   // The same subscription as the page's, so it costs nothing extra.
-  const issue = useQuery(api.issues.get, { key: issueKey })?.issue;
+  const result = useQuery(api.issues.get, { key: issueKey });
+  const listed = useListedIssue(data, issueKey, { skip: result !== undefined });
+  const issue = result?.issue ?? listed?.issue;
   const project = data.projects.find((row) => row._id === issue?.projectId);
   useDocumentTitle(issueKey.toUpperCase() + (issue ? ` ${issue.title}` : ""));
   return (
@@ -130,19 +133,17 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
   const result = useQuery(api.issues.get, { key: issueKey });
   // The editor loads alongside the issue (it usually wins: the query waits for auth and the socket).
   const editorReady = useMarkdownEditorReady();
+  const listed = useListedIssue(data, issueKey, { skip: result !== undefined });
+  const issue = result?.issue ?? listed?.issue;
   const lookups = useLookups(data);
   const { navigate } = useNavigation();
   // Registered before the issue loads, so Esc works at once.
   useShortcutScope("issue");
   useShortcut("escape", "issue", () =>
     navigate(
-      backFromIssue(
-        issueKey.split("-")[0]?.toUpperCase() ?? "",
-        lookups.project(result?.issue.projectId),
-      ),
+      backFromIssue(issueKey.split("-")[0]?.toUpperCase() ?? "", lookups.project(issue?.projectId)),
     ),
   );
-  if (result === undefined || (result !== null && !editorReady)) return null;
   if (result === null) {
     return (
       <EmptyState
@@ -152,11 +153,36 @@ function IssueScreen({ data, issueKey }: { data: WorkspaceData; issueKey: string
       />
     );
   }
-  return <IssueDetail key={result.issue._id} result={result} lookups={lookups} />;
+  if (!issue) return null;
+  return (
+    <IssueDetail
+      key={issue._id}
+      issue={issue}
+      space={result?.space ?? data.spaces.find((row) => row._id === issue.spaceId) ?? null}
+      parent={result?.parent ?? listed?.parent ?? null}
+      result={editorReady ? result : undefined}
+      lookups={lookups}
+    />
+  );
 }
 
-function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups }) {
-  const { issue, space, parent, subIssues, comments, activity } = result;
+/**
+ * Until `result` is there it shows what a list knows of the issue: its title and properties, which can be edited
+ * already. The rest comes in below and after them, so nothing on screen moves.
+ */
+function IssueDetail({
+  issue,
+  space,
+  parent,
+  result,
+  lookups,
+}: {
+  issue: ListIssue;
+  space: Doc<"spaces"> | null;
+  parent: Pick<ListIssue, "key" | "title" | "statusId"> | null;
+  result: IssueData | undefined;
+  lookups: Lookups;
+}) {
   const actions = useIssueActions();
   const narrow = useSidebar().isSheet;
   const commands = useAppCommands();
@@ -210,10 +236,9 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
     <PropertiesPanel
       issue={issue}
       space={space}
-      parent={parent}
+      result={result}
       lookups={lookups}
       actions={actions}
-      subIssueCount={subIssues.length}
       inline={narrow}
     />
   );
@@ -221,29 +246,39 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
   return (
     <div className="flex min-h-0 flex-1">
       <div className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-        <article className="px-page mx-auto flex w-full max-w-216 flex-col gap-8 pt-4 pb-16">
+        <article
+          aria-busy={!result}
+          className="px-page mx-auto flex w-full max-w-216 flex-col gap-8 pt-4 pb-16"
+        >
           <div className="flex flex-col gap-2">
             {parent && <ParentLink parent={parent} lookups={lookups} />}
+            {/* The list doesn't have the parent: its line comes with the rest. */}
+            {!parent && !result && issue.parentId && <div className="h-4" />}
             <TitleField issue={issue} actions={actions} />
-            <IssueChefStatus result={result} lookups={lookups} actions={actions} />
-            <MarkdownEditor
-              value={issue.description}
-              placeholder="Add a description…"
-              aria-label="Description"
-              className="hover:bg-accent -mx-3 rounded-md transition-colors duration-(--duration-instant) focus-within:bg-transparent"
-              contentClassName="min-h-12 px-3 py-2"
-              onSave={(description) => void actions.update(issue._id, { description })}
-            />
+            {result && (
+              <>
+                <IssueChefStatus result={result} lookups={lookups} actions={actions} />
+                <MarkdownEditor
+                  value={result.issue.description}
+                  placeholder="Add a description…"
+                  aria-label="Description"
+                  className="hover:bg-accent -mx-3 rounded-md transition-colors duration-(--duration-instant) focus-within:bg-transparent"
+                  contentClassName="min-h-12 px-3 py-2"
+                  onSave={(description) => void actions.update(issue._id, { description })}
+                />
+              </>
+            )}
           </div>
-          {narrow && properties}
+          {/* Under the description here: any sooner and it would push them down, from under a finger. */}
+          {narrow && result && properties}
 
-          {(subIssues.length > 0 || canHaveSubIssues) && (
+          {result && (result.subIssues.length > 0 || canHaveSubIssues) && (
             <section aria-labelledby="sub-issues" className="flex flex-col gap-1.5">
               <div className="flex h-8 items-center gap-2">
                 <h2 id="sub-issues" className="text-foreground text-sm tracking-normal">
                   Sub-issues
                 </h2>
-                {subIssues.length > 0 && <SubIssueProgress subIssues={subIssues} />}
+                {result.subIssues.length > 0 && <SubIssueProgress subIssues={result.subIssues} />}
                 {canHaveSubIssues && (
                   <Button size="sm" variant="ghost" className="-mr-2 ml-auto" onClick={newSubIssue}>
                     <PlusIcon />
@@ -251,24 +286,26 @@ function IssueDetail({ result, lookups }: { result: IssueData; lookups: Lookups 
                   </Button>
                 )}
               </div>
-              {subIssues.length > 0 && (
-                <SubIssueList subIssues={subIssues} lookups={lookups} actions={actions} />
+              {result.subIssues.length > 0 && (
+                <SubIssueList subIssues={result.subIssues} lookups={lookups} actions={actions} />
               )}
             </section>
           )}
 
-          <section aria-labelledby="activity" className="flex flex-col gap-1">
-            <h2 id="activity" className="text-foreground mb-1.5 text-sm tracking-normal">
-              Activity
-            </h2>
-            <Timeline
-              activity={activity}
-              comments={comments}
-              runs={result.runs}
-              lookups={lookups}
-            />
-            <CommentComposer issueId={issue._id} />
-          </section>
+          {result && (
+            <section aria-labelledby="activity" className="flex flex-col gap-1">
+              <h2 id="activity" className="text-foreground mb-1.5 text-sm tracking-normal">
+                Activity
+              </h2>
+              <Timeline
+                activity={result.activity}
+                comments={result.comments}
+                runs={result.runs}
+                lookups={lookups}
+              />
+              <CommentComposer issueId={issue._id} />
+            </section>
+          )}
         </article>
       </div>
       {!narrow && properties}
@@ -281,7 +318,7 @@ function ParentLink({
   parent,
   lookups,
 }: {
-  parent: NonNullable<IssueData["parent"]>;
+  parent: Pick<ListIssue, "key" | "title" | "statusId">;
   lookups: Lookups;
 }) {
   const { Link } = useNavigation();
@@ -292,7 +329,7 @@ function ParentLink({
       className="text-muted-foreground hover:text-foreground flex w-fit max-w-full items-center gap-1.5 rounded-xs text-xs transition-colors duration-(--duration-instant)"
     >
       <CornerLeftUpIcon className="size-3" aria-hidden />
-      <span>Sub-issue of</span>
+      <span className="shrink-0">Sub-issue of</span>
       {status && <StatusGlyph category={status.category} color={statusColor(status)} size={12} />}
       <IssueKey value={parent.key} />
       <span className="truncate">{parent.title}</span>
@@ -301,7 +338,7 @@ function ParentLink({
 }
 
 /** The title edits in place: Enter or blur saves, Esc puts it back. No line breaks. */
-function TitleField({ issue, actions }: { issue: Doc<"issues">; actions: IssueActions }) {
+function TitleField({ issue, actions }: { issue: ListIssue; actions: IssueActions }) {
   const [draft, setDraft] = useState(issue.title);
   const [focused, setFocused] = useState(false);
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -407,23 +444,21 @@ function PropertyRow({ label, children }: { label: string; children: React.React
 function PropertiesPanel({
   issue,
   space,
-  parent,
+  result,
   lookups,
   actions,
-  subIssueCount,
   inline,
 }: {
-  issue: Doc<"issues">;
+  issue: ListIssue;
   space: Doc<"spaces"> | null;
-  parent: IssueData["parent"];
+  result: IssueData | undefined;
   lookups: Lookups;
   actions: IssueActions;
-  subIssueCount: number;
   /** In the page under the description (narrow screens) instead of beside it. */
   inline: boolean;
 }) {
   const { data } = lookups;
-  const creator = lookups.member(issue.creatorId);
+  const creator = lookups.member(result?.issue.creatorId);
   return (
     <aside
       aria-label="Properties"
@@ -432,9 +467,11 @@ function PropertiesPanel({
         inline ? "border-y py-3" : "w-80 shrink-0 overflow-y-auto border-l px-5 py-4",
       )}
     >
-      <div className="flex items-center gap-1">
+      <div className="min-h-control-sm flex items-center gap-1">
         <IssueKey value={issue.key} className="text-foreground" />
-        <IssueMenu issue={issue} subIssueCount={subIssueCount} lookups={lookups} />
+        {result && (
+          <IssueMenu issue={issue} subIssueCount={result.subIssues.length} lookups={lookups} />
+        )}
       </div>
       <div className="flex flex-col gap-0.5">
         <PropertyRow label="Status">
@@ -491,23 +528,29 @@ function PropertiesPanel({
             <span className="truncate">{space?.name ?? "—"}</span>
           </span>
         </PropertyRow>
-        <PropertyRow label="Parent">
-          <ParentPicker
-            issue={issue}
-            parent={parent}
-            subIssueCount={subIssueCount}
-            actions={actions}
-          />
-        </PropertyRow>
+        {result && (
+          <PropertyRow label="Parent">
+            <ParentPicker
+              issue={issue}
+              parent={result.parent}
+              subIssueCount={result.subIssues.length}
+              actions={actions}
+            />
+          </PropertyRow>
+        )}
       </div>
-      <div className="border-border-subtle text-muted-foreground flex flex-col gap-1.5 border-t pt-4 text-xs">
-        <span className="flex items-center gap-1.5">
-          <PersonAvatar person={personOf(creator)} size="xs" />
-          Created by {creator?.displayName ?? "someone"}{" "}
-          <span title={fullDate(issue._creationTime)}>{timeAgo(issue._creationTime)}</span>
-        </span>
-        <span title={fullDate(issue.updatedAt)}>Updated {timeAgo(issue.updatedAt)}</span>
-      </div>
+      {result && (
+        <div className="border-border-subtle text-muted-foreground flex flex-col gap-1.5 border-t pt-4 text-xs">
+          <span className="flex items-center gap-1.5">
+            <PersonAvatar person={personOf(creator)} size="xs" />
+            Created by {creator?.displayName ?? "someone"}{" "}
+            <span title={fullDate(result.issue._creationTime)}>
+              {timeAgo(result.issue._creationTime)}
+            </span>
+          </span>
+          <span title={fullDate(issue.updatedAt)}>Updated {timeAgo(issue.updatedAt)}</span>
+        </div>
+      )}
     </aside>
   );
 }
@@ -522,7 +565,7 @@ function ParentPicker({
   subIssueCount,
   actions,
 }: {
-  issue: Doc<"issues">;
+  issue: ListIssue;
   parent: IssueData["parent"];
   subIssueCount: number;
   actions: IssueActions;
@@ -533,7 +576,8 @@ function ParentPicker({
   const [query, setQuery] = useState("");
   const candidates = useQuery(
     api.issues.listBySpace,
-    open && issue.spaceId ? { spaceId: issue.spaceId } : "skip",
+    // The list screen's own arguments: coming from there, it's here already.
+    open && issue.spaceId ? { spaceId: issue.spaceId, includeDone: false } : "skip",
   );
 
   if (subIssueCount > 0) {
@@ -641,7 +685,7 @@ function IssueMenu({
   subIssueCount,
   lookups,
 }: {
-  issue: Doc<"issues">;
+  issue: ListIssue;
   subIssueCount: number;
   lookups: Lookups;
 }) {

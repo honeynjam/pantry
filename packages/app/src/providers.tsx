@@ -5,6 +5,7 @@ import { createContext, useCallback, useContext, type ReactNode } from "react";
 import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 import { ConvexBetterAuth } from "./convex-auth";
 import { createLastVisit, deviceStorage, type LastVisit } from "./last-visit";
+import { createHeldQueries, type HeldQueries } from "./lib/held-queries";
 
 const AuthClientContext = createContext<PantryAuthClient | null>(null);
 
@@ -21,6 +22,15 @@ export function useLastVisit(): LastVisit {
   const visit = useContext(LastVisitContext);
   if (!visit) throw new Error("useLastVisit must be used inside <PantryProviders>");
   return visit;
+}
+
+const HeldQueriesContext = createContext<HeldQueries | null>(null);
+
+/** Queries that stay live a while without a screen (lib/held-queries.ts). */
+export function useHeldQueries(): HeldQueries {
+  const held = useContext(HeldQueriesContext);
+  if (!held) throw new Error("useHeldQueries must be used inside <PantryProviders>");
+  return held;
 }
 
 /** Signs out, dropping what this device keeps first: it goes even if the request fails or the tab closes. */
@@ -41,17 +51,19 @@ export function useSignOut(): () => void {
  */
 const clients = new Map<
   string,
-  { convex: ConvexReactClient; auth: PantryAuthClient; lastVisit: LastVisit }
+  { convex: ConvexReactClient; auth: PantryAuthClient; lastVisit: LastVisit; held: HeldQueries }
 >();
 
 function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDomain: boolean) {
   const key = `${convexUrl}|${authBaseUrl ?? ""}|${crossDomain ? "cross-domain" : "same-origin"}`;
   let entry = clients.get(key);
   if (!entry) {
+    const convex = new ConvexReactClient(convexUrl);
     entry = {
-      convex: new ConvexReactClient(convexUrl),
+      convex,
       auth: createPantryAuthClient(authBaseUrl, { crossDomain }),
       lastVisit: createLastVisit({ server: convexUrl, store: deviceStorage() }),
+      held: createHeldQueries(convex),
     };
     clients.set(key, entry);
   }
@@ -71,7 +83,7 @@ export function PantryProviders({
   crossDomain?: boolean;
   children: ReactNode;
 }) {
-  const { convex, auth, lastVisit } = getClients(convexUrl, authBaseUrl, crossDomain);
+  const { convex, auth, lastVisit, held } = getClients(convexUrl, authBaseUrl, crossDomain);
   return (
     <ConvexBetterAuth
       client={convex}
@@ -80,7 +92,9 @@ export function PantryProviders({
       crossDomain={crossDomain}
     >
       <AuthClientContext value={auth}>
-        <LastVisitContext value={lastVisit}>{children}</LastVisitContext>
+        <LastVisitContext value={lastVisit}>
+          <HeldQueriesContext value={held}>{children}</HeldQueriesContext>
+        </LastVisitContext>
       </AuthClientContext>
     </ConvexBetterAuth>
   );

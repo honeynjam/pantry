@@ -46,7 +46,7 @@ import {
 import type { Doc } from "@pantry/backend/dataModel";
 import type { Project } from "@pantry/backend/model";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
-import { useNeedsYouCount, usePrewarmNeedsYou } from "../chefs/needs-you";
+import { useNeedsYouCount } from "../chefs/needs-you";
 import { chefStatus } from "../chefs/status";
 import { useNow } from "../chefs/use-now";
 import { preloadMarkdownEditor } from "../components/markdown-editor";
@@ -59,6 +59,7 @@ import { routes, useNavigation } from "../navigation";
 import { LoadingScreen } from "../screens/loading";
 import { AppCommandsProvider, useAppCommands } from "./app-commands";
 import { groupSpaces, KIND_LABEL, modeOf, type Kind } from "../lib/vocabulary";
+import { useFetchAhead } from "./fetch-ahead";
 import { projectColor } from "./space-color";
 import { SidebarContextMenu } from "./sidebar-menu";
 import { UserMenu } from "./user-menu";
@@ -261,7 +262,6 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
   const { setSheetOpen } = useSidebar();
   const mine = useKeptQuery("mine");
   const needsYou = useNeedsYouCount();
-  const prewarmNeedsYou = usePrewarmNeedsYou();
   // On a phone the sidebar is a sheet: going somewhere closes it.
   useEffect(() => setSheetOpen(false), [pathname, search, setSheetOpen]);
   return (
@@ -295,8 +295,6 @@ function AppSidebar({ data }: { data: WorkspaceData }) {
             icon={<InboxIcon />}
             label="Needs you"
             meta={needsYou ? <RollingNumber value={needsYou} /> : undefined}
-            onPointerEnter={prewarmNeedsYou}
-            onFocus={prewarmNeedsYou}
             active={pathname === routes.needsYou}
           />
         </SidebarNav>
@@ -424,6 +422,7 @@ export function AppShell({
 }) {
   // Stable: a change to one space or member doesn't hand every screen new statuses, labels, members.
   const data = useStable(useKeptQuery("workspace", { keepIf: isOnboarded }));
+  useFetchAhead(data);
   const [open, setOpen] = useState(() => readOpen(SIDEBAR_KEY));
   const { navigate } = useNavigation();
   // C opens the new-issue dialog from anywhere: have its editor ready by then.

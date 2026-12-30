@@ -11,7 +11,7 @@ import { cn } from "@pantry/ui/lib/utils";
 import { useQuery } from "convex/react";
 import { SegmentedControl } from "@pantry/ui/components/segmented-control";
 import { HistoryIcon, InboxIcon, LayersIcon, PlusIcon, SearchXIcon } from "lucide-react";
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useIssueActions } from "../issues/actions";
 import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import {
@@ -39,6 +39,7 @@ import type { NewIssueDefaults } from "../issues/new-issue-dialog";
 import { EmptyState } from "../components/empty-state";
 import { useStable } from "../lib/stable";
 import { useNavigation } from "../navigation";
+import { useHeldQueries } from "../providers";
 import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import type { WorkspaceData } from "../shell/app-shell";
@@ -72,6 +73,12 @@ export function SpaceIssues({
 }) {
   const [includeDone, setIncludeDone] = useState(false);
   const issues = useStable(useQuery(api.issues.listBySpace, { spaceId: space._id, includeDone }));
+  // It stays live for a while after this screen goes: coming back from an issue, or from another space, is instant.
+  const { lists } = useHeldQueries();
+  useEffect(
+    () => lists.show("list", { spaceId: space._id, includeDone }),
+    [lists, space._id, includeDone],
+  );
   const lookups = useLookups(data);
   const commands = useAppCommands();
   const { pathname, search, currentSearch, navigate } = useNavigation();

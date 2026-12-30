@@ -1,8 +1,7 @@
 "use client";
 
-import { api } from "@pantry/backend/api";
+import type { api } from "@pantry/backend/api";
 import { chefHealth, isStaleRun } from "@pantry/backend/rules";
-import { useConvex } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import { useStable } from "../lib/stable";
 import { useKeptQuery } from "../use-kept-query";
@@ -56,10 +55,4 @@ export function useNeedsYou() {
       trouble.stuck.length +
       trouble.stopped.length,
   };
-}
-
-/** Asks for the page's data once its link is pointed at, so it's there by the time the page opens. */
-export function usePrewarmNeedsYou(): () => void {
-  const convex = useConvex();
-  return () => convex.prewarmQuery({ query: api.inbox.waiting, args: {} });
 }

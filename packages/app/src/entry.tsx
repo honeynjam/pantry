@@ -5,7 +5,7 @@ import { useConvex, useConvexAuth, useQuery } from "convex/react";
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
 import { deriveEntryState, isAppPage, presumedSession, type EntryState } from "./entry-state";
 import { routes, useNavigation } from "./navigation";
-import { useAuthClient, useLastVisit } from "./providers";
+import { useAuthClient, useHeldQueries, useLastVisit } from "./providers";
 import { LastVisitBoundary, StillConnecting } from "./screens/last-visit-guards";
 import { LoadingScreen } from "./screens/loading";
 import { OPENS_WITH, prewarmShell } from "./use-kept-query";
@@ -71,10 +71,16 @@ export function EntryGate({
   }, [noAccess, visit]);
 
   const convex = useConvex();
+  const held = useHeldQueries();
   // Per session: with another one, these stop and start again around the change, like the page's own.
   useEffect(() => {
-    if (sessionId !== null && appPage) return prewarmShell(convex);
-  }, [sessionId, appPage, convex]);
+    if (sessionId === null || !appPage) return;
+    const stopPrewarming = prewarmShell(convex);
+    return () => {
+      stopPrewarming();
+      held.stop();
+    };
+  }, [sessionId, appPage, convex, held]);
 
   const diagnostics = () => ({
     pathname,

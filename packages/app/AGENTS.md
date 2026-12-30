@@ -21,6 +21,10 @@ are on top of it.
 - What the app opens with is kept on the device (src/last-visit.ts), and only through `useKeptQuery`
   (src/use-kept-query.ts lists the queries). It belongs to one session: sign out only through `useSignOut`, and never
   keep anything on a page that also serves signed-out visitors.
+- Queries that stay live without a screen go through `useHeldQueries` (src/lib/held-queries.ts), never Convex's
+  `prewarmQuery`, which goes on after signing out. A held list is sent again on every change to it, so hold few and not
+  for long. What a page waits for is fetched when its link looks like it's next: add it to `fetchAhead`
+  (src/shell/fetch-ahead.ts), not to the link.
 - Heavy parts that few visits need load through `onDemand` (src/lib/on-demand.ts), never React.lazy or Suspense, which
   held the issue page back for 300 ms. Each one makes every other page a few kB bigger, so measure them all.
 - Rows and cards of long lists have `skip-offscreen` (packages/ui globals.css), stay memoised, and mount only what's
