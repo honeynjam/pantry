@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import type { NextConfig } from "next";
+import { ANY, KEYED_PAGES } from "./lib/ready-made";
 
 /** In local dev, pick up the URLs `convex dev` writes for packages/backend, so `pnpm dev` just works. */
 function localConvexEnv(): Record<string, string> {
@@ -39,9 +40,22 @@ const nextConfig: NextConfig = {
   // For scripts/perf/page-contents.mjs, which says what's in a page.
   productionBrowserSourceMaps: process.env.SOURCE_MAPS === "1",
   transpilePackages: ["@pantry/ui", "@pantry/app", "@pantry/backend", "@pantry/mcp"],
-  // The MCP OAuth consent screen can't be framed (clickjacking an "Allow" press).
+  async rewrites() {
+    return KEYED_PAGES.map((source) => ({ source, destination: source.replace(/:\w+/, ANY) }));
+  },
   async headers() {
     return [
+      // Next lets shared caches keep a ready-made page for a year. Vercel empties its own on every deploy; any other
+      // cache would go on handing out pages whose scripts are gone, so it has to ask first.
+      ...(process.env.VERCEL
+        ? []
+        : [
+            {
+              source: "/((?!_next/|api/|sign-in|sign-up|oauth/).*)",
+              headers: [{ key: "Cache-Control", value: "public, max-age=0, must-revalidate" }],
+            },
+          ]),
+      // The MCP OAuth consent screen can't be framed (clickjacking an "Allow" press).
       {
         source: "/oauth/:path*",
         headers: [

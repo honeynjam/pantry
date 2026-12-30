@@ -11,8 +11,9 @@ are on top of it.
 - The app's screens are in one table (src/screens/app-screens.tsx), by what `screenAt` (src/routes.ts) reads from the
   address. `EntryGate` and `AppShell` are mounted once around it and stay mounted on a move, so a screen brings only its
   title, actions and body, and sets the tab's name with `useDocumentTitle`. A new screen needs its address in
-  `screenAt`, a line in the table and a page in apps/web/app/(app)/(screens) that brings its code. What's in the shell
-  keeps its state from one screen to the next: reset it there if it shouldn't.
+  `screenAt`, a line in the table and a page in apps/web/app/(app)/(screens) that brings its code; with a key in its
+  address, also a line in apps/web/lib/ready-made.ts. What's in the shell keeps its state from one screen to the next:
+  reset it there if it shouldn't.
 - Rows and cards get `Link` and `navigate` from `useStableNavigation`: `useNavigation` draws them all again whenever the
   address changes.
 - No business logic here: read and write through the Convex functions in packages/backend.

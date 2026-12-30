@@ -46,6 +46,18 @@ is somewhere else, put them next to it, or every call your agents make crosses t
 
 If you run the web app somewhere else, run it close to Convex too.
 
+## A CDN of your own
+
+Vercel serves Pantry's pages from close to the visitor and clears them on every deploy: there's nothing to set up. If
+you run the web app elsewhere with a CDN in front, the pages ask it to check with your server each time, so nobody gets
+a page from before an update. To have the CDN serve them itself, which is quicker for people far from your server:
+
+- Let it keep pages, but never `/api/*`, `/sign-in`, `/sign-up` or `/oauth/*`. The whole address counts, with what's
+  after the `?`: the same page has a second form that only the app asks for.
+- Clear it after every update. A page from before one points to files that are gone.
+
+Files under `/_next/static/` never change, so any cache can keep them for good.
+
 ## Check it's healthy
 
 `GET https://<your-app>/api/instance` returns your instance's name, its Convex URLs, the server version and whether

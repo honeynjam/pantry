@@ -26,6 +26,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - **The list you came from is still there.** Going back to a list or space you had open in the last five minutes is
   instant, and it's up to date. An issue starts loading when you rest on its row or press it, and opens with its title
   and properties at once: the description and comments follow when the connection is slow.
+- **Links and reloads open sooner.** The pages for lists, boards, issues, chefs and settings are made once per version
+  instead of on every visit, so your host can serve them from close by, like Home. If you put a CDN of your own in
+  front of Pantry, the deploy docs say how to use this.
 - **Browser tabs say what's in them,** like "PAN-42 Fix the login", so you can tell them apart. Screen readers say it
   on every move, and the keyboard goes on from the new page.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
