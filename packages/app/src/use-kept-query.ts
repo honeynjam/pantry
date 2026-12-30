@@ -104,7 +104,8 @@ function tellLists(visit: LastVisit, { issue }: NonNullable<Kept["issue"]>) {
   });
 }
 
-function resultNow<N extends Name>(convex: ConvexReactClient, name: N, args: Args<N>) {
+/** The live result of a kept query some screen has open, without asking for it. */
+export function resultNow<N extends Name>(convex: ConvexReactClient, name: N, args: Args<N>) {
   const query: FunctionReference<"query"> = KEPT[name];
   try {
     return convex.watchQuery(query, args).localQueryResult() as Kept[N] | undefined;

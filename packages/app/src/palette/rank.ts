@@ -115,6 +115,41 @@ export function rankItem<T extends Rankable>(item: T, words: string[]): Ranked<T
   return { item, score, matches: [...matches].sort((a, b) => a - b) };
 }
 
+const FIND_MOST = 20;
+
+/**
+ * Of issues the browser has anyway, the ones the server's search (`issues.search`) would find too: by their key, by a
+ * bare number, or with every word at the start of a word in the title. Only those, so nothing goes away again when
+ * the server has answered.
+ */
+export function findIssues<T extends { key: string; title: string }>(
+  issues: Iterable<T>,
+  query: string,
+): T[] {
+  const text = query.trim().toLowerCase();
+  const words = queryWords(query);
+  if (words.length === 0) return [];
+  const found: { issue: T; score: number }[] = [];
+  for (const issue of issues) {
+    const title = issue.title.toLowerCase();
+    const key = issue.key.toLowerCase();
+    if (key === text || key.slice(key.indexOf("-") + 1) === text)
+      found.push({ issue, score: Infinity });
+    else if (words.every((word) => startsAWord(title, word)))
+      found.push({ issue, score: rankItem({ label: issue.title }, words)?.score ?? 0 });
+  }
+  return found
+    .sort((a, b) => b.score - a.score || a.issue.title.length - b.issue.title.length)
+    .slice(0, FIND_MOST)
+    .map(({ issue }) => issue);
+}
+
+function startsAWord(text: string, word: string): boolean {
+  for (let at = text.indexOf(word); at >= 0; at = text.indexOf(word, at + 1))
+    if (at === 0 || !/[\p{L}\p{N}]/u.test(text[at - 1]!)) return true;
+  return false;
+}
+
 /** Matching items, best first; ties keep their original order (shorter labels first). */
 export function rank<T extends Rankable>(items: ReadonlyArray<T>, query: string): Ranked<T>[] {
   const words = queryWords(query);
@@ -151,6 +186,10 @@ export function rankGroups<T extends Rankable & { group: string }>(
     .sort((a, b) => b.group.best - a.group.best || a.index - b.index)
     .map((entry) => entry.group);
 }
+
+/** Whether it only matched by letters in order. */
+export const isGuess = (match: { score: number }, query: string) =>
+  match.score <= queryWords(query).length * SCORE.inOrder;
 
 /** Split a label into plain and matched runs for rendering. */
 export function highlightRuns(

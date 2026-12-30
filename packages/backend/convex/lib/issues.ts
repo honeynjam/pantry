@@ -608,12 +608,48 @@ export async function updateIssue(
 }
 
 /**
+ * What one `deleteIssues` starts no further issue after. Convex allows 4,096 lookups and 16 MiB read in one
+ * transaction. An issue costs five lookups and every deleted row one more; a row is read twice, and a character can
+ * be three bytes. The rest is room for the last issue, which is always finished.
+ */
+export const DELETE_BUDGET = { issues: 200, rows: 2000, characters: 1_500_000 };
+
+/** What a delete has used so far. */
+type Used = { issues: number; rows: number; characters: number };
+
+/**
+ * Deletes the issues in this order, with their sub-issues, until the budget is used up. Returns the ones that are gone
+ * and the ones that are left for a next call. An issue that isn't in the workspace (any more) is in neither.
+ */
+export async function deleteIssues(
+  ctx: MutationCtx,
+  workspaceId: Id<"workspaces">,
+  issueIds: Id<"issues">[],
+  budget: Used = DELETE_BUDGET,
+): Promise<{ deleted: Id<"issues">[]; left: Id<"issues">[] }> {
+  const used: Used = { issues: 0, rows: 0, characters: 0 };
+  const deleted: Id<"issues">[] = [];
+  const isSpent = () => (Object.keys(budget) as (keyof Used)[]).some((k) => used[k] >= budget[k]);
+  for (const [index, issueId] of issueIds.entries()) {
+    if (isSpent()) return { deleted, left: issueIds.slice(index) };
+    // Gone with its parent, or deleted by somebody else in the meantime.
+    const issue = await ctx.db.get("issues", issueId);
+    used.issues += 1;
+    if (!issue || issue.workspaceId !== workspaceId) continue;
+    await deleteIssue(ctx, issue, used);
+    deleted.push(issueId);
+  }
+  return { deleted, left: [] };
+}
+
+/**
  * Hard delete (no trash in v0.1) with comments, activity and sub-issues (and theirs). Returns the
  * sub-issue keys and the number of comments that went with it.
  */
 export async function deleteIssue(
   ctx: MutationCtx,
   issue: Doc<"issues">,
+  used: Used = { issues: 0, rows: 0, characters: 0 },
 ): Promise<{ subIssues: string[]; comments: number }> {
   const children = await ctx.db
     .query("issues")
@@ -621,7 +657,8 @@ export async function deleteIssue(
     .collect();
   const removed = { subIssues: [] as string[], comments: 0 };
   for (const child of children) {
-    const nested = await deleteIssue(ctx, child);
+    const nested = await deleteIssue(ctx, child, used);
+    used.issues += 1;
     removed.subIssues.push(child.key, ...nested.subIssues);
     removed.comments += nested.comments;
   }
@@ -640,6 +677,11 @@ export async function deleteIssue(
       .collect(),
     decisionsOf(ctx, issue._id),
   ]);
+  used.rows += 1 + comments.length + activity.length + runs.length + decisions.length;
+  used.characters += [issue, ...comments, ...activity, ...runs, ...decisions].reduce(
+    (sum, row) => sum + JSON.stringify(row).length,
+    0,
+  );
   for (const row of comments) await ctx.db.delete("comments", row._id);
   for (const row of activity) await ctx.db.delete("activity", row._id);
   for (const row of runs) await ctx.db.delete("runs", row._id);

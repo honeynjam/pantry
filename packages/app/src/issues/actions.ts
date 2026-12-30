@@ -68,18 +68,34 @@ export function useIssueActions() {
 }
 
 /**
- * Deletes an issue, with its sub-issues. Throws what the server says when it refuses. Nothing stays on this device
- * either (`dropIssue`).
+ * Deletes issues, with their sub-issues, in as few calls as the server allows (it says what's left for a next one).
+ * Returns how many it deleted, and what the server said if it refused. Nothing stays on this device either
+ * (`dropIssue`).
  */
-export function useDeleteIssue() {
-  const remove = useMutation(api.issues.remove);
+export function useDeleteIssues() {
+  const removeMany = useMutation(api.issues.removeMany);
   const visit = useLastVisit();
   return useCallback(
-    async (issue: Parameters<typeof dropIssue>[1], known: Parameters<typeof dropIssue>[2]) => {
-      await remove({ issueId: issue._id });
-      dropIssue(visit, issue, known);
+    async (
+      issues: readonly Parameters<typeof dropIssue>[1][],
+      known: Parameters<typeof dropIssue>[2],
+    ): Promise<{ deleted: number; error?: unknown }> => {
+      const byId = new Map(issues.map((issue) => [issue._id, issue]));
+      let left = [...byId.keys()];
+      let deleted = 0;
+      while (left.length > 0) {
+        try {
+          const done = await removeMany({ issueIds: left });
+          for (const id of done.deleted) dropIssue(visit, byId.get(id)!, known);
+          deleted += done.deleted.length;
+          left = done.left;
+        } catch (error) {
+          return { deleted, error };
+        }
+      }
+      return { deleted };
     },
-    [remove, visit],
+    [removeMany, visit],
   );
 }
 

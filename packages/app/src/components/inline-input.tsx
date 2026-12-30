@@ -6,7 +6,8 @@ import { useState, type ComponentProps } from "react";
 
 /**
  * A name that edits in place: looks like text until hovered or focused. Saves on Enter or blur when
- * it changed and isn't empty; Esc puts the old value back.
+ * it changed and isn't empty; Esc puts the old value back. The new name stays while it's saved, so
+ * `onSave` returns when that's done; if it failed, the old one is back.
  */
 export function InlineInput({
   value,
@@ -15,24 +16,29 @@ export function InlineInput({
   ...props
 }: Omit<ComponentProps<typeof Input>, "value" | "onChange" | "defaultValue"> & {
   value: string;
-  onSave: (next: string) => void | Promise<void>;
+  onSave: (next: string) => Promise<unknown>;
 }) {
   const [draft, setDraft] = useState(value);
   const [editing, setEditing] = useState(false);
-  const shown = editing ? draft : value;
+  const [saving, setSaving] = useState<{ name: string } | null>(null);
+  const name = saving?.name ?? value;
+  const shown = editing ? draft : name;
 
   function commit() {
     setEditing(false);
     const next = draft.trim();
-    if (next && next !== value) void onSave(next);
-    else setDraft(value);
+    if (!next || next === name) return;
+    const mine = { name: next };
+    setSaving(mine);
+    const done = () => setSaving((current) => (current === mine ? null : current));
+    onSave(next).then(done, done);
   }
 
   return (
     <Input
       value={shown}
       onFocus={() => {
-        setDraft(value);
+        setDraft(name);
         setEditing(true);
       }}
       onChange={(event) => setDraft(event.target.value)}
@@ -43,7 +49,7 @@ export function InlineInput({
           event.currentTarget.blur();
         } else if (event.key === "Escape") {
           event.preventDefault();
-          setDraft(value);
+          setDraft(name);
           setEditing(false);
           requestAnimationFrame(() => (event.target as HTMLInputElement).blur());
         }

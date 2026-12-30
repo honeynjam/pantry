@@ -16,7 +16,7 @@ import { IssueKey, keyColumn } from "@pantry/ui/components/issue-key";
 import { Keycap } from "@pantry/ui/components/keycap";
 import { StatusGlyph } from "@pantry/ui/components/status-glyph";
 import { useTheme } from "@pantry/ui/lib/theme";
-import { useQuery } from "convex/react";
+import { useConvex, useQuery } from "convex/react";
 import type { FunctionReturnType } from "convex/server";
 import {
   CircleUserRoundIcon,
@@ -52,6 +52,7 @@ import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import { projectSearch } from "../issues/filters";
 import { shortcut } from "../shortcuts";
+import { resultNow } from "../use-kept-query";
 import { useShortcut, useShortcutScope } from "../use-shortcuts";
 import {
   screenActions,
@@ -59,13 +60,16 @@ import {
   type PaletteAction,
   type PaletteGroup,
 } from "./palette-actions";
-import { highlightRuns, rankGroups, type Ranked } from "./rank";
+import { findIssues, highlightRuns, isGuess, rankGroups, type Ranked } from "./rank";
 
 const GROUPS: PaletteGroup[] = ["Issues", "Spaces", "Navigation", "Actions"];
 const SEARCH_DEBOUNCE_MS = 120;
 const KEY_PATTERN = /^[A-Za-z][A-Za-z0-9]{1,9}-\d+$/;
 
-type IssueHit = FunctionReturnType<typeof api.issues.search>[number];
+type IssueHit = Pick<
+  FunctionReturnType<typeof api.issues.search>[number],
+  "_id" | "key" | "title" | "statusId"
+>;
 type Row = PaletteAction & { issue?: IssueHit; boost?: number };
 
 /**
@@ -120,14 +124,30 @@ function useDebounced<T>(value: T, ms: number): T {
   return debounced;
 }
 
-/** Debounced `issues.search`; keeps the last results on screen while the next ones load. */
-function useIssueSearch(query: string): IssueHit[] {
+/**
+ * Matches in the lists this browser has live anyway, at once, and what the debounced `issues.search` finds besides
+ * those. The last results stay on screen while the next ones load.
+ */
+function useIssueSearch(query: string, spaces: Doc<"spaces">[]): IssueHit[] {
+  const convex = useConvex();
+  const known = useMemo(() => {
+    if (!query.trim()) return [];
+    const lists = [
+      resultNow(convex, "mine", {}),
+      ...spaces.flatMap(({ _id: spaceId }) =>
+        [false, true].map((includeDone) => resultNow(convex, "list", { spaceId, includeDone })),
+      ),
+    ];
+    const byId = new Map(lists.flatMap((list) => list ?? []).map((issue) => [issue._id, issue]));
+    return findIssues(byId.values(), query);
+  }, [convex, query, spaces]);
   const text = useDebounced(query.trim(), SEARCH_DEBOUNCE_MS);
   const results = useQuery(api.issues.search, text ? { text } : "skip");
   const [last, setLast] = useState<IssueHit[]>([]);
   if (results !== undefined && last !== results) setLast(results);
   if (!query.trim()) return [];
-  return results ?? last;
+  const ids = new Set(known.map((issue) => issue._id));
+  return [...known, ...(results ?? last).filter((issue) => !ids.has(issue._id))];
 }
 
 function PaletteBody({
@@ -147,8 +167,13 @@ function PaletteBody({
   const { setTheme } = useTheme();
   const signOut = useSignOut();
   useScreenActionsVersion(); // re-render when a screen adds or removes actions
-  const hits = useIssueSearch(query);
+  const hits = useIssueSearch(query, data.spaces);
   const [value, setValue] = useState("");
+  // The issue that's first for this query. It's marked, and stays there when the server's results arrive, so Enter
+  // opens what was marked when it was pressed. Actions and pages don't: they match by hidden words too, and "log in"
+  // has to find an issue before "Sign out". Neither does an issue with only its letters in order, that's a guess.
+  const [first, setFirst] = useState<{ query: string; id: string }>();
+  const firstId = first?.query === query ? first.id : undefined;
 
   const statusById = useMemo(
     () => new Map(data.statuses.map((status) => [status._id, status])),
@@ -401,14 +426,18 @@ function PaletteBody({
 
   const groups = rankGroups(rows, query, GROUPS);
   const spaceHeading = vocabulary(modeOf(data.workspace)).many;
-  // An exact key match (`PAN-42`) leads, with its group.
+  // An exact key match (`PAN-42`) leads, with its group. After that, what was first already.
+  const boost = (row: Row) => (row.boost ?? 0) + (row.id === firstId ? 2500 : 0);
   for (const group of groups) {
-    group.items.sort((a, b) => (b.item.boost ?? 0) - (a.item.boost ?? 0));
-    group.best += Math.max(0, ...group.items.map((entry) => entry.item.boost ?? 0));
+    group.items.sort((a, b) => boost(b.item) - boost(a.item));
+    group.best += Math.max(0, ...group.items.map((entry) => boost(entry.item)));
   }
   groups.sort((a, b) => b.best - a.best);
 
   const ids = groups.flatMap((group) => group.items.map((entry) => entry.item.id));
+  const top = groups[0]?.items[0];
+  if (query.trim() && top?.item.issue && top.item.id !== firstId && !isGuess(top, query))
+    setFirst({ query, id: top.item.id });
   const active = ids.includes(value) ? value : (ids[0] ?? "");
   const count = ids.length;
   const keys = groups.flatMap((group) => group.items.flatMap(({ item }) => item.issue?.key ?? []));

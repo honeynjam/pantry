@@ -46,7 +46,7 @@ import { useAppCommands } from "../shell/app-commands";
 import { projectColor } from "../shell/space-color";
 import { shortcut, type ShortcutId } from "../shortcuts";
 import { useShortcutScope } from "../use-shortcuts";
-import { useDeleteIssue, type IssueActions } from "./actions";
+import { useDeleteIssues, type IssueActions } from "./actions";
 import { useCanEdit } from "./editing";
 import { statusColor, type ListIssue, type Lookups } from "./lookups";
 import {
@@ -471,7 +471,7 @@ function DeleteIssues({
   issues: ReadonlyArray<ListIssue>;
   onDone: () => void;
 }) {
-  const remove = useDeleteIssue();
+  const remove = useDeleteIssues();
   const byId = new Map(issues.map((issue) => [issue._id, issue]));
   const targets = (ids ?? []).map((id) => byId.get(id)).filter((issue) => issue !== undefined);
   const chosen = new Set(targets.map((issue) => issue._id));
@@ -494,15 +494,9 @@ function DeleteIssues({
       confirmLabel={only ? "Delete issue" : `Delete ${plural(targets.length, "issue")}`}
       destructive
       onConfirm={async () => {
-        let deleted = 0;
-        for (const issue of roots) {
-          try {
-            await remove(issue, issues);
-            deleted += 1;
-          } catch (err) {
-            toast.error(describeError(err, `Couldn't delete ${issue.key}.`));
-          }
-        }
+        const { deleted, error } = await remove(roots, issues);
+        if (error)
+          toast.error(describeError(error, `Couldn't delete ${only?.key ?? "all of them"}.`));
         if (deleted === 0) return;
         // A parent takes its chosen sub-issues with it: count them as deleted too.
         const count = deleted === roots.length ? targets.length : deleted;

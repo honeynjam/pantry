@@ -41,7 +41,7 @@ import { ConfirmDialog } from "../components/confirm-dialog";
 import { MarkdownEditor, useMarkdownEditorReady } from "../components/markdown-editor";
 import { SpaceIcon } from "../components/space-icon";
 import { EmptyState } from "../components/empty-state";
-import { useDeleteIssue, useIssueActions, type IssueActions } from "../issues/actions";
+import { useDeleteIssues, useIssueActions, type IssueActions } from "../issues/actions";
 import { EditControls, Editing, useCanEdit } from "../issues/editing";
 import { useListedIssue } from "../issues/listed-issue";
 import { statusColor, useLookups, type ListIssue, type Lookups } from "../issues/lookups";
@@ -735,7 +735,7 @@ function IssueMenu({
   const canEdit = useCanEdit();
   const [asking, setAsking] = useState(false);
   const closed = issue.statusCategory === "done" || issue.statusCategory === "canceled";
-  const remove = useDeleteIssue();
+  const remove = useDeleteIssues();
   const { navigate } = useNavigation();
   const [deleting, setDeleting] = useState(false);
   const spaceKey = issue.key.split("-")[0]!;
@@ -793,13 +793,13 @@ function IssueMenu({
         confirmLabel="Delete issue"
         destructive
         onConfirm={async () => {
-          try {
-            await remove(issue, subIssues);
-            toast(`Deleted ${issue.key}`);
-            navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)), { back: true });
-          } catch (err) {
-            toast.error(describeError(err, "Couldn't delete the issue."));
+          const { error } = await remove([issue], subIssues);
+          if (error) {
+            toast.error(describeError(error, "Couldn't delete the issue."));
+            return;
           }
+          toast(`Deleted ${issue.key}`);
+          navigate(backFromIssue(spaceKey, lookups.project(issue.projectId)), { back: true });
         }}
       />
     </>

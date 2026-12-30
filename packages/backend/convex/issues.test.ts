@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { RECENT_DONE_MS } from "./issues";
-import { MIN_GAP } from "./lib/issues";
+import { DELETE_BUDGET, deleteIssues, MIN_GAP } from "./lib/issues";
 import { setupTest, type TestConvex } from "./test.setup";
 
 const owner = { subject: "user-owner", name: "Kris", email: "kris@example.com" };
@@ -590,6 +590,53 @@ describe("issues.listBySpace / listMine / get / remove", () => {
     expect(left.issues).toEqual([other.issueId]);
     expect(left.comments).toEqual([]);
     expect(left.activity).toEqual([other.issueId]);
+  });
+
+  it("removes several in one call, and only what the caller's workspace has", async () => {
+    const { t, as, create } = await setUp();
+    const parent = await create("Parent");
+    const child = await create("Child", { parentId: parent.issueId });
+    const other = await create("Other");
+    const stays = await create("Stays");
+    const foreign = await t.run(async (ctx) => {
+      const { _id, _creationTime, ...issue } = (await ctx.db.get("issues", stays.issueId))!;
+      const elsewhere = await ctx.db.insert("workspaces", {
+        name: "Other",
+        slug: "other",
+        createdBy: "stranger",
+      });
+      return await ctx.db.insert("issues", { ...issue, workspaceId: elsewhere });
+    });
+    // The child goes with its parent. Named as well, it's gone already.
+    const issueIds = [parent.issueId, child.issueId, foreign, other.issueId];
+    expect(await as.mutation(api.issues.removeMany, { issueIds })).toEqual({
+      deleted: [parent.issueId, other.issueId],
+      left: [],
+    });
+    await t.run(async (ctx) => {
+      const left = (await ctx.db.query("issues").collect()).map((issue) => issue._id);
+      expect(left).toEqual([stays.issueId, foreign]);
+    });
+    await expect(t.mutation(api.issues.removeMany, { issueIds })).rejects.toThrow();
+  });
+
+  it("stops before one call gets too big, and always gets on", async () => {
+    const { t, as, create, workspaceId } = await setUp();
+    const made = [];
+    for (let n = 0; n < 4; n++) {
+      const { issueId } = await create(`Long ${n}`);
+      for (let i = 0; i < 3; i++)
+        await as.mutation(api.comments.add, { issueId, body: "x".repeat(1000) });
+      made.push(issueId);
+    }
+    const remove = (issueIds: Id<"issues">[], budget: object) =>
+      t.run((ctx) => deleteIssues(ctx, workspaceId, issueIds, { ...DELETE_BUDGET, ...budget }));
+    // Two of them are over 5,000 characters.
+    const first = await remove(made, { characters: 5000 });
+    expect(first).toEqual({ deleted: made.slice(0, 2), left: made.slice(2) });
+    expect(await remove(first.left, { rows: 1 })).toEqual({ deleted: [made[2]], left: [made[3]] });
+    expect(await remove(made, { issues: 1 })).toEqual({ deleted: [], left: made.slice(1) });
+    expect(await remove(made, {})).toEqual({ deleted: [made[3]], left: [] });
   });
 
   it("searches titles, with an exact key match first", async () => {

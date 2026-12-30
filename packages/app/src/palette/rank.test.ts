@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { highlightRuns, rank, rankGroups, rankItem, queryWords } from "./rank";
+import { findIssues, highlightRuns, isGuess, queryWords, rank, rankGroups, rankItem } from "./rank";
 
 const items = [
   { label: "New issue", group: "Actions", keywords: ["create", "add"] },
@@ -64,5 +64,45 @@ describe("palette ranking", () => {
       "Navigation",
       "Actions",
     ]);
+  });
+});
+
+describe("issues the browser has anyway", () => {
+  const issues = [
+    { key: "PAN-4", title: "Relogin after a day" },
+    { key: "PAN-42", title: "Fix the login redirect" },
+    { key: "WEB-42", title: "Größere Überschrift" },
+    { key: "WEB-7", title: "Login (page) is slow" },
+  ];
+  const keys = (query: string) => findIssues(issues, query).map((issue) => issue.key);
+
+  it("finds what the server would find: words from their start, best first", () => {
+    expect(keys("login")).toEqual(["WEB-7", "PAN-42"]);
+    expect(keys("  Log fix ")).toEqual(["PAN-42"]);
+    expect(keys("page")).toEqual(["WEB-7"]);
+    expect(keys("über")).toEqual(["WEB-42"]);
+    expect(keys("rschrift")).toEqual([]);
+    expect(keys("lgn")).toEqual([]);
+    expect(keys(" ")).toEqual([]);
+  });
+
+  it("finds a whole key or number, not one that only starts with it", () => {
+    expect(keys("pan-4")).toEqual(["PAN-4"]);
+    expect(keys("42").sort()).toEqual(["PAN-42", "WEB-42"]);
+    expect(keys("pan")).toEqual([]);
+  });
+
+  it("stops at 20", () => {
+    const many = Array.from({ length: 50 }, (_, n) => ({ key: `PAN-${n}`, title: `Login ${n}` }));
+    expect(findIssues(many, "login")).toHaveLength(20);
+  });
+});
+
+describe("isGuess", () => {
+  it("is a match by letters in order only", () => {
+    const [guess] = rank(items, "shpr");
+    const [match] = rank(items, "share");
+    expect(isGuess(guess!, "shpr")).toBe(true);
+    expect(isGuess(match!, "share")).toBe(false);
   });
 });

@@ -45,6 +45,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   it comes back in its place with a message, and your comment or answer is kept.
 - **A tab that slept is up to date when you look at it.** After a laptop woke up, old data could stay on screen for up
   to a minute. Now the tab notices at once that its connection is gone.
+- **Search shows issues as you type.** Issues from the lists you opened lately are there at once, the rest follow, and
+  what was marked stays marked.
+- **Deleting several issues is one step** instead of one after the other.
 - **Opening Pantry asks the database for everything once** instead of twice.
 - **Agents wait less.** Every tool call makes one trip to the database instead of two, and `check_in` one instead of
   three. Agents no longer wait for each other's writes. The further your server is from your database, the more you
@@ -58,6 +61,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Moving up with K no longer hides the marked issue under a group's header, and moving down with issues selected no
   longer hides it under the bar at the bottom.
+- A new name for a space, project, label or status no longer jumps back to the old one for a moment.
 - Signing out counts at once in every open tab, also when your server can't be reached.
 - An issue's title gets the right height again when you turn your phone or resize the window.
 - A second filter ticked right after the first could undo it.
