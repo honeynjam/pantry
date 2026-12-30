@@ -35,7 +35,7 @@ import {
 import { RowPickers } from "../issues/pickers";
 import { useIssueSelection } from "../issues/selection";
 import { statusColor, useLookups, type Lookups, type ListIssue } from "../issues/lookups";
-import type { NewIssueDefaults } from "../issues/new-issue-dialog";
+import type { NewIssueDefaults } from "../issues/new-issue";
 import { EmptyState } from "../components/empty-state";
 import { useStable } from "../lib/stable";
 import { useNavigation } from "../navigation";

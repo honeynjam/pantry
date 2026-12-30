@@ -14,7 +14,8 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
-import { NewIssueDialog, type NewIssueDefaults } from "../issues/new-issue-dialog";
+import type { NewIssueRequest } from "../issues/new-issue";
+import { NewIssueDialog } from "../issues/new-issue-dialog";
 import { CommandPalette } from "../palette/command-palette";
 import { parseFilters, slug } from "../issues/filters";
 import { onDemand } from "../lib/on-demand";
@@ -44,8 +45,6 @@ const openWhenLoaded = (dialog: { load: () => Promise<unknown> }, open: () => vo
     .then(open, () =>
       toast.error("Couldn't load that. Check your connection, reload the page and try again."),
     );
-
-export type NewIssueRequest = NewIssueDefaults & { space?: Doc<"spaces"> };
 
 export type AppCommands = {
   data: WorkspaceData;
@@ -223,11 +222,10 @@ export function AppCommandsProvider({
       <ShortcutHelp open={helpOpen} onOpenChange={setHelpOpen} />
       {space && (
         <NewIssueDialog
-          open={creating !== null}
-          onOpenChange={(open) => !open && setCreating(null)}
+          request={creating}
+          onRequestChange={setCreating}
           data={data}
           space={space}
-          defaults={creating ?? {}}
         />
       )}
     </AppCommandsContext>

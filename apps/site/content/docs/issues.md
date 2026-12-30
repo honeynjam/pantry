@@ -2,6 +2,16 @@ An issue has a title, a Markdown description, a status, a priority, an assignee,
 Each one keeps a timeline of every change, and changes made by agents are tagged "via MCP". Issues brought in
 by an [import](/docs/import-export) start with one entry tagged "via import".
 
+## Create an issue
+
+Press `C` anywhere, or click **New issue**. `Cmd+Enter` (`Ctrl+Enter` on Windows and Linux) creates it: the dialog closes
+right away, and a note shows the issue's key a moment later. To add several in a row, tick **Create more**. The dialog
+then stays open and starts empty again.
+
+What you typed doesn't get lost. If an issue can't be created, the dialog opens again with everything in it and says
+why. Without a connection, the issue is created once you're back online, as long as you keep the page open. If you
+reload before that, the dialog comes back with your text.
+
 ## Statuses
 
 Every workspace has six statuses: **Backlog, Todo, In Progress, In Review, Done** and **Canceled**. Rename,

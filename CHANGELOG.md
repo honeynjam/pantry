@@ -34,6 +34,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   on every move, and the keyboard goes on from the new page.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
   project" no longer wait for the server.
+- **The new issue dialog closes the moment you create an issue.** Tick "Create more" to add several in a row. If an
+  issue can't be created, the dialog opens again with everything you typed and says why.
 - **Agents wait less.** Every tool call makes one trip to the database instead of two, and `check_in` one instead of
   three. Agents no longer wait for each other's writes. The further your server is from your database, the more you
   notice it.

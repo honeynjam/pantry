@@ -18,7 +18,8 @@ are on top of it.
   address changes.
 - No business logic here: read and write through the Convex functions in packages/backend.
 - Optimistic updates always build new objects; never mutate what localStore.getQuery returns. Issue writes go
-  through src/issues/actions.ts so every view gets the same behaviour.
+  through src/issues/actions.ts so every view gets the same behaviour. Creating one is in src/issues/create-issue.ts,
+  because the shell has that on every page.
 - What the app opens with is kept on the device (src/last-visit.ts), and only through `useKeptQuery`
   (src/use-kept-query.ts lists the queries). It belongs to one session: sign out only through `useSignOut`, and never
   keep anything on a page that also serves signed-out visitors.
@@ -26,6 +27,10 @@ are on top of it.
   `prewarmQuery`, which goes on after signing out. A held list is sent again on every change to it, so hold few and not
   for long. What a page waits for is fetched when its link looks like it's next: add it to `fetchAhead`
   (src/shell/fetch-ahead.ts), not to the link.
+- A form closes on the click, not on the answer. What was typed in it goes to a `createUnsent` store (src/lib/unsent.ts)
+  first, and comes back from there when the server refuses it or the page was reloaded before the answer.
+- An action that takes its own button away at once (a row that leaves, a dialog that closes) calls `ignoreSecondClick`
+  (src/lib/second-click.ts). Without it, a double click also hits what's under the pointer next.
 - Heavy parts that few visits need load through `onDemand` (src/lib/on-demand.ts), never React.lazy or Suspense, which
   held the issue page back for 300 ms. Each one makes every other page a few kB bigger, so measure them all.
 - Rows and cards of long lists have `skip-offscreen` (packages/ui globals.css), stay memoised, and mount only what's

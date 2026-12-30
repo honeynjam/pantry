@@ -6,6 +6,7 @@ import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 import { ConvexBetterAuth } from "./convex-auth";
 import { createLastVisit, deviceStorage, type LastVisit } from "./last-visit";
 import { createHeldQueries, type HeldQueries } from "./lib/held-queries";
+import { forgetUnsent } from "./lib/unsent";
 
 const AuthClientContext = createContext<PantryAuthClient | null>(null);
 
@@ -39,6 +40,7 @@ export function useSignOut(): () => void {
   const visit = useLastVisit();
   return useCallback(() => {
     visit.end();
+    forgetUnsent();
     void authClient.signOut();
   }, [authClient, visit]);
 }

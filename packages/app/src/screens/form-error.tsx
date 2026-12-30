@@ -14,6 +14,9 @@ export function FormError({ message }: { message: string | null }) {
   );
 }
 
+/** A `fallback` for `describeError` where the message already says what failed. */
+export const WENT_WRONG = "Something went wrong on the server. Try it again.";
+
 /** Better Auth and Convex errors → a sentence a person can act on. */
 export function describeError(error: unknown, fallback: string): string {
   if (error && typeof error === "object") {

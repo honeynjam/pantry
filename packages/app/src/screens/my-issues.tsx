@@ -7,7 +7,7 @@ import { FilterBar, TitleFilter, useIssueFilters } from "../issues/filter-bar";
 import { applyFilters, EMPTY_FILTERS, hasFilters } from "../issues/filters";
 import { useLookups } from "../issues/lookups";
 import { useStable } from "../lib/stable";
-import type { NewIssueDefaults } from "../issues/new-issue-dialog";
+import type { NewIssueDefaults } from "../issues/new-issue";
 import { useAppCommands } from "../shell/app-commands";
 import { PageTitle, type WorkspaceData } from "../shell/app-shell";
 import { useKeptQuery } from "../use-kept-query";
