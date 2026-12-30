@@ -24,11 +24,12 @@ const isDev = process.env.NODE_ENV !== "production";
 const local = isDev ? localConvexEnv() : {};
 // `convex dev` names them VITE_CONVEX_* when it finds vite in packages/backend (vitest pulls it in).
 const convexUrl = process.env.NEXT_PUBLIC_CONVEX_URL ?? local.CONVEX_URL ?? local.VITE_CONVEX_URL;
-const convexSiteUrl =
+const convexSiteUrl = (
   process.env.NEXT_PUBLIC_CONVEX_SITE_URL ??
   local.CONVEX_SITE_URL ??
   local.VITE_CONVEX_SITE_URL ??
-  convexUrl?.replace(/\.convex\.cloud\/?$/, ".convex.site");
+  convexUrl?.replace(/\.convex\.cloud\/?$/, ".convex.site")
+)?.replace(/\/+$/, "");
 
 // Another one for every build, so an open tab can tell that the server has a newer one (lib/new-version.ts). In the
 // environment, because a build reads this file in several processes.
@@ -41,7 +42,15 @@ const nextConfig: NextConfig = {
   productionBrowserSourceMaps: process.env.SOURCE_MAPS === "1",
   transpilePackages: ["@pantry/ui", "@pantry/app", "@pantry/backend", "@pantry/mcp"],
   async rewrites() {
-    return KEYED_PAGES.map((source) => ({ source, destination: source.replace(/:\w+/, ANY) }));
+    return [
+      ...KEYED_PAGES.map((source) => ({ source, destination: source.replace(/:\w+/, ANY) })),
+      // Every page waits for the sign-in check, so it goes straight to Better Auth in Convex instead of through a
+      // server function. The browser still talks to our own address, so cookies stay first-party. A build without the
+      // address only has the route in app/api/auth.
+      ...(convexSiteUrl
+        ? [{ source: "/api/auth/:path*", destination: `${convexSiteUrl}/api/auth/:path*` }]
+        : []),
+    ];
   },
   async headers() {
     return [

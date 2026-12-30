@@ -9,7 +9,7 @@
 //   far     functions and Convex together, the person on another continent
 //
 // Ready-made pages count as `page`, pages made per request as `server`: Next says which one it was.
-// --direct-sign-in is for sign-in requests that don't go through a server function.
+// --direct-sign-in: sign-in requests go straight to Convex, as they do since PAN-61. Leave it out for older builds.
 import { spawn } from "node:child_process";
 import http from "node:http";
 import { fileURLToPath } from "node:url";

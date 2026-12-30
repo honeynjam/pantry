@@ -26,7 +26,8 @@ Then [onboarding](/docs/onboarding) starts.
 
 ## What runs where
 
-- **Vercel** serves the web app and the MCP endpoint (`/api/mcp`).
+- **Vercel** serves the web app and the MCP endpoint (`/api/mcp`), and passes sign-in requests (`/api/auth`) straight
+  on to Convex.
 - **Convex** holds your data and runs every change, so all screens update live.
 - Only production deploys run. Preview builds are skipped, so they never touch your Convex data. Every push to your
   repo's production branch redeploys the web app and Convex together, and runs any data migrations.

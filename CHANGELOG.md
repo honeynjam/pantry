@@ -28,7 +28,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   and properties at once: the description and comments follow when the connection is slow.
 - **Links and reloads open sooner.** The pages for lists, boards, issues, chefs and settings are made once per version
   instead of on every visit, so your host can serve them from close by, like Home. If you put a CDN of your own in
-  front of Pantry, the deploy docs say how to use this.
+  front of Pantry, the deploy docs say how to use this. On Vercel, the sign-in check every page waits for goes straight
+  to Convex instead of through a server function. Nothing changes in how you sign in.
 - **Browser tabs say what's in them,** like "PAN-42 Fix the login", so you can tell them apart. Screen readers say it
   on every move, and the keyboard goes on from the new page.
 - **Filters and grouping react at once.** Ticking a filter, clearing filters and switching between "By status" and "By
@@ -39,6 +40,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Fixed
 
 - A second filter ticked right after the first could undo it.
+- With Convex on its own domain, the Vercel build could work out the wrong address for sign-in. It now uses the one
+  Convex gives it.
 
 ### Fixed
 

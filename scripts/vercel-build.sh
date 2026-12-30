@@ -15,8 +15,11 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 # Step 3's --cmd re-enters this script to build the web app with the URLs convex deploy provides.
 if [[ "${1:-}" == "--web" ]]; then
   : "${NEXT_PUBLIC_CONVEX_URL:?convex deploy should have set NEXT_PUBLIC_CONVEX_URL}"
-  # https://<name>.convex.cloud → https://<name>.convex.site (Better Auth's HTTP routes live there)
-  export NEXT_PUBLIC_CONVEX_SITE_URL="${NEXT_PUBLIC_CONVEX_URL/%.convex.cloud/.convex.site}"
+  # Better Auth's HTTP routes live at the deployment's HTTP actions address. `convex deploy` passes that too, and picks
+  # the name from packages/backend/package.json: VITE_ because vite is in there. Guessing it from the other address
+  # (https://<name>.convex.cloud → https://<name>.convex.site) is wrong for a deployment with its own domain.
+  site_url="${VITE_CONVEX_SITE_URL:-${CONVEX_SITE_URL:-}}"
+  export NEXT_PUBLIC_CONVEX_SITE_URL="${site_url:-${NEXT_PUBLIC_CONVEX_URL/%.convex.cloud/.convex.site}}"
   export NEXT_PUBLIC_SITE_URL="https://${VERCEL_PROJECT_PRODUCTION_URL:-localhost:3000}"
   echo "▸ Building apps/web against ${NEXT_PUBLIC_CONVEX_URL}"
   cd "$ROOT/apps/web"
