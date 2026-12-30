@@ -70,9 +70,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - A very long comment or link in the Send back dialog no longer pushes its button off the screen.
 - When the database can't be reached, an agent gets an error instead of hearing that its token is no good, which could
   make it throw away a good sign-in.
-
-### Fixed
-
 - Longer issue keys, like SHELF-10 or PAN-1024, broke over two lines in lists, on Home and in ⌘K, and the longest ones
   ran into the status next to them. They now stay on one line, and the titles in a list still line up.
 
