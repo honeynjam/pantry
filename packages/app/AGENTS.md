@@ -23,10 +23,15 @@ are on top of it.
 - What the app opens with is kept on the device (src/last-visit.ts), and only through src/use-kept-query.ts, which lists
   the queries and keeps only what the server has confirmed. When the result of one changes shape, a test fails: raise
   `KEPT_SHAPE` and run `pnpm --filter @pantry/app kept-shape`. The copies belong to one session: sign out only through
-  `useSignOut`, which counts on this device even if the server never hears of it, and never keep anything on a page that
-  also serves signed-out visitors.
+  `useSignOut`, which counts on this device even if the server never hears of it and names the sessions it ends (a tab
+  that wakes up late must not end the next one), and never keep anything on a page that also serves signed-out visitors.
 - Nothing that came from a copy may be changed until it's live: a save would overwrite what's newer. Put `Editing`
   around it and `EditControls` around the controls; what isn't a form control asks `useCanEdit` (src/issues/editing.tsx).
+  Only what changes something: writing a comment or a new issue works before that. A page built on `useKeptResult` gets
+  `live` for it. Dragging goes through `useDragSensors` (src/issues/drag-sensors.ts), which is always set up and asks on
+  the press, because a touch sensor that comes later never listens.
+- A change or delete on an issue's page also goes to the lists the browser keeps (`tellLists`, `dropIssue`), or the old
+  row is back for a moment when the list opens.
 - A page that opens from its copy is drawn in one go with the shell, which only then finds out it's on a phone. What
   measures itself has to do it again when `useSidebar().isSheet` changes.
 - Queries that stay live without a screen go through `useHeldQueries` (src/lib/held-queries.ts), never Convex's

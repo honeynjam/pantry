@@ -2,6 +2,7 @@
 
 import { api } from "@pantry/backend/api";
 import type { Doc, Id } from "@pantry/backend/dataModel";
+import { isOpen, listRow } from "@pantry/backend/rules";
 import { useConvex, useQuery, type ConvexReactClient } from "convex/react";
 import type { FunctionArgs, FunctionReference, FunctionReturnType } from "convex/server";
 import { useEffect, useMemo } from "react";
@@ -38,18 +39,69 @@ export const OPENS_WITH: Single = "workspace";
 const listCopy = (spaceId: Id<"spaces">) => `list:${spaceId}`;
 const issueCopy = (issueKey: string) => `issue:${issueKey.toUpperCase()}`;
 
-/** Runs `task` once nothing that was changed here still waits for the server's word. Returns how to call it off. */
-function whenConfirmed(convex: ConvexReactClient, task: () => void): () => void {
-  if (convex.connectionState().inflightMutations === 0) {
-    task();
-    return () => {};
-  }
+/** Per copy that waits to be kept: how to call that off. */
+const waiting = new WeakMap<LastVisit, Map<string, () => void>>();
+
+/**
+ * Runs `task`, which is about this copy, once nothing that was changed here still waits for the server's word. A newer
+ * task for the same copy takes its place. It goes on without the page: people change something and leave.
+ */
+function whenConfirmed(
+  convex: ConvexReactClient,
+  visit: LastVisit,
+  copy: string,
+  task: () => void,
+) {
+  const others = waiting.get(visit) ?? new Map<string, () => void>();
+  waiting.set(visit, others);
+  others.get(copy)?.();
+  others.delete(copy);
+  if (convex.connectionState().inflightMutations === 0) return task();
   const stop = convex.subscribeToConnectionState(({ inflightMutations }) => {
     if (inflightMutations > 0) return;
     stop();
+    others.delete(copy);
     task();
   });
-  return stop;
+  others.set(copy, stop);
+}
+
+type Rows = Kept["list"];
+
+/** Changes this device's copies of the lists an issue can be in. `change` returns the same rows when there's nothing to do. */
+function changeLists(
+  visit: LastVisit,
+  spaceId: Id<"spaces"> | undefined,
+  change: (rows: Rows, name: string) => Rows,
+) {
+  for (const name of [...(spaceId ? [listCopy(spaceId)] : []), "mine"]) {
+    const rows = visit.read(name) as Rows | undefined;
+    const next = rows && change(rows, name);
+    if (next !== rows) visit.keep(name, next);
+  }
+}
+
+/**
+ * A list that isn't live doesn't hear of a change made on the issue's own page (opened by its address, or long after
+ * the list). Its copy gets the new row from here, or going back would show the old one for a moment.
+ */
+function tellLists(visit: LastVisit, { issue }: NonNullable<Kept["issue"]>) {
+  const data = visit.read("workspace") as Kept["workspace"] | undefined;
+  if (!data) return;
+  const order = new Map(data.statuses.map((status, index) => [status._id, index]));
+  const place = (row: Rows[number]) => order.get(row.statusId) ?? 0;
+  changeLists(visit, issue.spaceId, (rows, name) => {
+    const old = rows.find((row) => row._id === issue._id);
+    if (!old || old.updatedAt >= issue.updatedAt) return rows;
+    if (name === "mine") {
+      const others = rows.filter((row) => row !== old);
+      const stays = issue.assigneeId === data.me._id && isOpen(issue.statusCategory);
+      return stays ? [listRow(issue), ...others] : others;
+    }
+    return rows
+      .map((row) => (row === old ? listRow(issue) : row))
+      .sort((a, b) => place(a) - place(b) || a.sortOrder - b.sortOrder);
+  });
 }
 
 function resultNow<N extends Name>(convex: ConvexReactClient, name: N, args: Args<N>) {
@@ -90,13 +142,14 @@ function useKept<N extends Name>(
   const answer = useQuery(query, skip ? "skip" : args) as Kept[N] | undefined;
   useEffect(() => {
     if (answer === undefined || copy === null) return;
-    // Gone, so its copy goes too.
-    if (answer === null) return visit.drop(copy);
     // What's on screen may include a change the server can still refuse. Only what it has confirmed is kept.
-    return whenConfirmed(convex, () => {
+    whenConfirmed(convex, visit, copy, () => {
       const confirmed = resultNow(convex, name, args);
-      if (confirmed !== undefined && confirmed !== null && (keepIf?.(confirmed) ?? true))
-        visit.keep(copy, confirmed);
+      // Deleted. Or nothing has it any more since that change: what was kept before is out of date.
+      if (confirmed === undefined || confirmed === null) return visit.drop(copy);
+      if (!(keepIf?.(confirmed) ?? true)) return;
+      visit.keep(copy, confirmed);
+      if (name === "issue") tellLists(visit, confirmed as NonNullable<Kept["issue"]>);
     });
   }, [convex, visit, name, args, copy, answer, keepIf]);
   if (answer !== undefined) return { data: answer, live: true };
@@ -107,16 +160,16 @@ function useKept<N extends Name>(
 
 const NO_ARGS = {};
 
-/** useQuery for one of those: the result kept from the last visit, until the live one arrives. */
-export function useKeptQuery<N extends Single>(
-  name: N,
-  options: Omit<Parameters<typeof useKept<N>>[2], "copy"> = {},
-): Kept[N] | undefined {
-  return useKept(name, NO_ARGS as Args<N>, { ...options, copy: name }).data;
-}
+type Options<N extends Name> = Omit<Parameters<typeof useKept<N>>[2], "copy">;
 
-/** The same, for those that have to know whether it's live yet. */
-export const useKeptMine = () => useKept("mine", NO_ARGS, { copy: "mine" });
+/** One of those, for a page where something can be changed: it has to know whether it's live yet. */
+export const useKeptResult = <N extends Single>(name: N, options: Options<N> = {}) =>
+  useKept(name, NO_ARGS as Args<N>, { ...options, copy: name });
+
+/** useQuery for one of those: the result kept from the last visit, until the live one arrives. */
+export const useKeptQuery = <N extends Single>(name: N, options?: Options<N>) =>
+  useKeptResult(name, options).data;
+
 export const useKeptWorkspace = (keepIf: (result: Kept["workspace"]) => boolean) =>
   useKept("workspace", NO_ARGS, { copy: "workspace", keepIf });
 
@@ -138,16 +191,41 @@ export function keptLists(visit: LastVisit, spaceId: Id<"spaces"> | undefined) {
   return names.map((name) => visit.read(name) as Kept["list"] | undefined);
 }
 
-/** The copy a page opens from, if it's one of its own: that's what goes when the page breaks on it. */
-export function copyShownAt(at: ScreenAddress, spaces: Doc<"spaces">[]): string | null {
-  if (at.screen === "issue") return issueCopy(at.issueKey);
-  if (at.screen !== "list" && at.screen !== "board") return null;
-  const space = spaces.find((row) => row.key === at.spaceKey);
-  return space ? listCopy(space._id) : null;
+/** The copies a page may open from, besides the shell's: those go when the page breaks on them. */
+export function copiesShownAt(at: ScreenAddress, spaces: Doc<"spaces">[]): string[] {
+  const spaceKey =
+    at.screen === "issue"
+      ? at.issueKey.split("-")[0]!.toUpperCase()
+      : at.screen === "list" || at.screen === "board"
+        ? at.spaceKey
+        : null;
+  const space = spaces.find((row) => row.key === spaceKey);
+  const list = space ? [listCopy(space._id)] : [];
+  // An issue without a copy of its own opens from its row in a list.
+  return at.screen === "issue" ? [issueCopy(at.issueKey), ...list, "mine"] : list;
 }
 
-/** Issues that were deleted here. */
-export function dropIssues(visit: LastVisit, keys: string[]) {
+type Relative = Pick<Doc<"issues">, "_id" | "key" | "parentId">;
+
+/**
+ * Nothing stays on this device of an issue that was deleted, nor of its sub-issues: not in the lists, and not on its
+ * parent's page either. `known`: what the page it was deleted from knows of those.
+ */
+export function dropIssue(
+  visit: LastVisit,
+  issue: Relative & Pick<Doc<"issues">, "spaceId">,
+  known: readonly Relative[],
+) {
+  const goes = (row: Relative) => row._id === issue._id || row.parentId === issue._id;
+  const keys = new Set([issue.key]);
+  const note = (rows: readonly Relative[]) => {
+    for (const row of rows) if (goes(row) || row._id === issue.parentId) keys.add(row.key);
+  };
+  note(known);
+  changeLists(visit, issue.spaceId, (rows) => {
+    note(rows);
+    return rows.some(goes) ? rows.filter((row) => !goes(row)) : rows;
+  });
   for (const key of keys) visit.drop(issueCopy(key));
 }
 

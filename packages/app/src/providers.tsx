@@ -2,6 +2,7 @@
 
 import { ConvexReactClient } from "convex/react";
 import { createContext, useContext, type ReactNode } from "react";
+import { toast } from "sonner";
 import { createPantryAuthClient, type PantryAuthClient } from "./auth-client";
 import { ConvexBetterAuth } from "./convex-auth";
 import { createLastVisit, deviceStorage, onDeviceStorage, type LastVisit } from "./last-visit";
@@ -63,9 +64,11 @@ function getClients(convexUrl: string, authBaseUrl: string | undefined, crossDom
       store: deviceStorage(),
       elsewhere: onDeviceStorage,
     });
-    // Whichever tab somebody signs out in, what they typed here and didn't send goes too.
+    // Whichever tab somebody signs out in, what they typed here and didn't send goes too, and what's said about it.
     lastVisit.subscribe(() => {
-      if (lastVisit.signedOut()) forgetUnsent();
+      if (lastVisit.signedOut().length === 0) return;
+      forgetUnsent();
+      toast.dismiss();
     });
     entry = {
       convex,

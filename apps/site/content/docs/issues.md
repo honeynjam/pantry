@@ -78,9 +78,9 @@ stays put, with a note saying why.
 ## When you come back
 
 Home, My issues, Needs you, the lists and boards of the last five spaces and the last ten issues you opened show at
-once, as they were on your last visit, and catch up a moment later. Until then you can read, filter and copy, but not
-change an issue, so what you see from last time never overwrites something newer. If your server can't be reached,
-Pantry says so and keeps showing them.
+once, as they were on your last visit, and catch up a moment later. Until then you can read, filter, copy and
+start a comment or a new issue, but not change what's there, so what you see from last time never overwrites something
+newer. If your server can't be reached, Pantry says so and keeps showing them.
 
 Your browser keeps that copy for up to seven days, with the descriptions and comments of those ten issues. It isn't
 encrypted: sign out on a computer you share, and it's gone.

@@ -33,11 +33,11 @@ export class LastVisitBoundary extends Component<
 }
 
 /**
- * Around one screen, which may open from a copy of its own (`copy`). If it breaks, that copy goes and the screen
- * starts again without it, so it loads as usual. Breaking once more means it wasn't the copy: that error passes on.
+ * Around one screen, which may open from copies of its own (`copies`). If it breaks, those go and the screen starts
+ * again without them, so it loads as usual. Breaking once more means it wasn't a copy: that error passes on.
  */
 export class KeptCopyBoundary extends Component<
-  { copy: string | null; visit: LastVisit; children: ReactNode },
+  { copies: string[]; visit: LastVisit; children: ReactNode },
   { error: unknown; failed: boolean; retried: boolean }
 > {
   override state = { error: undefined as unknown, failed: false, retried: false };
@@ -47,15 +47,15 @@ export class KeptCopyBoundary extends Component<
   }
 
   override componentDidCatch() {
-    const { copy, visit } = this.props;
-    if (copy === null || this.state.retried) return;
-    visit.drop(copy);
+    const { copies, visit } = this.props;
+    if (copies.length === 0 || this.state.retried) return;
+    copies.forEach(visit.drop);
     this.setState({ failed: false, retried: true });
   }
 
   override render() {
     if (!this.state.failed) return this.props.children;
-    if (this.props.copy === null || this.state.retried) throw this.state.error;
+    if (this.props.copies.length === 0 || this.state.retried) throw this.state.error;
     return null;
   }
 }

@@ -210,3 +210,20 @@ export function personFor(
   const id = issue.assigneeId ?? issue.creatorId;
   return member(id)?.chef?.ownerId ?? id;
 }
+
+/**
+ * An issue as lists and boards show it. A live list is sent again whole on every change to any of its
+ * issues, so it leaves out what only the issue page shows (`issues.get`): the description, which is most
+ * of an issue's size, and four fields that were a quarter of what remained.
+ */
+export function listRow(issue: Doc<"issues">) {
+  const {
+    description: _description,
+    workspaceId: _workspaceId,
+    creatorId: _creatorId,
+    number: _number,
+    _creationTime,
+    ...row
+  } = issue;
+  return row;
+}

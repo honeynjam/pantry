@@ -10,7 +10,7 @@ import { ignoreSecondClick } from "../lib/second-click";
 import { createUnsent } from "../lib/unsent";
 import { useLastVisit } from "../providers";
 import { describeError, WENT_WRONG } from "../screens/form-error";
-import { dropIssues } from "../use-kept-query";
+import { dropIssue } from "../use-kept-query";
 import {
   optimisticApprove,
   optimisticCloseDecision,
@@ -69,22 +69,15 @@ export function useIssueActions() {
 
 /**
  * Deletes an issue, with its sub-issues. Throws what the server says when it refuses. Nothing stays on this device
- * either: not of the issue, and not of those of its sub-issues that are among `known`.
+ * either (`dropIssue`).
  */
 export function useDeleteIssue() {
   const remove = useMutation(api.issues.remove);
   const visit = useLastVisit();
   return useCallback(
-    async (
-      issue: Pick<Doc<"issues">, "_id" | "key">,
-      known: ReadonlyArray<Pick<Doc<"issues">, "key" | "parentId">>,
-    ) => {
+    async (issue: Parameters<typeof dropIssue>[1], known: Parameters<typeof dropIssue>[2]) => {
       await remove({ issueId: issue._id });
-      const subIssues = known.filter((row) => row.parentId === issue._id);
-      dropIssues(
-        visit,
-        [issue, ...subIssues].map((row) => row.key),
-      );
+      dropIssue(visit, issue, known);
     },
     [remove, visit],
   );

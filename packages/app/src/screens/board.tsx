@@ -6,14 +6,9 @@ import {
   DndContext,
   DragOverlay,
   KeyboardCode,
-  KeyboardSensor,
-  MouseSensor,
   pointerWithin,
-  TouchSensor,
   useDraggable,
   useDroppable,
-  useSensor,
-  useSensors,
   type Announcements,
   type CollisionDetection,
   type DragEndEvent,
@@ -57,7 +52,7 @@ import {
   type ColumnChoices,
 } from "../issues/board-columns";
 import { issueDrag } from "../issues/drag-state";
-import { useCanEdit } from "../issues/editing";
+import { useDragSensors } from "../issues/drag-sensors";
 import { IssueContextMenu } from "../issues/issue-menu";
 import { statusColor, type Lookups, type ListIssue } from "../issues/lookups";
 import { plural } from "../issues/quick-edit";
@@ -125,8 +120,6 @@ const collision: CollisionDetection = (args) => {
  */
 const AUTO_SCROLL = { threshold: { x: 0.08, y: 0.12 } };
 
-// Sensor options live outside the component: useSensor memoises on the options object, and new
-// sensors on every render would change dnd-kit's context and re-render every card.
 /** A few pixels of travel before a drag starts, so clicks still open the issue. */
 const MOUSE_SENSOR = { activationConstraint: { distance: 5 } };
 /** On touch, hold a moment to lift a card; a plain swipe still scrolls the board. */
@@ -139,6 +132,7 @@ const KEYBOARD_SENSOR = {
     end: [KeyboardCode.Space, KeyboardCode.Enter],
   },
 };
+const SENSORS = { mouse: MOUSE_SENSOR, touch: TOUCH_SENSOR, keyboard: KEYBOARD_SENSOR };
 
 /** Every column, its header and its lanes. */
 const COLUMN_WIDTH = "w-[min(19rem,calc(100vw-3rem))]";
@@ -239,15 +233,7 @@ function Board({ issues, all, lookups, space, newIssue, groupBy }: BoardProps) {
   const selection = useIssueSelection({ ordered, lookups, actions, container });
   const { cursor, selected, setCursor, toggle } = selection.value;
 
-  const mouse = useSensor(MouseSensor, MOUSE_SENSOR);
-  const touch = useSensor(TouchSensor, TOUCH_SENSOR);
-  const keyboard = useSensor(KeyboardSensor, KEYBOARD_SENSOR);
-  const canEdit = useCanEdit();
-  const sensors = useSensors(
-    canEdit ? mouse : null,
-    canEdit ? touch : null,
-    canEdit ? keyboard : null,
-  );
+  const sensors = useDragSensors(SENSORS);
 
   const issueById = (id: unknown) => issues.find((issue) => issue._id === id);
   const statusName = (id: Id<"statuses"> | undefined) =>

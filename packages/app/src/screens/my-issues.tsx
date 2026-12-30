@@ -11,7 +11,7 @@ import { useStable } from "../lib/stable";
 import type { NewIssueDefaults } from "../issues/new-issue";
 import { useAppCommands } from "../shell/app-commands";
 import { PageTitle, type WorkspaceData } from "../shell/app-shell";
-import { useKeptMine } from "../use-kept-query";
+import { useKeptResult } from "../use-kept-query";
 import { useDocumentTitle } from "../lib/document-title";
 import type { Screen } from "./screen";
 import { IssueList, IssueToolbar, issueCount, NoMatches } from "./space";
@@ -26,7 +26,7 @@ export const screen: Screen<"my-issues"> = {
 };
 
 function MyIssues({ data }: { data: WorkspaceData }) {
-  const { data: mine, live } = useKeptMine();
+  const { data: mine, live } = useKeptResult("mine");
   const issues = useStable(mine);
   const lookups = useLookups(data);
   const commands = useAppCommands();

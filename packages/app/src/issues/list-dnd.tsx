@@ -4,11 +4,7 @@ import {
   DndContext,
   DragOverlay,
   KeyboardCode,
-  KeyboardSensor,
-  MouseSensor,
   useDraggable,
-  useSensor,
-  useSensors,
   type DragEndEvent,
   type DragMoveEvent,
   type DragStartEvent,
@@ -35,7 +31,7 @@ import {
 import { toast } from "sonner";
 import type { IssueActions } from "./actions";
 import { issueDrag } from "./drag-state";
-import { useCanEdit } from "./editing";
+import { useDragSensors } from "./drag-sensors";
 import { statusColor, type ListIssue, type Lookups } from "./lookups";
 import { plural } from "./quick-edit";
 import {
@@ -103,7 +99,6 @@ const AUTO_SCROLL = { threshold: { x: 0, y: 0.12 } };
 /** Rows only move up and down: the lifted row stays in the list's column. */
 const VERTICAL: Modifier[] = [({ transform }) => ({ ...transform, x: 0 })];
 
-// Outside the component: useSensor memoises on the options object.
 /** A few pixels of travel before a drag starts, so a click still opens the issue. */
 const MOUSE_SENSOR = { activationConstraint: { distance: 5 } };
 const KEYBOARD_SENSOR = {
@@ -114,6 +109,7 @@ const KEYBOARD_SENSOR = {
     end: [KeyboardCode.Space, KeyboardCode.Enter],
   },
 };
+const SENSORS = { mouse: MOUSE_SENSOR, keyboard: KEYBOARD_SENSOR };
 
 /**
  * Drag and drop for the issue list (spec §4): drag a row, or the selection, to reorder it inside
@@ -145,10 +141,7 @@ export function ListDragAndDrop({
   children: ReactNode;
 }) {
   const reduceMotion = usePrefersReducedMotion();
-  const mouse = useSensor(MouseSensor, MOUSE_SENSOR);
-  const keyboard = useSensor(KeyboardSensor, KEYBOARD_SENSOR);
-  const canEdit = useCanEdit();
-  const sensors = useSensors(canEdit ? mouse : null, canEdit ? keyboard : null);
+  const sensors = useDragSensors(SENSORS);
   const [activeId, setActiveId] = useState<Id<"issues"> | null>(null);
   const [count, setCount] = useState(1);
   const [target, setTarget] = useState<Target | null>(null);

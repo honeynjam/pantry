@@ -99,26 +99,26 @@ describe("presumedSession", () => {
   const waiting = { data: null, isPending: true, error: null };
 
   it("is the last visit's until the server answers", () => {
-    expect(presumedSession(waiting, last, null)).toBe("last");
-    expect(presumedSession(waiting, null, null)).toBeNull();
+    expect(presumedSession(waiting, last, [])).toBe("last");
+    expect(presumedSession(waiting, null, [])).toBeNull();
   });
 
   it("is the server's once it has answered", () => {
     const answered = { ...waiting, isPending: false };
-    expect(presumedSession({ ...answered, data: { session: { id: "new" } } }, last, null)).toBe(
+    expect(presumedSession({ ...answered, data: { session: { id: "new" } } }, last, [])).toBe(
       "new",
     );
-    expect(presumedSession(answered, last, null)).toBeNull();
+    expect(presumedSession(answered, last, [])).toBeNull();
   });
 
   it("is nobody's after signing out here, also while the server still has it", () => {
     const stillThere = { data: { session: { id: "last" } }, isPending: false, error: null };
-    expect(presumedSession(stillThere, null, "last")).toBeNull();
-    expect(presumedSession(stillThere, null, "one before")).toBe("last");
+    expect(presumedSession(stillThere, null, ["one before", "last"])).toBeNull();
+    expect(presumedSession(stillThere, null, ["one before"])).toBe("last");
   });
 
   it("doesn't take a failed request for a sign-out", () => {
     const failed = { data: null, isPending: false, error: new Error("503") };
-    expect(presumedSession(failed, last, null)).toBe("last");
+    expect(presumedSession(failed, last, [])).toBe("last");
   });
 });

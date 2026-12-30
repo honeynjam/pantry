@@ -118,8 +118,8 @@ describe("dispatch", () => {
     on("newIssue", "global");
     on("next", "list");
     registry.push("list");
-    document.body.innerHTML = `<input id="i" /><textarea id="t"></textarea><div contenteditable="true"><p id="p">x</p></div>`;
-    for (const id of ["i", "t", "p"]) {
+    document.body.innerHTML = `<input id="i" /><textarea id="t"></textarea><div contenteditable="true"><p id="p">x</p></div><div role="textbox" aria-readonly="true" contenteditable="false"><p id="soon">x</p></div>`;
+    for (const id of ["i", "t", "p", "soon"]) {
       press("c", {}, document.getElementById(id)!);
       press("j", {}, document.getElementById(id)!);
     }

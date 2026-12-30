@@ -25,14 +25,15 @@ function liveList(convex: ConvexReactClient, spaceId: ListArgs["spaceId"]): List
 
 /**
  * An issue as a list has it, to open its page with while the rest is on its way: the space's list it was opened from,
- * or My issues. Not `live`: it's from a list this device kept, so only to look at. `parent` is only there when that
- * list has it too. Give the component that calls this the issue's key as its `key`: it looks once.
+ * or My issues. Not `live`: it's from a list this device kept. `editable`: only while it's in its space's own list. A
+ * row of My issues is gone the moment it's done or somebody else's, and the page would be back at an older copy.
+ * `parent` is only there when that list has it too. Give the component that calls this the issue's key as its `key`: it looks once.
  */
 export function useListedIssue(
   data: WorkspaceData,
   issueKey: string,
   { skip }: { skip: boolean },
-): { issue: ListIssue; parent: ListIssue | null; live: boolean } | null {
+): { issue: ListIssue; parent: ListIssue | null; live: boolean; editable: boolean } | null {
   const convex = useConvex();
   const visit = useLastVisit();
   const key = issueKey.toUpperCase();
@@ -42,14 +43,17 @@ export function useListedIssue(
   const mine = useQuery(api.issues.listMine, skip ? "skip" : {});
   return useMemo(() => {
     if (skip) return null;
-    const find = (lists: (ListIssue[] | undefined)[], live: boolean) => {
-      for (const rows of lists) {
-        const issue = rows?.find((row) => row.key === key);
-        if (issue)
-          return { issue, parent: rows?.find((row) => row._id === issue.parentId) ?? null, live };
-      }
-      return null;
+    const find = (rows: ListIssue[] | undefined, live: boolean, editable = false) => {
+      const issue = rows?.find((row) => row.key === key);
+      if (!issue) return null;
+      const parent = rows?.find((row) => row._id === issue.parentId) ?? null;
+      return { issue, parent, live, editable };
     };
-    return find([list, mine], true) ?? find(keptLists(visit, spaceId), false);
+    const kept = () =>
+      keptLists(visit, spaceId).reduce<ReturnType<typeof find>>(
+        (found, rows) => found ?? find(rows, false),
+        null,
+      );
+    return find(list, true, true) ?? find(mine, true) ?? kept();
   }, [skip, list, mine, key, visit, spaceId]);
 }

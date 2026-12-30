@@ -15,7 +15,7 @@ import {
   updateIssue,
 } from "./lib/issues";
 import { isProject } from "./lib/model";
-import { isTerminal, OPEN_CATEGORIES } from "./lib/rules";
+import { isTerminal, listRow, OPEN_CATEGORIES } from "./lib/rules";
 import { takersOf } from "./lib/runs";
 import { searchIssues } from "./lib/search";
 import { getProject } from "./lib/spaces";
@@ -25,23 +25,6 @@ import { priority } from "./schema";
 export const RECENT_DONE_MS = 14 * 24 * 60 * 60 * 1000;
 
 const app = (member: Doc<"members">): Actor => ({ member, via: "app" });
-
-/**
- * An issue as lists and boards show it. A live list is sent again whole on every change to any of its
- * issues, so it leaves out what only the issue page shows (`issues.get`): the description, which is most
- * of an issue's size, and four fields that were a quarter of what remained.
- */
-export function listRow(issue: Doc<"issues">) {
-  const {
-    description: _description,
-    workspaceId: _workspaceId,
-    creatorId: _creatorId,
-    number: _number,
-    _creationTime,
-    ...row
-  } = issue;
-  return row;
-}
 
 /** Column order: `sortOrder`, then creation (the `by_space_and_status` index order). */
 const byColumnOrder = (a: Doc<"issues">, b: Doc<"issues">) =>

@@ -54,8 +54,8 @@ export function isAppPage(allow: ReadonlyArray<EntryState["kind"]>): boolean {
 export function presumedSession(
   auth: { data: { session: { id: string } } | null; isPending: boolean; error: unknown },
   last: { id: string } | null,
-  signedOut: string | null,
+  signedOut: readonly string[],
 ): string | null {
-  if (auth.data) return auth.data.session.id === signedOut ? null : auth.data.session.id;
+  if (auth.data) return signedOut.includes(auth.data.session.id) ? null : auth.data.session.id;
   return auth.isPending || auth.error ? (last?.id ?? null) : null;
 }

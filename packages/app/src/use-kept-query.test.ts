@@ -3,9 +3,10 @@ import { api } from "@pantry/backend/api";
 import { act, createElement } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { id } from "./issues/optimistic.fixtures";
+import { id, issue, me, statuses } from "./issues/optimistic.fixtures";
 import { createLastVisit, type LastVisit } from "./last-visit";
-import { dropGoneSpaces, useKeptIssue, useKeptList } from "./use-kept-query";
+import { listRow } from "@pantry/backend/rules";
+import { dropGoneSpaces, dropIssue, useKeptIssue, useKeptList } from "./use-kept-query";
 
 Object.assign(globalThis, { IS_REACT_ACT_ENVIRONMENT: true });
 
@@ -144,6 +145,92 @@ describe("what a page opens with", () => {
     });
     expect([...map.values()].join()).not.toContain("Typed just now");
     expect(kept("issue:PAN-1")).toEqual({ title: "Confirmed" });
+  });
+
+  it("goes when somebody changes the issue and leaves before the server has said so", async () => {
+    await show(() => useKeptIssue("PAN-1"));
+    await send(api.issues.get, { title: "Before" });
+    convex.inflight = 1;
+    await send(api.issues.get, { title: "After" });
+    await act(async () => root.unmount());
+    convex.results.clear();
+    convex.inflight = 0;
+    convex.connection.forEach((listener) => listener({ inflightMutations: 0 }));
+    expect(kept("issue:PAN-1")).toBeUndefined();
+    expect(convex.connection.size).toBe(0);
+    await show(() => null);
+  });
+
+  it("is that change when something still has the issue by then", async () => {
+    await show(() => useKeptList(space, false));
+    await send(api.issues.listBySpace, ["Before"]);
+    convex.inflight = 1;
+    await send(api.issues.listBySpace, ["After"]);
+    await act(async () => root.unmount());
+    convex.inflight = 0;
+    convex.connection.forEach((listener) => listener({ inflightMutations: 0 }));
+    expect(kept("list:s-1")).toEqual(["After"]);
+    await show(() => null);
+  });
+
+  describe("in a list that isn't live", () => {
+    const spaceId = space;
+    const mine = { spaceId, assigneeId: me._id };
+    const [one, two, three] = [
+      issue(1, "unstarted", 1, mine),
+      issue(2, "unstarted", 2, mine),
+      issue(3, "started", 1, mine),
+    ];
+    const keys = (name: string) =>
+      (kept(name) as { key: string }[] | undefined)?.map((row) => row.key);
+    beforeEach(() => {
+      visit.keep("workspace", { statuses, me });
+      visit.keep("list:s-1", [one, two, three].map(listRow));
+      visit.keep("mine", [one, two, three].map(listRow));
+    });
+
+    it("has what was changed on the issue's own page", async () => {
+      await show(() => useKeptIssue("PAN-1"));
+      const now = issue(1, "started", 2, { ...mine, title: "New title", updatedAt: 200 });
+      await send(api.issues.get, { issue: now });
+      expect(keys("list:s-1")).toEqual(["PAN-2", "PAN-3", "PAN-1"]);
+      expect((kept("list:s-1") as unknown[])[2]).toEqual(listRow(now));
+      expect(keys("mine")).toEqual(["PAN-1", "PAN-2", "PAN-3"]);
+      device.visit = visit;
+      const done = issue(1, "done", 1, { ...mine, updatedAt: 300 });
+      await act(async () => root.unmount());
+      await show(() => useKeptIssue("PAN-1"));
+      await send(api.issues.get, { issue: done });
+      expect(keys("list:s-1")).toEqual(["PAN-2", "PAN-3", "PAN-1"]);
+      expect(keys("mine")).toEqual(["PAN-2", "PAN-3"]);
+    });
+
+    it("keeps a newer row it has already", async () => {
+      await show(() => useKeptIssue("PAN-1"));
+      await send(api.issues.get, { issue: issue(1, "done", 1, { ...mine, updatedAt: 50 }) });
+      expect(keys("list:s-1")).toEqual(["PAN-1", "PAN-2", "PAN-3"]);
+    });
+
+    it("has nothing left of an issue that was deleted, nor of its sub-issues", async () => {
+      await show(() => null);
+      const child = issue(4, "started", 2, { ...mine, parentId: one._id });
+      visit.keep("list:s-1", [one, two, three, child].map(listRow));
+      for (const key of ["PAN-1", "PAN-2", "PAN-4"]) visit.keep(`issue:${key}`, key);
+      dropIssue(visit, one, []);
+      expect(keys("list:s-1")).toEqual(["PAN-2", "PAN-3"]);
+      expect(keys("mine")).toEqual(["PAN-2", "PAN-3"]);
+      expect(["PAN-1", "PAN-2", "PAN-4"].filter((key) => visit.has(`issue:${key}`))).toEqual([
+        "PAN-2",
+      ]);
+    });
+
+    it("isn't on the page of its parent any more either", async () => {
+      await show(() => null);
+      const child = issue(4, "started", 2, { ...mine, parentId: two._id });
+      visit.keep("issue:PAN-2", "with PAN-4");
+      dropIssue(visit, child, [two]);
+      expect(kept("issue:PAN-2")).toBeUndefined();
+    });
   });
 
   it("goes when the issue is gone", async () => {

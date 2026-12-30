@@ -285,7 +285,7 @@ describe("signing out", () => {
     expect(visit.session()).toBeNull();
     expect(visit.has("mine")).toBe(false);
     visit.end();
-    expect(visit.signedOut()).toBeNull();
+    expect(visit.signedOut()).toEqual([]);
     expect(store.length).toBe(1);
     expect(store.getItem("pantry-theme")).toBe("dark");
   });
@@ -298,7 +298,7 @@ describe("signing out", () => {
     secondTab.subscribe(told);
     firstTab.signOut();
     expect(told).toHaveBeenCalled();
-    expect(secondTab.signedOut()).toBe(ada.id);
+    expect(secondTab.signedOut()).toEqual([ada.id]);
     expect(secondTab.session()).toBeNull();
     expect(secondTab.has("mine")).toBe(false);
     secondTab.keep("mine", ["PAN-1", "PAN-2"]);
@@ -309,7 +309,7 @@ describe("signing out", () => {
     const { store, visit } = adasDevice();
     visit.signOut();
     for (const tab of [visit, open(store)]) {
-      expect(tab.signedOut()).toBe(ada.id);
+      expect(tab.signedOut()).toEqual([ada.id]);
       // The server still says it's Ada.
       tab.confirm(ada);
       tab.keep("mine", ["PAN-1"]);
@@ -322,16 +322,74 @@ describe("signing out", () => {
     const tab = open(store);
     tab.confirm(again);
     tab.keep("mine", ["PAN-3"]);
-    expect(tab.signedOut()).toBeNull();
+    expect(tab.signedOut()).toEqual([]);
     expect(open(store).session()).toEqual(again);
     expect(open(store).read("mine")).toEqual(["PAN-3"]);
+  });
+
+  it("ends the session on screen and the one another tab started since", () => {
+    const { store, visit: ada1 } = adasDevice();
+    const bobs = open(store);
+    bobs.confirm(bob);
+    expect(ada1.session()).toBeNull();
+    expect(ada1.startedElsewhere()).toBe(bob.id);
+    // Her page is still on screen: the server hasn't told this tab yet.
+    ada1.signOut();
+    expect(ada1.signedOut()).toEqual([ada.id, bob.id]);
+    expect(bobs.signedOut()).toEqual([ada.id, bob.id]);
+    expect(open(store).session()).toBeNull();
+  });
+
+  it("isn't undone by a tab that hasn't heard of it", () => {
+    const { store, visit } = adasDevice();
+    // It slept through the sign-out: what it's told about comes later.
+    const asleep = createLastVisit({
+      server: "https://one.example",
+      store,
+      shape: 1,
+      now: () => 0,
+      later: (task) => task(),
+    });
+    visit.signOut();
+    asleep.confirm(ada);
+    expect(asleep.session()).toBeNull();
+    expect(asleep.has("mine")).toBe(false);
+    expect(asleep.signedOut()).toEqual([ada.id]);
+    expect(open(store).session()).toBeNull();
+  });
+
+  it("reaches a tab that had no session of its own any more", () => {
+    const { store, visit } = adasDevice();
+    const bobs = open(store);
+    bobs.confirm(bob);
+    const told = vi.fn();
+    visit.subscribe(told);
+    bobs.signOut();
+    expect(told).toHaveBeenCalled();
+    // Ada's page is still on screen here. Whoever signs out, does so in every tab.
+    expect(visit.signedOut()).toEqual([bob.id, ada.id]);
+  });
+
+  it("is over in every tab once somebody signs in again, and what they keep stays", () => {
+    const { store, visit } = adasDevice();
+    const secondTab = open(store);
+    visit.signOut();
+    visit.confirm(bob);
+    visit.keep("mine", ["OPS-1"]);
+    expect(secondTab.startedElsewhere()).toBe(bob.id);
+    // Ada's session is still over there, until the server says it's Bob now.
+    expect(secondTab.signedOut()).toEqual([ada.id]);
+    secondTab.confirm(bob);
+    expect(secondTab.startedElsewhere()).toBeNull();
+    expect(secondTab.signedOut()).toEqual([]);
+    expect(open(store).read("mine")).toEqual(["OPS-1"]);
   });
 
   it("isn't what clearing the browser's storage or an expired session means", () => {
     const { store, visit } = adasDevice();
     const secondTab = open(store);
     secondTab.end();
-    expect(visit.signedOut()).toBeNull();
+    expect(visit.signedOut()).toEqual([]);
     expect(visit.has("mine")).toBe(false);
     visit.keep("mine", ["PAN-1"]);
     expect(store.length).toBe(0);

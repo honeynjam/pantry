@@ -82,7 +82,10 @@ const data = {
   workspace: { chefs: true },
 } as unknown as WorkspaceData;
 vi.mock("../shell/app-commands", () => ({ useAppCommands: () => ({ data }) }));
-vi.mock("../providers", () => ({ useLastVisit: () => ({ read: () => {}, drop: () => {} }) }));
+const kept = vi.hoisted(() => ({}) as Record<string, unknown>);
+vi.mock("../providers", () => ({
+  useLastVisit: () => ({ read: (name: string) => kept[name], drop: () => {} }),
+}));
 vi.mock("../components/markdown-editor", () => ({
   MarkdownEditor: ({ value }: { value: string }) => value,
 }));
@@ -153,6 +156,29 @@ describe("Needs you", () => {
   afterEach(async () => {
     await act(async () => root.unmount());
     document.body.innerHTML = "";
+  });
+
+  it("only reads until it's live", async () => {
+    const waiting = convex.results!.getQuery(api.inbox.waiting, {});
+    const run = { state: "givenBack", _id: "r-1", chefId: me._id, issue: issue(21, "started", 1) };
+    const chef = { chefId: me._id, name: "Chef", seenAt: 1, failingSince: undefined };
+    Object.assign(kept, {
+      waiting: 6,
+      waitingItems: waiting,
+      myChefs: { runs: [{ ...run, updatedAt: 1 }], chefs: [chef] },
+    });
+    convex.seed = (store) =>
+      (store as ReturnType<typeof fakeStore>).setQuery(api.workspace.current, {}, data);
+    await act(async () => refresh());
+    const controls = [...document.querySelectorAll<HTMLElement>("button, input, textarea")];
+    const names = controls.map((control) => control.textContent);
+    expect(names).toEqual(
+      expect.arrayContaining(["Send back", "Take over", "Let chefs try again", "Yes"]),
+    );
+    // What a disabled fieldset does to them is the browser's part (happy-dom leaves it out).
+    const on = () => controls.filter((control) => !control.closest("fieldset:disabled"));
+    expect(on().map((control) => control.textContent)).toEqual([]);
+    for (const name of Object.keys(kept)) delete kept[name];
   });
 
   const rows = (section: string) => [

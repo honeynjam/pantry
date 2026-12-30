@@ -34,6 +34,8 @@ export function useCreateIssue() {
       newIssues.sending({ id, by, value: issue });
       let slow: string | number | undefined;
       const timer = setTimeout(() => {
+        // Signed out meanwhile: it was theirs, and it isn't on its way any more.
+        if (!newIssues.read().some((entry) => entry.id === id)) return;
         slow = toast.loading(`Creating “${title}”`, {
           description:
             "The server hasn't answered yet. It's created once you're connected, so keep this page open.",

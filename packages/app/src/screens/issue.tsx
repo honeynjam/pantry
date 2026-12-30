@@ -94,8 +94,8 @@ function useKnownIssue(data: WorkspaceData, issueKey: string) {
     /** Null: there's no such issue. */
     result,
     live,
-    /** A list's row is live too: its title and properties can be changed before the rest is there. */
-    current: live || listed?.live === true,
+    /** Its space's live list has it: its title and properties can be changed before the rest is there. */
+    current: live || listed?.editable === true,
     issue: listed?.issue ?? result?.issue,
     parent: listed?.parent ?? result?.parent ?? null,
   };

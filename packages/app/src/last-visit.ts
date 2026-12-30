@@ -17,11 +17,14 @@ export type LastVisit = {
   confirm: (session: VisitSession) => void;
   /**
    * Somebody signed out here. That counts at once, in every open tab and after a reload, even if the server
-   * never hears of it: until somebody signs in again, that session is over on this device.
+   * never hears of it: until somebody signs in again, that session is over on this device. So is an older one that
+   * a tab still shows.
    */
   signOut: () => void;
-  /** The session that was signed out here, until the server says it's gone too or another one starts. */
-  signedOut: () => string | null;
+  /** The sessions that were signed out here, until the server says they're gone too or another one starts. */
+  signedOut: () => readonly string[];
+  /** The session another tab started, until this one has heard of it from the server too. */
+  startedElsewhere: () => string | null;
   /** The server says nobody is signed in: drop everything. */
   end: () => void;
   /** Drop the kept data but not the session (it's unusable, or this account has no access). */
@@ -64,6 +67,8 @@ export const KEPT_FOR_MS = 7 * 24 * 60 * 60 * 1000;
 const PREFIX = `${brand.name.toLowerCase()}-last-visit:`;
 const SESSION_KEY = `${PREFIX}session`;
 const COPY = `${PREFIX}query:`;
+
+const NONE: readonly string[] = [];
 
 /** "issue" of "issue:PAN-1". */
 const kindOf = (name: string) => name.split(":", 1)[0]!;
@@ -137,18 +142,25 @@ export function createLastVisit({
     }
   }
 
-  function readSession(text: string | null): { session: VisitSession | null; over: string | null } {
+  function readSession(text: string | null): {
+    session: VisitSession | null;
+    over: readonly string[];
+  } {
     const { id, expiresAt, email, signedOut, server: from } = parse(text) ?? {};
-    if (from !== server) return { session: null, over: null };
-    if (typeof signedOut === "string") return { session: null, over: signedOut };
+    if (from !== server) return { session: null, over: NONE };
+    if (Array.isArray(signedOut)) return { session: null, over: signedOut as string[] };
     if (typeof id !== "string" || typeof expiresAt !== "number" || expiresAt <= now())
-      return { session: null, over: null };
+      return { session: null, over: NONE };
     const session = { id, expiresAt, ...(typeof email === "string" ? { email } : {}) };
-    return { session, over: null };
+    return { session, over: NONE };
   }
+  const stored = () => readSession(get(SESSION_KEY));
 
-  let { session, over } = readSession(get(SESSION_KEY));
-  if (!session) keysOf(over ? COPY : PREFIX).forEach(remove);
+  let { session, over } = stored();
+  let started: string | null = null;
+  /** The last one this tab had. It can still be on screen after another tab started a newer one. */
+  let shown = session?.id;
+  if (!session) keysOf(over.length > 0 ? COPY : PREFIX).forEach(remove);
 
   type Kept = { at: number; value: unknown };
   /** Copies read or kept in this tab; null means looked up and not there. The latest opened last. */
@@ -186,7 +198,7 @@ export function createLastVisit({
   }
 
   /** The copies on the device, the longest unopened first. Ones that can't be used any more go. */
-  function stored(): { name: string; at: number; length: number }[] {
+  function storedCopies(): { name: string; at: number; length: number }[] {
     const usable = [];
     for (const key of keysOf(COPY)) {
       const text = get(key) ?? "";
@@ -203,7 +215,7 @@ export function createLastVisit({
     const text = `${JSON.stringify({ shape, session: session?.id, at })}\n${JSON.stringify(value)}`;
     if (text.length > MAX_KEPT_LENGTH) return;
     const kind = kindOf(name);
-    const others = stored();
+    const others = storedCopies();
     let total = others.reduce((sum, copy) => sum + copy.length, text.length);
     let tooMany =
       others.filter((copy) => kindOf(copy.name) === kind).length +
@@ -222,8 +234,7 @@ export function createLastVisit({
   }
 
   /** Signed out in another tab since: this tab's data must not come back. */
-  const stillOurs = () =>
-    session !== null && readSession(get(SESSION_KEY)).session?.id === session.id;
+  const stillOurs = () => session !== null && stored().session?.id === session.id;
 
   function save() {
     const names = unsaved;
@@ -252,39 +263,59 @@ export function createLastVisit({
     remove(COPY + name);
   }
 
+  // Also when this tab has no session (any more): what's on screen may still be one's that is over by now.
   elsewhere?.((key, value) => {
-    if (!session || (key !== null && key !== SESSION_KEY)) return;
+    if (key !== null && key !== SESSION_KEY) return;
     const next = readSession(key === null ? null : value);
-    if (next.session?.id === session.id) return;
-    if (next.over === session.id) over = session.id;
+    if (next.over.length > 0) over = shown ? [...new Set([...next.over, shown])] : next.over;
+    started = next.session && next.session.id !== session?.id ? next.session.id : null;
+    if (session && next.session?.id === session.id) return;
     session = null;
     empty();
     notify();
   });
   if (session)
     later(() => {
-      if (stillOurs()) stored();
+      if (stillOurs()) storedCopies();
     });
 
   return {
     session: () => session,
     confirm(next) {
-      if (next.id === over) return;
-      over = null;
-      if (session?.id !== next.id) forget();
+      const before = stored();
+      if (before.over.includes(next.id)) over = before.over;
+      if (over.includes(next.id)) {
+        // Signed out in a tab this one hasn't heard from yet.
+        if (session) forget();
+        session = null;
+        return;
+      }
+      over = NONE;
+      started = null;
+      if (session?.id !== next.id) {
+        empty();
+        if (before.session?.id !== next.id) keysOf(COPY).forEach(remove);
+        notify();
+      }
       session = next;
+      shown = next.id;
       set(SESSION_KEY, JSON.stringify({ ...next, server }));
     },
     signOut() {
-      over = session?.id ?? over;
+      const ids = [shown, stored().session?.id].filter((id) => id !== undefined);
+      if (ids.length > 0) over = [...new Set(ids)];
       session = null;
-      if (over) set(SESSION_KEY, JSON.stringify({ signedOut: over, server }));
+      started = null;
+      if (over.length > 0) set(SESSION_KEY, JSON.stringify({ signedOut: over, server }));
       forget();
     },
     signedOut: () => over,
+    startedElsewhere: () => started,
     end() {
       session = null;
-      over = null;
+      over = NONE;
+      started = null;
+      shown = undefined;
       keysOf(PREFIX).forEach(remove);
       forget();
     },

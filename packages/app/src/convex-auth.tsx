@@ -30,31 +30,42 @@ import type { LastVisit } from "./last-visit";
  * same time as the session instead of after it. If the session turns out to be gone, that's a sign-out.
  */
 function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: LastVisit) {
-  const { data, isPending, error, refetch } = authClient.useSession();
+  const { data, isPending, isRefetching, error, refetch } = authClient.useSession();
   const signedOut = useSyncExternalStore(lastVisit.subscribe, lastVisit.signedOut);
   const sessionId = presumedSession({ data, isPending, error }, lastVisit.session(), signedOut);
   useEffect(() => {
+    // Only what the server has just said counts. While it's asked again, or when that fails, this is still the answer
+    // from before, and somebody may have signed out or in since, in another tab.
+    if (isRefetching || error) return;
     if (data) {
       lastVisit.confirm({
         id: data.session.id,
         expiresAt: new Date(data.session.expiresAt).getTime(),
         email: data.user.email,
       });
-    } else if (!isPending && !error) {
+    } else if (!isPending) {
       lastVisit.end();
     }
-  }, [data, isPending, error, lastVisit]);
+  }, [data, isPending, isRefetching, error, lastVisit]);
+
+  // Somebody signed in in another tab: ask who that is, so this one doesn't stay with the session from before.
+  const started = useSyncExternalStore(lastVisit.subscribe, lastVisit.startedElsewhere);
+  useEffect(() => {
+    if (started !== null) void refetch();
+  }, [started, refetch]);
 
   // Signed out here or in another tab, while the server still has the session: tell it, until it has heard. Only
-  // this asks for it, so it also happens after a reload, and when the tab it was clicked in is gone.
-  const unfinished = data !== null && data.session.id === signedOut;
+  // this asks for it, so it also happens after a reload, and when the tab it was clicked in is gone. It says which
+  // session it means: by the time it's heard somebody may have signed in again (auth.ts on the server).
+  const unfinished = data !== null && signedOut.includes(data.session.id);
   useEffect(() => {
     if (!unfinished) return;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
     let stopped = false;
     const attempt = async () => {
-      const failed = await authClient.signOut().then(
+      const query = { session: signedOut.join(",") };
+      const failed = await authClient.signOut({ fetchOptions: { query } }).then(
         (answer) => answer.error !== null,
         () => true,
       );
@@ -66,7 +77,7 @@ function useConvexAuthFromBetterAuth(authClient: PantryAuthClient, lastVisit: La
       stopped = true;
       clearTimeout(timer);
     };
-  }, [unfinished, authClient]);
+  }, [unfinished, signedOut, authClient]);
 
   // Aborts when the session changes. A layout effect, so it's in place before Convex asks for a token
   // (in an effect of a child).

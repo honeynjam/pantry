@@ -50,7 +50,10 @@ function MarkdownEditor({
 }: Callbacks & {
   value: string;
   editable?: boolean;
-  /** Editable, but not right now: it looks the same and only reads. Unlocking it moves nothing. */
+  /**
+   * Editable, but not right now: it looks the same and only reads. Unlocking it moves nothing. It takes the focus
+   * already, so typing goes on where it was clicked once it's unlocked.
+   */
   locked?: boolean;
   placeholder?: string;
   autoFocus?: boolean;
@@ -79,6 +82,7 @@ function MarkdownEditor({
 
   const writable = editable && !locked;
   const writableNow = React.useRef(writable);
+  const clickedAt = React.useRef<number | null>(null);
 
   const editor = useEditor(
     {
@@ -119,8 +123,21 @@ function MarkdownEditor({
           ...(props["aria-label"] ? { "aria-label": props["aria-label"] } : {}),
           ...(props["aria-labelledby"] ? { "aria-labelledby": props["aria-labelledby"] } : {}),
           ...(editable ? { role: "textbox", "aria-multiline": "true" } : {}),
-          ...(editable && !writableNow.current ? { "aria-readonly": "true" } : {}),
+          ...(editable && !writableNow.current ? { "aria-readonly": "true", tabindex: "0" } : {}),
         }),
+        handleDOMEvents: {
+          mousedown: (view, event) => {
+            if (editable && !writableNow.current)
+              clickedAt.current =
+                view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos ?? null;
+            return false;
+          },
+          keydown: (view, event) => {
+            if (!editable || writableNow.current || event.key !== "Escape") return false;
+            view.dom.blur();
+            return true;
+          },
+        },
       },
       onUpdate: () => {
         dirty.current = true;
@@ -134,7 +151,11 @@ function MarkdownEditor({
 
   React.useEffect(() => {
     writableNow.current = writable;
-    if (editor && editor.isEditable !== writable) editor.setEditable(writable, false);
+    if (!editor || editor.isEditable === writable) return;
+    const waiting = writable && document.activeElement === editor.view.dom;
+    editor.setEditable(writable, false);
+    if (waiting) editor.commands.focus(clickedAt.current);
+    clickedAt.current = null;
   }, [editor, writable]);
 
   // Live updates: take the server's text unless the user is in the middle of an edit.

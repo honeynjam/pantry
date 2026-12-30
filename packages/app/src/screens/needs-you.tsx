@@ -16,6 +16,7 @@ import { ReviewActions } from "../chefs/review-actions";
 import { useNow } from "../chefs/use-now";
 import { SpaceIcon } from "../components/space-icon";
 import { useIssueActions } from "../issues/actions";
+import { EditControls, Editing } from "../issues/editing";
 import { useLookups, type Lookups } from "../issues/lookups";
 import { StatusPicker } from "../issues/pickers";
 import { fullDate, timeAgo } from "../lib/format";
@@ -64,46 +65,48 @@ export function NeedsYou({ data }: { data: WorkspaceData }) {
     );
   }
   return (
-    <div className="px-page mx-auto flex w-full max-w-216 flex-col gap-10 pt-4 pb-16">
-      {items.decisions.length > 0 && (
-        <Section title="Questions" count={items.decisions.length}>
-          <ul className="flex flex-col gap-3">
-            {items.decisions.map((decision) => (
-              <li key={decision._id}>
-                <DecisionCard
-                  decision={decision}
-                  members={lookups.data.members}
-                  me={lookups.data.me}
-                >
-                  <IssueLine issue={decision.issue} data={data} />
-                </DecisionCard>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      {items.stuck.length + items.stopped.length > 0 && (
-        <Section title="Stuck" count={items.stuck.length + items.stopped.length}>
-          <Rows>
-            {items.stopped.map((chef) => (
-              <StoppedRow key={chef.chefId} stopped={chef} lookups={lookups} />
-            ))}
-            {items.stuck.map((run) => (
-              <StuckRow key={run._id} run={run} data={data} lookups={lookups} />
-            ))}
-          </Rows>
-        </Section>
-      )}
-      {items.reviews.length > 0 && (
-        <Section title="To review" count={items.reviews.length}>
-          <Rows>
-            {items.reviews.map((item) => (
-              <ReviewRow key={item.issue._id} item={item} data={data} lookups={lookups} />
-            ))}
-          </Rows>
-        </Section>
-      )}
-    </div>
+    <Editing allowed={items.live}>
+      <div className="px-page mx-auto flex w-full max-w-216 flex-col gap-10 pt-4 pb-16">
+        {items.decisions.length > 0 && (
+          <Section title="Questions" count={items.decisions.length}>
+            <ul className="flex flex-col gap-3">
+              {items.decisions.map((decision) => (
+                <li key={decision._id}>
+                  <DecisionCard
+                    decision={decision}
+                    members={lookups.data.members}
+                    me={lookups.data.me}
+                  >
+                    <IssueLine issue={decision.issue} data={data} />
+                  </DecisionCard>
+                </li>
+              ))}
+            </ul>
+          </Section>
+        )}
+        {items.stuck.length + items.stopped.length > 0 && (
+          <Section title="Stuck" count={items.stuck.length + items.stopped.length}>
+            <Rows>
+              {items.stopped.map((chef) => (
+                <StoppedRow key={chef.chefId} stopped={chef} lookups={lookups} />
+              ))}
+              {items.stuck.map((run) => (
+                <StuckRow key={run._id} run={run} data={data} lookups={lookups} />
+              ))}
+            </Rows>
+          </Section>
+        )}
+        {items.reviews.length > 0 && (
+          <Section title="To review" count={items.reviews.length}>
+            <Rows>
+              {items.reviews.map((item) => (
+                <ReviewRow key={item.issue._id} item={item} data={data} lookups={lookups} />
+              ))}
+            </Rows>
+          </Section>
+        )}
+      </div>
+    </Editing>
   );
 }
 
@@ -216,16 +219,18 @@ const ReviewRow = memo(function ReviewRow({
         )}
       </div>
       <div className="flex items-center gap-1.5 max-sm:pl-11">
-        <StatusPicker
-          statuses={data.statuses}
-          value={issue.statusId}
-          onChange={(statusId) => void actions.move(issue._id, statusId)}
-        />
-        <ReviewActions
-          issue={issue}
-          chefName={assignee?.chef ? assignee.displayName : undefined}
-          chefMerges={item.chefMerges}
-        />
+        <EditControls>
+          <StatusPicker
+            statuses={data.statuses}
+            value={issue.statusId}
+            onChange={(statusId) => void actions.move(issue._id, statusId)}
+          />
+          <ReviewActions
+            issue={issue}
+            chefName={assignee?.chef ? assignee.displayName : undefined}
+            chefMerges={item.chefMerges}
+          />
+        </EditControls>
       </div>
     </li>
   );
@@ -259,7 +264,9 @@ function StuckRow({
         </p>
       </div>
       <div className="max-sm:pl-11">
-        <RunActions issueId={run.issue._id} stuck />
+        <EditControls>
+          <RunActions issueId={run.issue._id} stuck />
+        </EditControls>
       </div>
     </li>
   );
@@ -291,19 +298,21 @@ function StoppedRow({ stopped, lookups }: { stopped: Items["stopped"][number]; l
         </p>
       </div>
       <div className="flex items-center gap-1.5 max-sm:pl-11">
-        <Button
-          size="sm"
-          variant="ghost"
-          onClick={async () => {
-            try {
-              await update({ chefId: stopped.chefId, paused: true });
-            } catch (err) {
-              toast.error(describeError(err, "Couldn't pause it."));
-            }
-          }}
-        >
-          Pause
-        </Button>
+        <EditControls>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={async () => {
+              try {
+                await update({ chefId: stopped.chefId, paused: true });
+              } catch (err) {
+                toast.error(describeError(err, "Couldn't pause it."));
+              }
+            }}
+          >
+            Pause
+          </Button>
+        </EditControls>
         <Button
           size="sm"
           variant="secondary"

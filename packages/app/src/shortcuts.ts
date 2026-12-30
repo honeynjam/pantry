@@ -338,6 +338,8 @@ export function isTypingTarget(target: EventTarget | null): boolean {
   const element = target as Element;
   if (inClosingPopup(element)) return false;
   if (element.closest("input, textarea, select")) return true;
+  // One that only reads for a moment (a page that isn't live yet): they're meant as text there too.
+  if (element.closest('[role="textbox"][aria-readonly="true"]')) return true;
   const editable = element.closest("[contenteditable]");
   return editable !== null && editable.getAttribute("contenteditable") !== "false";
 }

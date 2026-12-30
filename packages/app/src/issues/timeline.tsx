@@ -22,7 +22,7 @@ import { RunLinks } from "../chefs/issue-status";
 import { ConfirmDialog } from "../components/confirm-dialog";
 import { formatDay, fullDate, timeAgo } from "../lib/format";
 import { describeError } from "../screens/form-error";
-import { EditControls, useCanEdit } from "./editing";
+import { EditControls, sayNotYet, useCanEdit } from "./editing";
 import type { Lookups } from "./lookups";
 import { MarkdownEditor, type MarkdownEditorHandle } from "../components/markdown-editor";
 import { isOptimisticId, optimisticComment } from "./optimistic";
@@ -454,9 +454,12 @@ export function CommentComposer({ issueId }: { issueId: Doc<"issues">["_id"] }) 
     optimisticComment(store, args),
   );
   const editor = useRef<MarkdownEditorHandle>(null);
+  // A comment can be typed as soon as the issue shows. Sending it waits for the live one, which it has to appear in.
+  const canEdit = useCanEdit();
 
   async function post(body: string) {
     if (!body.trim()) return;
+    if (!canEdit) return sayNotYet();
     editor.current?.clear();
     try {
       await add({ issueId, body });
@@ -471,7 +474,6 @@ export function CommentComposer({ issueId }: { issueId: Doc<"issues">["_id"] }) 
       <MarkdownEditor
         ref={editor}
         value=""
-        locked={!useCanEdit()}
         placeholder="Leave a comment…"
         aria-label="New comment"
         onSubmit={(body) => void post(body)}

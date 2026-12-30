@@ -27,19 +27,21 @@ describe("KeptCopyBoundary", () => {
     const drop = vi.fn((name: string) => void kept.splice(kept.indexOf(name), 1));
     return { kept, drop, visit: { drop } as unknown as LastVisit };
   }
-  const draw = (visit: LastVisit, copy: string | null, Page: () => string) =>
+  const draw = (visit: LastVisit, copies: string[], Page: () => string) =>
     act(async () =>
-      root.render(createElement(KeptCopyBoundary, { visit, copy, children: createElement(Page) })),
+      root.render(
+        createElement(KeptCopyBoundary, { visit, copies, children: createElement(Page) }),
+      ),
     );
 
   it("drops a copy the page breaks on, and loads the page without it", async () => {
-    const { kept, drop, visit } = device(["issue:PAN-1", "issue:PAN-2"]);
-    await draw(visit, "issue:PAN-1", () => {
-      if (kept.includes("issue:PAN-1")) throw new Error("Damaged");
+    const { kept, drop, visit } = device(["issue:PAN-1", "issue:PAN-2", "mine"]);
+    await draw(visit, ["issue:PAN-1", "mine"], () => {
+      if (kept.includes("mine")) throw new Error("Damaged");
       return "Loading";
     });
     expect(box.textContent).toBe("Loading");
-    expect(drop.mock.calls).toEqual([["issue:PAN-1"]]);
+    expect(drop.mock.calls.map(([name]) => name)).toEqual(["issue:PAN-1", "mine"]);
     expect(kept).toEqual(["issue:PAN-2"]);
   });
 
@@ -48,7 +50,7 @@ describe("KeptCopyBoundary", () => {
     const broken = () => {
       throw new Error("Not the copy");
     };
-    await expect(draw(visit, "issue:PAN-1", broken)).rejects.toThrow("Not the copy");
+    await expect(draw(visit, ["issue:PAN-1"], broken)).rejects.toThrow("Not the copy");
     expect(drop).toHaveBeenCalledTimes(1);
   });
 
@@ -57,7 +59,7 @@ describe("KeptCopyBoundary", () => {
     const broken = () => {
       throw new Error("Not a copy");
     };
-    await expect(draw(visit, null, broken)).rejects.toThrow("Not a copy");
+    await expect(draw(visit, [], broken)).rejects.toThrow("Not a copy");
     expect(drop).not.toHaveBeenCalled();
   });
 });

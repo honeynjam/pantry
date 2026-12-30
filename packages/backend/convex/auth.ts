@@ -1,6 +1,6 @@
 import { createClient, type GenericCtx } from "@convex-dev/better-auth";
 import { convex, crossDomain } from "@convex-dev/better-auth/plugins";
-import { APIError } from "better-auth/api";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { betterAuth, type BetterAuthOptions } from "better-auth/minimal";
 import { v } from "convex/values";
 import { components, internal } from "./_generated/api";
@@ -31,6 +31,19 @@ async function runSignUpCheck(ctx: GenericCtx<DataModel>, email: string): Promis
   return ctx.runQuery(internal.auth.canSignUp, { email });
 }
 
+/**
+ * A device that signs out names the sessions it means (`/sign-out?session=…`): it goes on asking until it's heard, and
+ * by then somebody may have signed in again. The cookie is that session's by now, and it stays.
+ */
+const onlyTheOneMeant = createAuthMiddleware(async (ctx) => {
+  const meant: unknown = ctx.path === "/sign-out" ? ctx.query?.session : undefined;
+  if (typeof meant !== "string") return;
+  const { authCookies, secret, internalAdapter } = ctx.context;
+  const token = await ctx.getSignedCookie(authCookies.sessionToken.name, secret);
+  const found = token ? await internalAdapter.findSession(token) : null;
+  if (found && !meant.split(",").includes(found.session.id)) return ctx.json({ success: true });
+});
+
 export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
   const siteUrl = env.SITE_URL;
   return {
@@ -44,6 +57,7 @@ export const createAuthOptions = (ctx: GenericCtx<DataModel>) => {
       requireEmailVerification: false,
       minPasswordLength: 8,
     },
+    hooks: { before: onlyTheOneMeant },
     databaseHooks: {
       user: {
         create: {

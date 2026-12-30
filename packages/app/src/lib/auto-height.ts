@@ -1,9 +1,13 @@
 import { useEffect, useLayoutEffect, type RefObject } from "react";
 
 function fit(element: HTMLTextAreaElement | null) {
-  if (!element) return;
+  const around = element?.parentElement;
+  if (!element || !around) return;
+  // The page may not get shorter while it's measured, or one that's scrolled to its end jumps up.
+  around.style.minHeight = `${around.offsetHeight}px`;
   element.style.height = "0px";
   element.style.height = `${element.scrollHeight}px`;
+  around.style.minHeight = "";
 }
 
 /**

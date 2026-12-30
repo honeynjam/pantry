@@ -393,19 +393,19 @@ export function IssueList({
             // under a group's header or the selection bar (scroll-pt, scroll-pb).
             className="group/list min-h-0 flex-1 scroll-pt-10 overflow-y-auto px-[calc(var(--page-gutter)-0.75rem)] pb-10 data-any-selected:scroll-pb-20 data-any-selected:pb-20"
           >
-            <EditControls>
-              {groups.map((group) => (
-                <section
-                  key={group.id}
-                  aria-label={
-                    group.kind === "status"
-                      ? group.status.name
-                      : (group.project?.name ?? "No project")
-                  }
-                  data-drop-group={group.id}
-                  className="relative pb-3"
-                >
-                  <GroupHeader group={group} newIssue={newIssue} />
+            {groups.map((group) => (
+              <section
+                key={group.id}
+                aria-label={
+                  group.kind === "status"
+                    ? group.status.name
+                    : (group.project?.name ?? "No project")
+                }
+                data-drop-group={group.id}
+                className="relative pb-3"
+              >
+                <GroupHeader group={group} newIssue={newIssue} />
+                <EditControls>
                   {group.issues.map((issue) => (
                     <IssueRow
                       key={issue._id}
@@ -420,10 +420,10 @@ export function IssueList({
                       onToggle={toggle}
                     />
                   ))}
-                  <GroupDropIndicator groupId={group.id} />
-                </section>
-              ))}
-            </EditControls>
+                </EditControls>
+                <GroupDropIndicator groupId={group.id} />
+              </section>
+            ))}
           </motion.div>
         </ListDragAndDrop>
       </IssueContextMenu>

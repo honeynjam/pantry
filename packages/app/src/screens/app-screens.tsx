@@ -10,7 +10,7 @@ import { whenIdle } from "../lib/when-idle";
 import { screenAt, useNavigation, type ScreenAddress, type ScreenName } from "../navigation";
 import { AppShell, type WorkspaceData } from "../shell/app-shell";
 import { useLastVisit } from "../providers";
-import { copyShownAt } from "../use-kept-query";
+import { copiesShownAt } from "../use-kept-query";
 import { KeptCopyBoundary } from "./last-visit-guards";
 import { NotMemberScreen } from "./not-member";
 import type { Screen } from "./screen";
@@ -80,7 +80,7 @@ function Shown({ at }: { at: ScreenAddress }) {
   useEffect(() => whenIdle(() => Object.values(SCREENS).forEach((other) => other.preload())), []);
   // The header and the page each start again by themselves.
   const guarded = (data: WorkspaceData, part: ReactNode) => (
-    <KeptCopyBoundary key={id} copy={copyShownAt(at, data.spaces)} visit={visit}>
+    <KeptCopyBoundary key={id} copies={copiesShownAt(at, data.spaces)} visit={visit}>
       {part}
     </KeptCopyBoundary>
   );

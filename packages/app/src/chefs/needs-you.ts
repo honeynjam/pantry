@@ -4,7 +4,7 @@ import type { api } from "@pantry/backend/api";
 import { chefHealth, isStaleRun } from "@pantry/backend/rules";
 import type { FunctionReturnType } from "convex/server";
 import { useStable } from "../lib/stable";
-import { useKeptQuery } from "../use-kept-query";
+import { useKeptQuery, useKeptResult } from "../use-kept-query";
 import { useNow } from "./use-now";
 
 export type Waiting = FunctionReturnType<typeof api.inbox.waiting>;
@@ -33,22 +33,24 @@ export function useNeedsYouCount(): number | undefined {
 
 /**
  * Everything on the Needs you page. It opens with what it showed last time, but only this page keeps that up to date:
- * when the sidebar's number says something else is waiting by now, it waits for the live list.
+ * when the sidebar's number says something else is waiting by now, it waits for the live list. Until all of it is
+ * `live` nothing on the page may be changed.
  */
 export function useNeedsYou() {
   const number = useKeptQuery("waiting");
-  const waiting = useStable(
-    useKeptQuery("waitingItems", {
-      openIf: (kept) => kept.decisions.length + kept.reviews.length === number,
-    }),
-  );
-  const chefs = useStable(useKeptQuery("myChefs"));
+  const items = useKeptResult("waitingItems", {
+    openIf: (kept) => kept.decisions.length + kept.reviews.length === number,
+  });
+  const mine = useKeptResult("myChefs");
+  const waiting = useStable(items.data);
+  const chefs = useStable(mine.data);
   const now = useNow();
   if (waiting === undefined || chefs === undefined) return undefined;
   const trouble = inTrouble(chefs, now);
   return {
     ...waiting,
     ...trouble,
+    live: items.live && mine.live,
     count:
       waiting.decisions.length +
       waiting.reviews.length +
