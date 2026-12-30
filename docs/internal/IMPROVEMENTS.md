@@ -521,6 +521,56 @@ A live list is sent whole when one issue in it changes. Its rows carried four fi
   round trips). A tab that is still open on the version before works with the new server.
 - A test holds the fields of a row, so a new one is added on purpose.
 
+## Measuring what other installs feel (30 Dec 2026, PAN-57)
+
+Everything above was measured on localhost, or with one delay for everything. That hides what people wait for most: a
+click asks a server function for the page, and every reload waits for a sign-in check that goes through one too. How
+long that takes depends on where someone hosts Pantry, so `topo-proxy.mjs` rebuilds three kinds of install:
+
+| ms from request to answer | near | split | far |
+|---|---|---|---|
+| Files from the CDN | 20 | 47 | 40 |
+| Ready-made pages | 25 | 52 | 45 |
+| Pages made per request | 50 | 163 | 255 |
+| Sign-in check through a server function | 80 | 300 | 285 |
+| Sign-in check straight to Convex | 50 | 120 | 255 |
+| Live connection, one way | 10 | 34 | 100 |
+
+- **near:** the person, the functions and Convex in one region. What a new install in the US gets.
+- **split:** the functions in Washington, Convex and the person in Europe. Measured on a live install on 29 Dec 2026,
+  except the sign-in check straight to Convex.
+- **far:** the functions and Convex together, the person on another continent.
+
+`near` and `far` are estimates put together from distances, not measurements. A change should help in all three.
+
+### Starting point for round two (PAN-55)
+
+Production builds of `54cf04d`, Chromium on a fast laptop, median of 7. "173 rows" is OPS and "621 rows" is PAN in the
+seeded data. The first two sizes are what we aim for; 621 is the stress test.
+
+| From click to content | near | split |
+|---|---|---|
+| Open an issue (173 rows) | 139 ms | 301 ms |
+| Back to the list (173 rows) | 175 ms | 333 ms |
+| List to board (173 rows) | 135 ms | 263 ms |
+| Board to list (173 rows) | 149 ms | 274 ms |
+| Open an issue (621 rows) | 162 ms | 336 ms |
+| Back to the list (621 rows) | 349 ms | 479 ms |
+| Another space (173 rows) | 183 ms | 334 ms |
+| Space to My issues | 191 ms | 173 ms |
+| My issues to Home | 42 ms | 37 ms |
+| Home to Settings | 92 ms | 184 ms |
+| Settings to a space | 181 ms | 326 ms |
+
+Every one of these downloads 261 to 618 kB over the live connection, because each screen builds the sidebar again.
+
+| Reloading, files cached | near | split |
+|---|---|---|
+| Home | 100 ms | 129 ms |
+| List (173 rows) | 349 ms | 744 ms |
+| Board (173 cards) | 320 ms | 731 ms |
+| Issue | 278 ms | 686 ms |
+
 ## How to re-measure
 
 ```bash
@@ -537,4 +587,8 @@ python3 scripts/perf/page-ready.py http://localhost:3340 owner.json --cpu 1,4 [-
 # NEXT_PUBLIC_CONVEX_SITE_URL=http://127.0.0.1:3381, run next start on 3341, then:
 node scripts/perf/slow-proxy.mjs --ms 40 3340:3341 3380:3370 3381:3371
 python3 scripts/perf/first-paint.py http://localhost:3340 owner.json --cpu 1
+# with the distances of a real install (near, split or far), from the same build:
+node scripts/perf/topo-proxy.mjs split --web 3340:3341 --convex 3380:3370
+python3 scripts/perf/nav.py http://localhost:3340 owner.json --json nav.json   # moves inside the open app
+python3 scripts/perf/reload.py http://localhost:3340 owner.json                # reloading, files cached
 ```
