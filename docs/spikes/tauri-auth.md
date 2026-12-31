@@ -105,15 +105,21 @@ redirect-based sign-in, e.g. OAuth later), it strips it from the URL, verifies i
    (the `session_get` Tauri command over the `keyring` crate, spec §8) into an in-memory map before rendering. Then
    serve `getItem` from the map and write `setItem` through to `session_set`. Use one storage per server id, and
    use the `storagePrefix` option to keep servers apart.
+   _Update, 31 Dec 2026: this isn't optional. Without a prefix, signing in to a second server sends it the first one's
+   session token. The token sits in two keys, `better-auth_cookie` and `better-auth_session_data`._
 3. **Server URL at runtime.** Replace the spike's build-time `PANTRY_SERVER_URL` with the first-launch screen.
    It reads `GET /api/instance` (already CORS `*`) for `convexUrl` / `convexSiteUrl`, then creates the Convex and
    auth clients per server.
 4. **Routing:** the spike's in-memory `Navigation` is enough to run the shared screens. M5 should use a hash or
    memory router behind the same `Navigation` interface, since the custom protocol serves a single `index.html`.
+   _Update, 31 Dec 2026: use the webview's own history instead, like the web app. `pushState`, back and reload worked in
+   a WebKit view on `tauri://localhost`, and Tauri answers unknown paths with `index.html` (from its source). Check it
+   once in a real Tauri window._
 5. **Dev loop:** a Vite `devUrl` with HMR for UI work against a local backend whose `SITE_URL` is the Vite origin,
    and a built binary for anything auth-related against a deployed instance.
 6. **Delete** `src-tauri/src/spike.rs`, the `objc2*` / `block2` / `serde_json` crates and `SpikeStatus` when M5
    starts. Pick the final bundle identifier (the spike uses `com.honeynjam.pantry.spike` so its data stays apart).
+   _Update, 31 Dec 2026: it's `com.honeynjam.pantry` (Kris), and `com.honeynjam.pantry.dev` for development builds._
 
 ## How to run it
 

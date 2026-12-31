@@ -198,7 +198,8 @@ The guard just fails earlier, with a message that says what to do.
    - `upgrading` in `workspace.current`;
    - the `Upgrading` screen in `packages/app/src/shell/app-shell.tsx`;
    - the `issue.spaceId` checks in the app (`lookups.projectsOf`, the parent picker).
-4. `migrations.ts`: delete the four steps and `run`. Keep `status` and `assertMigrated` for one more release
+4. `migrations.ts`: delete the four steps. Keep `run` as an action that does nothing when nothing is left to move: the
+   Mac app's local mode calls it after every push (spec §9b). Keep `status` and `assertMigrated` for one more release
    (other instances' guards may still call them), then delete them too. Adjust `scripts/migrate.sh` and the
    `pnpm dev` script (`--run migrations:run`) to match.
 5. Tests: drop `migrations.test.ts`'s M2 seeding along with the code, and keep a test that `assertMigrated`

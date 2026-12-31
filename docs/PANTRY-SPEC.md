@@ -11,7 +11,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 3. **Agent work is invisible or spread across tools.** Agents comment and move status on the issue through MCP, acting as you and tagged "via MCP", so the tracker stays the source of truth.
 4. **Lock-in and cost.** Free and MIT-licensed; your data lives in your own Vercel and Convex accounts; a one-click deploy of about 5 minutes that fits the free tiers for small teams (Vercel Hobby is non-commercial use only); no hosted plan.
 5. **Web trackers feel slow or heavy.** A keyboard-first web app with Convex realtime and optimistic updates in v0.1, then a polished Tauri Mac app in v0.2 (phase 2).
-6. **Trying a self-hosted tool takes setup.** A live demo at launch, then local mode in v0.2 with no accounts.
+6. **Trying a self-hosted tool takes setup.** A live demo at launch, then the Mac app's local mode: your own Pantry on your Mac, with no accounts and nothing to host.
 7. **Agency work and product building in one tool.** The workspace mode (products, clients or both), picked in onboarding, sets the words and the sidebar.
 
 ## 2. Principles
@@ -37,7 +37,7 @@ A fast, keyboard-first, open-source issue tracker (MIT, non-commercial) for 1–
 - Web app on Vercel (M1–M4), then the landing page and live demo for launch (M6). The Tauri Mac app (M5) moved to v0.2 (Kris, 27 Oct 2026).
 
 ### v0.2 (committed)
-- **Local mode** in the Mac app (§9b): "use it for real before you bother hosting" — single user, no login, then move to the cloud when ready.
+- **Local mode** in the Mac app (§9b), part of its v1 (Kris, 31 Dec 2026): "use it for real before you bother hosting" — one person, no sign-in, then move to a hosted Pantry when ready.
 
 ### Later versions (after v0.2)
 - **Richer per-mode home views** (the mode itself shipped in v0.1, §3): for example a per-client overview for client work. The data needs nothing new: `workspaces.mode` and `spaces.kind` are there.
@@ -134,7 +134,7 @@ Users/sessions/accounts live in the Better Auth Convex component's tables; our t
 | `docs` | workspaceId, spaceId?, kind (`space_context` in v0.1), title, body (md), updatedBy, updatedAt | `by_space_and_kind` |
 | `apiTokens` | userId, workspaceId, memberId, name, tokenPrefix (shown), tokenHash (SHA-256), lastUsedAt?, revokedAt? | `by_token_hash`, `by_user` |
 
-Notes: created times use Convex's built-in `_creationTime` (no `createdAt` fields). Issue numbers come from `spaces.nextIssueNumber` incremented inside the create mutation (Convex mutations are transactional, so no duplicates). MCP actions are attributed to the token owner with `via: "mcp"`, which the UI shows as a small "via MCP" tag. The `views` table (saved views) is added in v0.2 together with its UI.
+Notes: created times use Convex's built-in `_creationTime`. Rows that were imported or moved also get an optional `createdAt` with the original date (PAN-86; not built yet). Issue numbers come from `spaces.nextIssueNumber` incremented inside the create mutation (Convex mutations are transactional, so no duplicates). MCP actions are attributed to the token owner with `via: "mcp"`, which the UI shows as a small "via MCP" tag. The `views` table (saved views) is added in v0.2 together with its UI.
 
 Workspace mode and onboarding (27 Oct 2026) added only optional fields: `workspaces.mode` and `members.onboardedAt`. Rows from before read as product mode and "not onboarded yet", so existing members see onboarding once.
 
@@ -179,17 +179,19 @@ Typical use: create a token → add `/api/mcp` with the bearer token to your MCP
 - Risk, spiked in M2 (task 2): sign-in from the Tauri app (trusted origins, cross-domain plugin); email + password avoids OAuth redirects in the webview for v0.1.
 
 ## 8. Mac app
-**Can be built now (Kris, 29 Dec 2026).** v1 is this section and the M5 criteria (§10b), with one server. Several servers at once (below) and local mode (§9b) come after it.
+**Can be built now (Kris, 29 Dec 2026).** v1 is this section, local mode (§9b; moved into v1 by Kris on 31 Dec 2026) and the M5 criteria (§10b), with one server or "On this Mac" open at a time. Several servers at once (below) come after it.
 
 **Decided (Kris, 25 Oct 2026):** the same React UI ships as a **Tauri v2 macOS app** that talks directly to Convex (WebSocket client); the Vercel web app stays as the secondary surface. (Kris's benchmark: MonoCode, React + Tauri in production.) It ships in **v0.2 (phase 2)** as **M5**, unchanged in scope (Q9 answered (b) by Kris, 27 Oct 2026); v0.1 is web-only.
 - Tauri's Next.js guide requires a static export (`output: 'export'`, "Tauri doesn't support server-based solutions"). So: all app screens are client components using Convex hooks in `packages/app`; `apps/web` (Next.js on Vercel: web UI + `/api/mcp`) and `apps/desktop` (Tauri shell around a static build of `packages/app`) wrap them. Full layout in §10b.
 - Mac polish (all available in Tauri v2): global hotkey quick-add (global-shortcut plugin), menu bar item (tray-icon feature with a menu), native notifications (notification plugin) for assignments/status changes, optimistic updates via Convex optimistic updates so actions feel instant; true offline is not in v0.1.
+- **Identifier (Kris, 31 Dec 2026):** `com.honeynjam.pantry`, with `.dev` at the end for development builds. It can't change after the first release: macOS ties the Keychain entries, permissions and data folder to it.
+- **Which Macs (Kris, 31 Dec 2026):** Apple silicon only, macOS 14 or later. macOS 27 no longer runs on Intel, and the engine (§9b) is a separate program per kind of Mac.
 - **Rejected alternative:** native SwiftUI with Convex's official Swift client (`convex-swift`). Rejected because it doubles UI work (React web + SwiftUI Mac), and its docs list Auth0 and Clerk as auth providers, so Better Auth wouldn't carry over easily.
 
 ### Multiple instances (approved by Kris, 26 Oct 2026)
 - **Concept:** each instance (its own Vercel + Convex) is fully separate: its own accounts and data, no sync or federation. Being invited to someone else's instance means creating an account on that instance. On the web, another instance is simply another URL.
 - **v0.1 (data shape only):** the Mac app connects to one server, but stores servers as a list from day one, so the v0.2 switcher needs no migration:
-  `servers[]: { id (uuid), url, name, convexUrl, convexSiteUrl, addedAt, lastUsedAt }` + `activeServerId`, in a plain JSON file via Tauri's official Store plugin (non-secret). Each server's session token goes in the **macOS Keychain**, keyed by server id. Tauri has no official Keychain plugin (its official secrets plugin, Stronghold, uses an encrypted file instead), so use the widely used `keyring` Rust crate (v4.2.0) behind two small Tauri commands (`session_get/set/delete`). Community plugins exist (`tauri-plugin-keyring`, `tauri-plugin-keyring-store`) but are unofficial.
+  `servers[]: { id (uuid), kind ("server" or "local"), url (none for "local"), name, convexUrl, convexSiteUrl, addedAt, lastUsedAt }` + `activeServerId`, in a plain JSON file via Tauri's official Store plugin (non-secret). Each server's session token goes in the **macOS Keychain**, keyed by server id. Tauri has no official Keychain plugin (its official secrets plugin, Stronghold, uses an encrypted file instead), so use the widely used `keyring` Rust crate (v4.2.0) behind two small Tauri commands (`session_get/set/delete`). Community plugins exist (`tauri-plugin-keyring`, `tauri-plugin-keyring-store`) but are unofficial.
 - **v0.2: Slack-style server switcher** in the Mac app sidebar: add server (URL → `/api/instance` → sign in), per-server sign-in, `Cmd+1…9` to switch, per-server notifications and unread badges (each server keeps its own Convex client and subscriptions while the app runs).
 - **Agents:** one personal token per instance, and each instance is its own MCP server entry in the agent client. Tell the agent which one to use ("use pantry-acme for ACME-12"). Example for Cursor's `mcp.json`:
   ```json
@@ -209,24 +211,26 @@ Typical use: create a token → add `/api/mcp` with the bearer token to your MCP
   Claude Code: `claude mcp add --transport http pantry-home https://pantry-kris.vercel.app/api/mcp --header "Authorization: Bearer <home token>"`, and the same again for `pantry-acme`.
 
 ## 9. Self-hosting
-- **The Mac app is a pure client** — no data in it; it connects to a server.
+- **The Mac app is a client** of a server, or of the Convex backend it runs itself in local mode (§9b). Like the browser, it keeps a copy of the last lists and issues for seven days so it opens at once (SECURITY.md).
 - **Each self-hoster deploys their own Convex backend.** The supported v0.1 path is Convex Cloud through the Vercel Marketplace integration (§10). The open-source self-hosted Convex backend (Convex docs: same code as the cloud service; licence FSL Apache 2.0) should also work but isn't tested in v0.1.
 - **Plus the small Vercel app**: web UI + `/api/mcp`.
-- **First launch of the Mac app:** asks for the server URL, then sign-in (details in §10).
+- **First launch of the Mac app:** "Connect to your Pantry" (the server URL, then sign-in; details in §10) or "Use it on this Mac" (§9b).
 - **Distribution:** signed + notarized DMG on GitHub Releases (Tauri docs: notarization needs a paid Apple Developer account).
 - **Updates:** Tauri updater plugin with a static `latest.json` on GitHub Releases (generated by `tauri-action`); update bundles must be signed with a separate updater key — losing it means existing installs can't be updated.
 - **Build from source:** clone, `tauri build` for an unsigned local build.
 
-## 9b. Local mode (v0.2)
-**Decided (Kris, 26 Oct 2026): local mode ships in v0.2 as a committed feature.** Framing: *use it for real before you bother hosting.* The Mac app runs fully on your machine with a bundled open-source Convex backend, for **one user with no login**, and moves to Convex Cloud or a self-hosted server when you're ready. Earlier verdict: feasible with caveats; the caveats below become the v0.2 work list. v0.1 does not depend on any of it.
-- **Backend:** the official precompiled `convex-local-backend` runs without Docker. Release assets exist for `aarch64-apple-darwin` and `x86_64-apple-darwin` (~56 / ~60 MB zipped; 174 MB unzipped on arm64, measured). Data goes in SQLite + a local storage dir. Ship it as a Tauri sidecar (`externalBin`, binary named with the `-$TARGET_TRIPLE` suffix).
-- **Keys/ports:** on first run the app generates a random instance secret, then `convex-local-backend keygen admin-key --instance-name … --instance-secret …` prints the admin key (subcommand in current backend source). Defaults: port 3210 (API), 3211 (HTTP actions), interface `0.0.0.0` — so pass `--interface 127.0.0.1`, pick free ports, and `--disable-beacon`.
-- **Deploying functions (main risk):** the only documented path is the Convex CLI (`convex deploy` with `CONVEX_SELF_HOSTED_URL` + `CONVEX_SELF_HOSTED_ADMIN_KEY`), which needs Node. Plan: bundle a pinned Node runtime (Node 24 LTS darwin-arm64 binary = 123 MB, measured) + the `convex` package + our `convex/` source; run `convex deploy --typecheck disable --codegen disable` on first run and after every app update. No `"use node"` actions (local backends run them with the system's Node). Smaller alternative: replay a CI-built push against the CLI's internal `/api/deploy2/*` endpoints from Rust — undocumented, so only with pinned CLI/backend versions. First v0.2 task: prove this end to end.
-- **No login:** a `LOCAL_MODE` Convex env var makes the viewer helper return the single local owner member; no Better Auth accounts exist locally. The local backend only listens on `127.0.0.1`.
-- **Move to cloud:** set up the cloud instance (§10) first, then `convex export --include-file-storage` locally and `convex import --replace-all` into the target. Documents keep `_id` and `_creationTime`; `_storage` files keep their ids. Not included: code, env vars, pending scheduled functions. On the target, the first sign-up claims the imported local owner member (one-time claim code shown in the Mac app), so issues, comments and activity stay attributed. Import is labeled beta.
-- **MCP:** a **local HTTP** MCP server on `127.0.0.1` run by the same Node sidecar with the same tool code, so agent config matches cloud (URL + bearer). The app generates the token and shows the config snippet. stdio-only clients can bridge via `mcp-remote`. Only works while the app is running.
-- **Not available locally:** a second person (no invites, no web app), email. Data lives on one Mac → an "Export snapshot" button and a reminder to back up.
-- **Cost:** ~+300 MB app per arch (backend + Node), per-arch DMGs; every app update must push functions and may run backend migrations; bundled binaries must be code-signed with the app.
+## 9b. Local mode: Pantry on this Mac
+**Decided (Kris, 26 Oct 2026); part of the Mac app's v1 since 31 Dec 2026, on self-hosted Convex.** Framing: *use it for real before you bother hosting.* The Mac app runs Convex's open-source backend ("the engine") on your Mac, for **one person without sign-in**, and can move everything to a hosted Pantry later. No Vercel, no Convex account, no Docker. A plain SQLite database with our own code was rejected: every rule in `convex/` would exist twice. The engine, the push without Node, sign-in and MCP were each tested on their own on 31 Dec 2026, not yet inside the app. The move through owner-only functions, automatic backups and Keychain recovery aren't built or tested. Numbers and exact calls: `docs/spikes/local-mode.md`. That test replaced three parts of the first plan: Node in the app, a `LOCAL_MODE` flag, and `convex import --replace-all` with a claim code.
+- **Engine:** the official `convex-local-backend`, one pinned normal release (57 MB zipped, 181 MB on disk on Apple silicon), SQLite plus a storage folder. Decided (Kris, 31 Dec 2026): it isn't in the app, but downloaded the first time someone picks "On this Mac", from a copy we sign, and checked against a pinned SHA-256. Inside the app it would make every update about 66 MB instead of 8, for everyone.
+- **One engine per database:** two engines on one database hand out the same issue keys twice, without a warning. So one copy of the app, and a lock on the data folder that the engine process holds.
+- **Functions without Node:** CI saves the Convex CLI's push request to a file; the app sends it to the engine over HTTP on first start and when the functions changed, then runs `migrations:run`. Convex doesn't document these calls, so the CLI and engine are pinned together and CI replays the file on every change, onto an empty database and onto one from the release before. Fallback: Node and the CLI inside the app, about 120 MB.
+- **No sign-in, but never no check:** on first start the app makes one normal account with a random password, kept in the Keychain, and signs in silently. No flag may make the backend trust a caller without a session: a website open in a browser on that Mac can reach the port (Firefox and an older Edge let every page through, Safari's engine let http pages through, current Chrome didn't). The account and the workspace are made in one go right after the first push, because until there's a workspace anyone who reaches the port can claim it. The engine's admin key stays in Rust. Other programs running as the same person can read the data, and probably other accounts on that Mac too, since the engine's secret shows in the process list; the docs say so.
+- **Agents:** `/api/mcp` and `/api/chef/work` are served by the engine itself, as Convex HTTP actions running the same tool code, on `127.0.0.1` and one fixed port. Tokens work as on a server, and so do chefs. Agents work while Pantry is running; closing the window keeps it running. The Claude app and ChatGPT connect from the internet and can't reach it.
+- **Updates:** before a new engine or new functions touch the data, the app copies the folder with the engine stopped. If something fails, the app goes back to the old functions and data, and says so. It saves the versions next to the data and doesn't open data from a newer Pantry. From the first Mac release on, narrowing the schema needs a way for people who skip versions (`docs/MIGRATIONS.md`).
+- **Backups:** the data lives on one Mac, so the app makes backups by itself and can restore one, also on a new Mac.
+- **Moving to a hosted Pantry:** set up your own (§10), sign in to it in the app, press one button. Owner-only functions take the copy into an empty workspace; keys, comments, history, dates and agents' tokens stay. The copy on the Mac becomes read-only, checked by the backend, so agents can't go on writing there. Merging into a workspace with work in it, and moving back, come later if at all.
+- **Not available locally:** a second person, the web app, email, OAuth connections.
+- **Licence:** the engine is FSL-1.1-Apache-2.0, not MIT: its terms go in NOTICE.md and the app's About window.
 
 ## 9c. Design direction (Plane × MonoCode)
 > **Superseded (Kris, 22 Dec 2026): the look is now Arc UI's** (uiarc.dev), free and Pro: quiet neutrals, one blue accent, Inter, softer radii, 32px controls. The rules are in `packages/ui/AGENTS.md` and the tokens in `packages/ui/src/styles/globals.css`; where this section or §9d says monochrome, mono keys, dense 32px rows or "Arc UI is out of scope", they win. Behaviour (Base UI, shortcuts, motion rules) is unchanged.
@@ -365,7 +369,7 @@ Goal: a fresh instance in **about 5 minutes, under 10** including creating Verce
 2. **Onboarding** follows at once: what you work on (products, clients or both), your first products or clients (the untouched sample can be renamed, name and key), whether you work with others (invite links to copy and send yourself; no email sending in v0.1), connecting your agent (a token and the Claude Code / Cursor snippet), then theme and the keys to know. Every step but the first can be skipped; finishing lands in your first space.
 3. After that, sign-up is invite-only. Invited members get a short onboarding on first sign-in (welcome, agent, theme and keys). Everything in onboarding is also in Settings: Members, API tokens, General.
 
-**Mac app:** on first launch it asks for the server URL (the web app URL). It reads `GET /api/instance` (`{ name, convexUrl, convexSiteUrl, serverVersion, minAppVersion, needsSecret, build }`), then shows sign-in. Better Auth needs the Tauri webview's origin trusted (cross-domain plugin; spike in M2). If the server is older than the app supports, the app says "update your server" with a link to the docs.
+**Mac app:** on first launch it asks for the server URL (the web app URL), or starts on this Mac without one (§9b). It reads `GET /api/instance` (`{ name, convexUrl, convexSiteUrl, serverVersion, minAppVersion, needsSecret, build }`), then shows sign-in. Better Auth needs the Tauri webview's origin trusted (cross-domain plugin; spike in M2). If the server is older than the app supports, the app says "update your server" with a link to the docs.
 
 **Updates and redeploys (self-hosters):**
 - Every push to the user's copy redeploys web + Convex functions together (Convex Vercel guide). A Vercel rollback to an older deployment doesn't rerun the build, so Convex keeps the newer functions: keep schema and function changes backward compatible (widen first, narrow later), or roll back by reverting the commit.
@@ -423,7 +427,7 @@ pantry/
   packages/backend/  convex/: schema.ts, convex.config.ts, auth.config.ts, auth.ts, http.ts, and all business logic
   packages/app/      client-only React screens, hooks, command palette, shortcuts. No next/* imports (must build for Tauri)
   packages/ui/       design tokens, Tailwind theme, shadcn components on Base UI (restyled), motion tokens, MarkdownEditor, /design showcase parts
-  packages/mcp/      MCP tool definitions (zod schemas + handlers that call Convex). Used by apps/web now and the v0.2 local sidecar
+  packages/mcp/      MCP tool definitions (zod schemas + handlers that call Convex). Used by apps/web now, and by the engine in local mode (§9b)
   scripts/vercel-build.sh
   AGENTS.md  CLAUDE.md  README.md  LICENSE (MIT)  .env.example
 ```
@@ -687,6 +691,7 @@ Client setup verified today: Claude Code takes `claude mcp add --transport http 
 - **M3:** every shortcut in §4 works and shows in the `?` help. The command palette finds issues by key and title. Status, assignee and priority changes appear before the server confirms them (optimistic). "My issues" lists open issues assigned to me. URL filters (status, assignee, label, priority) narrow the list and board and survive a reload.
 - **M4:** create, name, revoke and list tokens; a revoked token gets 401 on the next call. The seven issue tools (the organising tools came after M4) pass `convex-test` and handler tests. Claude Code, using the snippet, completes this script on a real issue: read it, read the context doc, move it to In Progress, comment, add a sub-issue, move it to In Review. Each step shows "via MCP" under your name.
 - **M5 (Mac app, moved to v0.2 by Kris on 27 Oct 2026):** `apps/desktop` builds from the static `packages/app` build. First launch asks for a server URL, rejects one whose `/api/instance` doesn't answer ("not a Pantry server"), shows "update your server" when the server's `serverVersion` is older than the app supports, then signs in. Servers are stored as `servers[]` + `activeServerId` (Store plugin), never a single URL field; each server's session token lives in the macOS Keychain keyed by server id (nothing secret in the JSON); signing out removes only that server's Keychain item; a unit test loads a one-server list and adds a second without migration. A global hotkey opens quick-add and creates an issue in the last-used project; the menu bar item offers quick-add and open; assigning an issue to me from another browser shows a macOS notification. A signed, notarized DMG opens on a clean Mac without Gatekeeper warnings, and the updater installs a newer test release from a GitHub Release's `latest.json` (Kris runs the signing steps).
+- **M5, local mode (added by Kris, 31 Dec 2026; §9b):** on a Mac without Node, Docker or a Convex account, first launch → "Use it on this Mac" reaches a workspace without an account form. Everything on the web except people, invites and OAuth works, also with the internet off once the engine is there. Claude Code, using the snippet from Settings, does the M4 script against it. A page from another website open in a browser on that Mac gets no data and can't write. A second copy of the app can't open the same data. An app update from the release before keeps every issue, and a failed one leaves the data and the old functions working, with a clear message. A backup restores on a new Mac. "Move to a hosted Pantry" ends with the same issues, keys, comments, dates and counts on the server.
 - **M6 (Launch):** `apps/site` is one page with the six sections in §9e, and its deploy, GitHub and demo links resolve. With `DEMO_MODE=1`: a visitor lands in the seeded workspace without signing up; MCP, token and invite functions throw (tests); the hourly reset restores the seed (`convex-test` on the reset function); writes over the rate limit are rejected (test). App and site use the same `packages/ui` tokens in dark and light.
 - M6 is split into one-PR tasks when it starts. M5 (above) is now a v0.2 milestone; its criteria stand as written.
 
@@ -733,7 +738,7 @@ Tauri v2 Mac app (apps/desktop, v0.2), one-page landing site (apps/site, M6).
 - Keyboard shortcuts are registered only through the shortcut registry in packages/app (it also drives the ? help).
 - Do not build: GitHub PR integration of any kind, agents running inside the app,
   a public REST API (except `POST /api/chef/work`), webhooks, saved views UI, cycles, AI helpers, appearance themes
-  beyond light, dark and a personal accent colour, local mode, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
+  beyond light, dark and a personal accent colour, a hosted plan, Cloudflare deploy, or anything on the spec's "Never" list.
 
 ## Commands
 pnpm i · pnpm dev · pnpm turbo typecheck lint test
@@ -804,7 +809,7 @@ Done: backend tests (mode default, set and change, owner only; kind defaults; co
 **v0.2 — Mac app (phase 2, M5; Kris, 27 Oct 2026):** Tauri build, server URL + sign-in (servers stored as a list + Keychain sessions, §8), quick-add hotkey, menu bar, notifications, signed DMG + updater. The M2 sign-in spike (`apps/desktop`, `docs/spikes/tauri-auth.md`) stays as its starting point.
 **v0.2:** saved views, optional cycles (off by default), AI helpers (notes → issues, split, duplicates, "what to do today"), MCP OAuth, public REST API, issue import.
 **v0.2 — Multiple instances in the Mac app:** Slack-style server switcher in the sidebar (add server, per-server sign-in, `Cmd+1…9`, per-server notifications and badges); no data model change thanks to the v0.1 `servers[]` list.
-**v0.2 — Local mode (committed):** bundled backend + Node deployer (prove first), first-run deploy, no-login single user, local MCP, export → import into a cloud instance with owner claim.
+**v0.2 — Local mode (part of the Mac app's v1; Kris, 31 Dec 2026):** Convex's engine on the Mac, functions pushed without Node, an account the app makes itself, MCP from the engine, backups, and a move to a hosted Pantry (§9b, `docs/spikes/local-mode.md`).
 **Later ideas:** per-mode home views (e.g. a client overview); MonoCode-style appearance customisation; hosted option and Cloudflare one-click hosting (both parked, §12); docs/wiki; roadmaps; email notifications; multiple workspaces.
 
 ## 12. Open questions for Kris

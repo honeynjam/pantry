@@ -75,8 +75,7 @@ A PR for any of them will be closed, however good the work is:
 - A public REST API or webhooks. MCP is the integration surface. (`POST /api/chef/work` only tells the loop that keeps
   a chef running whether to start its agent.)
 - Saved views, cycles, or AI helpers (summaries, issue splitting, duplicate detection and so on).
-- Client/Product workspace modes, appearance themes beyond light, dark and an accent colour, or a
-  local mode.
+- Client/Product workspace modes, or appearance themes beyond light, dark and an accent colour.
 - A hosted plan, billing, or a Cloudflare deploy.
 - Anything on the spec's ["Never" list](docs/PANTRY-SPEC.md#never-cut-from-linear--permanent-not-planned):
   teams, triage, insights, initiatives, estimates, custom workflows per team, granular permissions and guests,
